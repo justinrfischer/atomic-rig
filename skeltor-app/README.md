@@ -1,0 +1,82 @@
+# Skeltor
+
+**Modular Avatar Construction System** - A web-based 3D avatar creation platform using mechanical/industrial components.
+
+## Tech Stack Decision
+
+### React Three Fiber (R3F) ✅ CHOSEN
+
+**Why R3F over Vanilla Three.js?**
+
+- ✅ **Declarative React paradigm** - Components instead of imperative scene management
+- ✅ **Better state management** - Integrates naturally with React state and Zustand
+- ✅ **Cleaner code** - Less boilerplate, more maintainable
+- ✅ **Rich ecosystem** - @react-three/drei provides helpers (OrbitControls, Grid, etc.)
+- ✅ **Scene graph alignment** - React component tree = Three.js scene graph
+- ✅ **Performance** - Built-in optimizations and reconciliation
+
+**Stack:**
+- Next.js 16 (App Router)
+- React 19
+- TypeScript
+- Tailwind CSS
+- Three.js + React Three Fiber + Drei
+- Zustand (state management)
+
+## Project Structure
+
+```
+skeltor-app/
+├── app/
+│   ├── page.tsx          # Main editor page
+│   ├── layout.tsx        # Root layout
+│   └── globals.css       # Global styles
+├── components/
+│   ├── editor/           # Editor UI components
+│   └── three/            # 3D scene components
+├── lib/
+│   ├── skeleton.ts       # Skeleton definition
+│   ├── bitCatalog.ts     # Bit assets catalog
+│   └── materials.ts      # Material presets
+└── public/
+    ├── models/           # .glb bit files
+    └── textures/         # PBR textures
+```
+
+## Getting Started
+
+```bash
+cd skeltor-app
+npm install
+npm run dev
+```
+
+Open http://localhost:3000
+
+## Development Roadmap
+
+See [Phase 1 plan](../Skeltor%20phase%201.txt) and [GitHub Issues](https://github.com/justinrfischer/Skeltor/issues)
+
+## Architecture Notes
+
+- Client-side only (`'use client'`) for 3D rendering
+- OrbitControls for camera navigation
+- Grid helper for spatial reference
+- PBR lighting (ambient + directional)
+
+---
+
+## Learn More
+
+To learn more about Next.js, take a look at the following resources:
+
+- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
+- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+
+You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+
+## Deploy on Vercel
+
+The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+
+Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
