@@ -1,0 +1,69 @@
+# Skeltor — Phase 1 To Do List
+
+This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alongside GitHub issues.
+
+## Week 0 — Setup & Learning (Pre-Development)
+
+- [x] A. Development Environment Setup
+  - [x] Install Node.js (v18+) and npm — ✅ v24.13.0 / npm 11.6.2
+  - [x] Install VS Code and extensions (ESLint, Prettier, ES7 React snippets) — ✅ Installed
+  - [x] Setup Git — ✅ v2.52.0 (needs user config)
+  - [ ] Create GitHub repository
+  - [ ] Install Blender for bit creation (not in PATH)
+
+- [ ] B. Web Development Learning Path
+  - [ ] React basics (components, hooks)
+  - [ ] Three.js fundamentals
+  - [ ] Next.js basics
+  - [ ] R3F examples
+
+- [ ] C. Infrastructure Research & Cost Estimation
+  - [ ] Create cost estimate spreadsheet
+  - [ ] Document free-tier limits & upgrade triggers
+
+- [ ] D. Three.js + React Architecture Decision (R3F)
+  - [ ] Install R3F and run starter examples
+
+## Week 1-2 — Project Foundation & Basic Scene
+
+- [ ] E. Project Scaffolding
+  - [ ] Scaffold Next.js + TypeScript + Tailwind
+  - [ ] Install core deps (three, @react-three/fiber, @react-three/drei, zustand, uuid)
+  - [ ] Create basic app layout
+
+- [ ] F. Skeleton System Implementation
+  - [ ] Define Bipedal Skeleton v1 (~25-30 joints)
+  - [ ] Implement joint utilities
+  - [ ] Visualize skeleton (joints as spheres, bones as cylinders)
+
+- [ ] G. Basic 3D Editor Scene
+  - [ ] R3F `<Canvas>` with camera, OrbitControls, grid
+  - [ ] HDRI environment and lighting
+
+## Week 3-4 — Bit System & Material Foundation
+
+- [ ] H. Create First Foundation Bits (Blender)
+  - [ ] Model and export 8-10 initial bits (.glb)
+  - [ ] Create PBR textures (1024x1024) and material variants
+
+- [ ] I. Bit Loading System
+  - [ ] Create bit catalog (`/lib/bitCatalog.ts`)
+  - [ ] `<BitModel>` component using `useGLTF`
+  - [ ] Preload/caching and thumbnails
+
+- [ ] J. Material System
+  - [ ] Define material presets (`/lib/materials.ts`)
+  - [ ] MaterialSelector UI and runtime overrides
+
+## Week 5-6 — Transform Controls & Bit Placement
+
+- [ ] K. Bit Placement System
+  - [ ] BitLibrary UI and placement workflow (click-to-place/drag-drop)
+  - [ ] `BitInstance` model and parent-to-joint behavior
+  - [ ] Zustand avatar store for state
+
+---
+
+Notes:
+- Use this file for quick local progress checks; the canonical source is `github/phase1_issues.json` which can be pushed to GitHub as Issues.
+- I can convert checked items into GitHub issue updates (comments/close) if you want two-way sync.
