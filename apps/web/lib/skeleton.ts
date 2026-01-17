@@ -58,7 +58,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'spine_lower',
       name: 'Lower Spine',
       type: 'spine',
-      position: new Vector3(0, 0, 0), // Center/root
+      position: new Vector3(0, 0.85, 0), // Center/root
       children: ['spine_mid', 'hip_left', 'hip_right'],
       attachmentSlots: ['core', 'pelvis']
     },
@@ -67,7 +67,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'spine_mid',
       name: 'Mid Spine',
       type: 'spine',
-      position: new Vector3(0, 0.3, 0),
+      position: new Vector3(0, 1.15, 0),
       parent: 'spine_lower',
       children: ['spine_upper'],
       attachmentSlots: ['torso_mid']
@@ -77,7 +77,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'spine_upper',
       name: 'Upper Spine',
       type: 'spine',
-      position: new Vector3(0, 0.5, 0),
+      position: new Vector3(0, 1.35, 0),
       parent: 'spine_mid',
       children: ['neck', 'shoulder_left', 'shoulder_right'],
       attachmentSlots: ['chest', 'back']
@@ -87,7 +87,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'neck',
       name: 'Neck',
       type: 'neck',
-      position: new Vector3(0, 0.65, 0),
+      position: new Vector3(0, 1.5, 0),
       parent: 'spine_upper',
       children: ['head'],
       attachmentSlots: ['neck']
@@ -97,7 +97,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'head',
       name: 'Head',
       type: 'head',
-      position: new Vector3(0, 0.85, 0),
+      position: new Vector3(0, 1.7, 0),
       parent: 'neck',
       children: [],
       attachmentSlots: ['head', 'face', 'helmet']
@@ -108,7 +108,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'shoulder_left',
       name: 'Left Shoulder',
       type: 'shoulder',
-      position: new Vector3(-0.2, 0.5, 0),
+      position: new Vector3(-0.2, 1.35, 0),
       parent: 'spine_upper',
       children: ['elbow_left'],
       attachmentSlots: ['shoulder']
@@ -118,7 +118,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'elbow_left',
       name: 'Left Elbow',
       type: 'elbow',
-      position: new Vector3(-0.45, 0.25, 0),
+      position: new Vector3(-0.45, 1.1, 0),
       parent: 'shoulder_left',
       children: ['wrist_left'],
       attachmentSlots: ['upper_arm', 'elbow']
@@ -128,7 +128,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'wrist_left',
       name: 'Left Wrist',
       type: 'wrist',
-      position: new Vector3(-0.7, 0, 0),
+      position: new Vector3(-0.7, 0.85, 0),
       parent: 'elbow_left',
       children: ['hand_left'],
       attachmentSlots: ['forearm', 'wrist']
@@ -138,7 +138,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'hand_left',
       name: 'Left Hand',
       type: 'hand',
-      position: new Vector3(-0.8, 0, 0),
+      position: new Vector3(-0.8, 0.85, 0),
       parent: 'wrist_left',
       children: ['finger_left_1', 'finger_left_2', 'finger_left_3'],
       attachmentSlots: ['hand', 'palm']
@@ -148,7 +148,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'finger_left_1',
       name: 'Left Finger 1',
       type: 'hand',
-      position: new Vector3(-0.85, 0.02, 0.02),
+      position: new Vector3(-0.85, 0.87, 0.02),
       parent: 'hand_left',
       children: [],
       attachmentSlots: ['finger']
@@ -158,7 +158,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'finger_left_2',
       name: 'Left Finger 2',
       type: 'hand',
-      position: new Vector3(-0.85, 0, 0),
+      position: new Vector3(-0.85, 0.85, 0),
       parent: 'hand_left',
       children: [],
       attachmentSlots: ['finger']
@@ -168,7 +168,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'finger_left_3',
       name: 'Left Finger 3',
       type: 'hand',
-      position: new Vector3(-0.85, -0.02, -0.02),
+      position: new Vector3(-0.85, 0.83, -0.02),
       parent: 'hand_left',
       children: [],
       attachmentSlots: ['finger']
@@ -179,7 +179,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'shoulder_right',
       name: 'Right Shoulder',
       type: 'shoulder',
-      position: new Vector3(0.2, 0.5, 0),
+      position: new Vector3(0.2, 1.35, 0),
       parent: 'spine_upper',
       children: ['elbow_right'],
       attachmentSlots: ['shoulder']
@@ -189,7 +189,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'elbow_right',
       name: 'Right Elbow',
       type: 'elbow',
-      position: new Vector3(0.45, 0.25, 0),
+      position: new Vector3(0.45, 1.1, 0),
       parent: 'shoulder_right',
       children: ['wrist_right'],
       attachmentSlots: ['upper_arm', 'elbow']
@@ -199,7 +199,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'wrist_right',
       name: 'Right Wrist',
       type: 'wrist',
-      position: new Vector3(0.7, 0, 0),
+      position: new Vector3(0.7, 0.85, 0),
       parent: 'elbow_right',
       children: ['hand_right'],
       attachmentSlots: ['forearm', 'wrist']
@@ -209,7 +209,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'hand_right',
       name: 'Right Hand',
       type: 'hand',
-      position: new Vector3(0.8, 0, 0),
+      position: new Vector3(0.8, 0.85, 0),
       parent: 'wrist_right',
       children: ['finger_right_1', 'finger_right_2', 'finger_right_3'],
       attachmentSlots: ['hand', 'palm']
@@ -219,7 +219,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'finger_right_1',
       name: 'Right Finger 1',
       type: 'hand',
-      position: new Vector3(0.85, 0.02, 0.02),
+      position: new Vector3(0.85, 0.87, 0.02),
       parent: 'hand_right',
       children: [],
       attachmentSlots: ['finger']
@@ -229,7 +229,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'finger_right_2',
       name: 'Right Finger 2',
       type: 'hand',
-      position: new Vector3(0.85, 0, 0),
+      position: new Vector3(0.85, 0.85, 0),
       parent: 'hand_right',
       children: [],
       attachmentSlots: ['finger']
@@ -239,7 +239,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'finger_right_3',
       name: 'Right Finger 3',
       type: 'hand',
-      position: new Vector3(0.85, -0.02, -0.02),
+      position: new Vector3(0.85, 0.83, -0.02),
       parent: 'hand_right',
       children: [],
       attachmentSlots: ['finger']
@@ -250,7 +250,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'hip_left',
       name: 'Left Hip',
       type: 'hip',
-      position: new Vector3(-0.1, -0.05, 0),
+      position: new Vector3(-0.1, 0.8, 0),
       parent: 'spine_lower',
       children: ['knee_left'],
       attachmentSlots: ['hip']
@@ -260,7 +260,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'knee_left',
       name: 'Left Knee',
       type: 'knee',
-      position: new Vector3(-0.1, -0.4, 0),
+      position: new Vector3(-0.1, 0.45, 0),
       parent: 'hip_left',
       children: ['ankle_left'],
       attachmentSlots: ['thigh', 'knee']
@@ -270,7 +270,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'ankle_left',
       name: 'Left Ankle',
       type: 'ankle',
-      position: new Vector3(-0.1, -0.75, 0),
+      position: new Vector3(-0.1, 0.1, 0),
       parent: 'knee_left',
       children: ['foot_left'],
       attachmentSlots: ['shin', 'ankle']
@@ -280,7 +280,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'foot_left',
       name: 'Left Foot',
       type: 'foot',
-      position: new Vector3(-0.1, -0.85, 0.05),
+      position: new Vector3(-0.1, 0, 0.05),
       parent: 'ankle_left',
       children: [],
       attachmentSlots: ['foot']
@@ -291,7 +291,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'hip_right',
       name: 'Right Hip',
       type: 'hip',
-      position: new Vector3(0.1, -0.05, 0),
+      position: new Vector3(0.1, 0.8, 0),
       parent: 'spine_lower',
       children: ['knee_right'],
       attachmentSlots: ['hip']
@@ -301,7 +301,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'knee_right',
       name: 'Right Knee',
       type: 'knee',
-      position: new Vector3(0.1, -0.4, 0),
+      position: new Vector3(0.1, 0.45, 0),
       parent: 'hip_right',
       children: ['ankle_right'],
       attachmentSlots: ['thigh', 'knee']
@@ -311,7 +311,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'ankle_right',
       name: 'Right Ankle',
       type: 'ankle',
-      position: new Vector3(0.1, -0.75, 0),
+      position: new Vector3(0.1, 0.1, 0),
       parent: 'knee_right',
       children: ['foot_right'],
       attachmentSlots: ['shin', 'ankle']
@@ -321,7 +321,7 @@ export const BipedalSkeletonV1: SkeletonDefinition = {
       id: 'foot_right',
       name: 'Right Foot',
       type: 'foot',
-      position: new Vector3(0.1, -0.85, 0.05),
+      position: new Vector3(0.1, 0, 0.05),
       parent: 'ankle_right',
       children: [],
       attachmentSlots: ['foot']
