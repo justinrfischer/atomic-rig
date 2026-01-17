@@ -26,6 +26,8 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [x] Install R3F and run starter examples — ✅ Working demo at http://localhost:3000
   - [x] Decision documented — ✅ Using React Three Fiber (R3F)
   - [x] Project scaffolded — ✅ Next.js 16 + TypeScript + Tailwind + R3F
+  - [x] Project board created — ✅ https://github.com/users/justinrfischer/projects/1
+  - [x] Phase 1 issues added to project — ✅ Issues #1-10 added as project items
 
 ## Week 1-2 — Project Foundation & Basic Scene
 
