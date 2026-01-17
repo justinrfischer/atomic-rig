@@ -53,10 +53,10 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [ ] Configure Sentry for error monitoring
   - [ ] Deploy initial app to Vercel
 
-- [ ] F. Skeleton System Implementation
-  - [ ] Define Bipedal Skeleton v1 (~25-30 joints)
-  - [ ] Implement joint utilities
-  - [ ] Visualize skeleton (joints as spheres, bones as cylinders)
+- [x] **F. Skeleton System Implementation** ✅ COMPLETE
+  - [x] Define Bipedal Skeleton v1 (~25-30 joints) — ✅ 27 joints: head, neck, spine (3), shoulders (2), elbows (2), wrists (2), hands (2), fingers (6), hips (2), knees (2), ankles (2), feet (2)
+  - [x] Implement joint utilities — ✅ getAllJoints, getJoint, getChildJoints, getParentJoint, getBoneVector, getJointsByType, getSkeletonHeight
+  - [x] Visualize skeleton (joints as spheres, bones as cylinders) — ✅ Skeleton component with toggle control in Viewport
 
 - [ ] G. Basic 3D Editor Scene
   - [ ] R3F `<Canvas>` with camera, OrbitControls, grid
