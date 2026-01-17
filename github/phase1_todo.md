@@ -61,7 +61,7 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
 
 - [x] **G. Basic 3D Editor Scene** ✅ COMPLETE
   - [x] R3F `<Canvas>` with camera, OrbitControls, grid — ✅ Canvas configured with optimal camera position, OrbitControls for interaction, Grid helper
-  - [ ] HDRI environment and lighting
+  - [x] HDRI environment and lighting — ✅ Environment component with "city" preset, enhanced 3-point lighting setup, environment toggle control
 
 ## Week 3-4 — Bit System & Material Foundation
 
