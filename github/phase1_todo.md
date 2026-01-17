@@ -22,6 +22,14 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [x] Create cost estimate spreadsheet — ✅ `github/infrastructure_costs.csv`
   - [x] Document free-tier limits & upgrade triggers — ✅ `github/infrastructure_plan.md`
   - [x] Recommended stack: Vercel + Clerk + Supabase + R2 + Cloudflare — ✅ $0/month Phase 1-3
+  - [ ] **Infrastructure Setup (Week 1-2):**
+    - [ ] Create Vercel account and link GitHub repo
+    - [ ] Create Clerk account (or Supabase for auth)
+    - [ ] Create Supabase project
+    - [ ] Create Cloudflare account
+    - [ ] Create Sentry account and add to Next.js app
+    - [ ] Add all service credentials to `.env.local`
+    - [ ] Set up monitoring alerts (see `monitoring_checklist.md`)
 
 - [x] **D. Three.js + React Architecture Decision (R3F)** ✅ COMPLETE
   - [x] Install R3F and run starter examples — ✅ Working demo at http://localhost:3000
@@ -32,10 +40,13 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
 
 ## Week 1-2 — Project Foundation & Basic Scene
 
-- [ ] E. Project Scaffolding
-  - [ ] Scaffold Next.js + TypeScript + Tailwind
-  - [ ] Install core deps (three, @react-three/fiber, @react-three/drei, zustand, uuid)
-  - [ ] Create basic app layout
+- [x] **E. Project Scaffolding** ✅ PARTIALLY COMPLETE (from Action D)
+  - [x] Scaffold Next.js + TypeScript + Tailwind — ✅ Done in Action D
+  - [x] Install core deps (three, @react-three/fiber, @react-three/drei, zustand, uuid) — ✅ Done
+  - [ ] Create basic app layout (navbar, sidebar structure)
+  - [ ] Set up environment variables and `.env.local`
+  - [ ] Configure Sentry for error monitoring
+  - [ ] Deploy initial app to Vercel
 
 - [ ] F. Skeleton System Implementation
   - [ ] Define Bipedal Skeleton v1 (~25-30 joints)
