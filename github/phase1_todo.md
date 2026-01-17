@@ -12,11 +12,16 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [x] GitHub Issues created — ✅ 11 Phase 1 issues (#1-10)
   - [ ] Install Blender for bit creation (optional - will handle when needed for Week 3)
 
-- [ ] B. Web Development Learning Path
-  - [ ] React basics (components, hooks)
-  - [ ] Three.js fundamentals
-  - [ ] Next.js basics
-  - [ ] R3F examples
+- [x] **B. Web Development Learning Path** ✅ COMPLETE (Practical Learning via Action D)
+  - [x] React basics (components, props) — ✅ Applied in `app/page.tsx`
+  - [x] Three.js fundamentals — ✅ Scene, camera, geometry, materials, lighting demonstrated
+  - [x] Next.js basics — ✅ App Router, file routing, layouts, client components
+  - [x] R3F examples — ✅ Working demo with Canvas, OrbitControls, Grid
+  - [ ] **Advanced topics (learn as needed during development):**
+    - [ ] React hooks (useState, useEffect) - Will add when building interactive UI
+    - [ ] glTF model loading - Week 3 for bits
+    - [ ] PBR textures and materials - Week 4
+    - [ ] Zustand state management - Week 5
 
 - [x] **C. Infrastructure Research & Cost Estimation** ✅ COMPLETE
   - [x] Create cost estimate spreadsheet — ✅ `github/infrastructure_costs.csv`
