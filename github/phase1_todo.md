@@ -18,9 +18,10 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [ ] Next.js basics
   - [ ] R3F examples
 
-- [ ] C. Infrastructure Research & Cost Estimation
-  - [ ] Create cost estimate spreadsheet
-  - [ ] Document free-tier limits & upgrade triggers
+- [x] **C. Infrastructure Research & Cost Estimation** ✅ COMPLETE
+  - [x] Create cost estimate spreadsheet — ✅ `github/infrastructure_costs.csv`
+  - [x] Document free-tier limits & upgrade triggers — ✅ `github/infrastructure_plan.md`
+  - [x] Recommended stack: Vercel + Clerk + Supabase + R2 + Cloudflare — ✅ $0/month Phase 1-3
 
 - [x] **D. Three.js + React Architecture Decision (R3F)** ✅ COMPLETE
   - [x] Install R3F and run starter examples — ✅ Working demo at http://localhost:3000
