@@ -4,12 +4,13 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
 
 ## Week 0 — Setup & Learning (Pre-Development)
 
-- [x] A. Development Environment Setup
+- [x] **A. Development Environment Setup** ✅ COMPLETE
   - [x] Install Node.js (v18+) and npm — ✅ v24.13.0 / npm 11.6.2
   - [x] Install VS Code and extensions (ESLint, Prettier, ES7 React snippets) — ✅ Installed
-  - [x] Setup Git — ✅ v2.52.0 (needs user config)
-  - [ ] Create GitHub repository
-  - [ ] Install Blender for bit creation (not in PATH)
+  - [x] Setup Git — ✅ v2.52.0, configured
+  - [x] Create GitHub repository — ✅ https://github.com/justinrfischer/Skeltor
+  - [x] GitHub Issues created — ✅ 11 Phase 1 issues (#1-10)
+  - [ ] Install Blender for bit creation (optional - will handle when needed for Week 3)
 
 - [ ] B. Web Development Learning Path
   - [ ] React basics (components, hooks)
@@ -21,8 +22,10 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [ ] Create cost estimate spreadsheet
   - [ ] Document free-tier limits & upgrade triggers
 
-- [ ] D. Three.js + React Architecture Decision (R3F)
-  - [ ] Install R3F and run starter examples
+- [x] **D. Three.js + React Architecture Decision (R3F)** ✅ COMPLETE
+  - [x] Install R3F and run starter examples — ✅ Working demo at http://localhost:3000
+  - [x] Decision documented — ✅ Using React Three Fiber (R3F)
+  - [x] Project scaffolded — ✅ Next.js 16 + TypeScript + Tailwind + R3F
 
 ## Week 1-2 — Project Foundation & Basic Scene
 
