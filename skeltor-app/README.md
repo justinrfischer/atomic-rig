@@ -45,9 +45,32 @@ skeltor-app/
 
 ## Getting Started
 
+### 1. Install Dependencies
+
 ```bash
 cd skeltor-app
 npm install
+```
+
+### 2. Set Up Environment Variables
+
+Copy the example environment file and fill in your credentials:
+
+```bash
+cp .env.example .env.local
+```
+
+Edit `.env.local` and add your API keys:
+- **Clerk** (authentication) - [Sign up](https://clerk.com) for 10K free MAU
+- **Supabase** (database/storage) - [Sign up](https://supabase.com) for 500MB PostgreSQL + 1GB storage
+- **Cloudflare R2** (optional, for scaling) - [Sign up](https://cloudflare.com) for 10GB free storage
+- **Sentry** (error monitoring) - [Sign up](https://sentry.io) for 5K free errors/month
+
+See [`.env.example`](.env.example) for all available variables.
+
+### 3. Run Development Server
+
+```bash
 npm run dev
 ```
 
