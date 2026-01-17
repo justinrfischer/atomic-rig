@@ -24,7 +24,7 @@ export default function Viewport() {
         </button>
       </div>
       
-      <Canvas camera={{ position: [2, 1.5, 2], fov: 50 }}>
+      <Canvas camera={{ position: [2, 3.0, 2], fov: 50 }}>
         {/* Lighting */}
         <ambientLight intensity={0.5} />
         <directionalLight position={[10, 10, 5]} intensity={1} />
