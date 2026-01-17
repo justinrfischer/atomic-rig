@@ -57,9 +57,10 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [x] Define Bipedal Skeleton v1 (~25-30 joints) — ✅ 27 joints: head, neck, spine (3), shoulders (2), elbows (2), wrists (2), hands (2), fingers (6), hips (2), knees (2), ankles (2), feet (2)
   - [x] Implement joint utilities — ✅ getAllJoints, getJoint, getChildJoints, getParentJoint, getBoneVector, getJointsByType, getSkeletonHeight
   - [x] Visualize skeleton (joints as spheres, bones as cylinders) — ✅ Skeleton component with toggle control in Viewport
+  - [x] Position skeleton with feet at Y=0 — ✅ All joint positions adjusted, camera positioned at [2, 2.5, 2]
 
-- [ ] G. Basic 3D Editor Scene
-  - [ ] R3F `<Canvas>` with camera, OrbitControls, grid
+- [x] **G. Basic 3D Editor Scene** ✅ COMPLETE
+  - [x] R3F `<Canvas>` with camera, OrbitControls, grid — ✅ Canvas configured with optimal camera position, OrbitControls for interaction, Grid helper
   - [ ] HDRI environment and lighting
 
 ## Week 3-4 — Bit System & Material Foundation
