@@ -1,4 +1,4 @@
-# Skeltor Infrastructure & Cost Plan
+# RoboMill Infrastructure & Cost Plan
 
 **Last Updated:** January 16, 2026  
 **Status:** Phase 1 - Development & Early Launch

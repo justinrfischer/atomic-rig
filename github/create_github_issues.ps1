@@ -8,7 +8,7 @@ Run from repository root: .\github\create_github_issues.ps1
 #>
 
 param(
-    [string]$Repo = "OWNER/REPO"  # Change to your GitHub repo (e.g. justin/Skeltor)
+    [string]$Repo = "OWNER/REPO"  # Change to your GitHub repo (e.g. justin/RoboMill)
 )
 
 $issuesPath = Join-Path $PSScriptRoot "phase1_issues.json"
@@ -30,7 +30,7 @@ foreach ($label in $labels) {
 
 # Create a project board (classic) for Phase 1
 try {
-    gh project create "Skeltor Phase 1" --body "Project board for Skeltor Phase 1 tasks" --repo $Repo
+    gh project create "RoboMill Phase 1" --body "Project board for RoboMill Phase 1 tasks" --repo $Repo
 } catch {
     Write-Warning "Project creation may have failed or already exists: $_"
 }

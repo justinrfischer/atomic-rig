@@ -1,4 +1,4 @@
-# Skeltor — Phase 1 To Do List
+# RoboMill — Phase 1 To Do List
 
 This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alongside GitHub issues.
 
@@ -8,7 +8,7 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [x] Install Node.js (v18+) and npm — ✅ v24.13.0 / npm 11.6.2
   - [x] Install VS Code and extensions (ESLint, Prettier, ES7 React snippets) — ✅ Installed
   - [x] Setup Git — ✅ v2.52.0, configured
-  - [x] Create GitHub repository — ✅ https://github.com/justinrfischer/Skeltor
+  - [x] Create GitHub repository — ✅ https://github.com/justinrfischer/RoboMill
   - [x] GitHub Issues created — ✅ 11 Phase 1 issues (#1-10)
   - [ ] Install Blender for bit creation (optional - will handle when needed for Week 3)
 
@@ -45,11 +45,11 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
 
 ## Week 1-2 — Project Foundation & Basic Scene
 
-- [x] **E. Project Scaffolding** ✅ PARTIALLY COMPLETE (from Action D)
+- [x] **E. Project Scaffolding** ✅ COMPLETE
   - [x] Scaffold Next.js + TypeScript + Tailwind — ✅ Done in Action D
   - [x] Install core deps (three, @react-three/fiber, @react-three/drei, zustand, uuid) — ✅ Done
-  - [ ] Create basic app layout (navbar, sidebar structure)
-  - [ ] Set up environment variables and `.env.local`
+  - [x] Create basic app layout (navbar, sidebar structure) — ✅ Done (Navbar, BitLibrary, Viewport, PropertiesPanel)
+  - [x] Set up environment variables and `.env.local` — ✅ Done (.env.example + .env.local created)
   - [ ] Configure Sentry for error monitoring
   - [ ] Deploy initial app to Vercel
 

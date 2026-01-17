@@ -1,4 +1,4 @@
-# Skeltor
+# RoboMill
 
 **Modular Avatar Construction System** - A web-based 3D avatar creation platform using mechanical/industrial components.
 
@@ -26,7 +26,7 @@
 ## Project Structure
 
 ```
-skeltor-app/
+robomill-app/
 ├── app/
 │   ├── page.tsx          # Main editor page
 │   ├── layout.tsx        # Root layout
@@ -48,7 +48,7 @@ skeltor-app/
 ### 1. Install Dependencies
 
 ```bash
-cd skeltor-app
+cd robomill-app
 npm install
 ```
 
@@ -78,7 +78,7 @@ Open http://localhost:3000
 
 ## Development Roadmap
 
-See [Phase 1 plan](../Skeltor%20phase%201.txt) and [GitHub Issues](https://github.com/justinrfischer/Skeltor/issues)
+See [Phase 1 plan](../RoboMill%20phase%201.txt) and [GitHub Issues](https://github.com/justinrfischer/RoboMill/issues)
 
 ## Architecture Notes
 

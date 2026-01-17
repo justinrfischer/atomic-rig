@@ -2,7 +2,7 @@ export default function Navbar() {
   return (
     <nav className="h-14 bg-gray-950 border-b border-gray-800 flex items-center px-4">
       <div className="flex items-center gap-6">
-        <h1 className="text-xl font-bold text-white">Skeltor</h1>
+        <h1 className="text-xl font-bold text-white">RoboMill</h1>
         
         <div className="flex items-center gap-4 text-sm">
           {/* File Menu */}

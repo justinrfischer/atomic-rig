@@ -1,4 +1,4 @@
-Steps to create GitHub Issues and Project board for Skeltor Phase 1
+Steps to create GitHub Issues and Project board for RoboMill Phase 1
 
 1) Install GitHub CLI (gh)
    - Download: https://cli.github.com/
@@ -15,15 +15,15 @@ Steps to create GitHub Issues and Project board for Skeltor Phase 1
    git add .
    git commit -m "chore: initial project files"
    # Create a GitHub repo using gh (replace with your repo name)
-   gh repo create your-username/Skeltor --public --source=. --remote=origin --push
+   gh repo create your-username/RoboMill --public --source=. --remote=origin --push
    ```
 
 4) Edit the script
-   - Open `github\create_github_issues.ps1` and set the `$Repo` parameter to your GitHub repo in the form `owner/repo` (e.g. `justin/Skeltor`).
+   - Open `github\create_github_issues.ps1` and set the `$Repo` parameter to your GitHub repo in the form `owner/repo` (e.g. `justin/RoboMill`).
 
 5) Run the script from repository root (PowerShell):
    ```powershell
-   .\github\create_github_issues.ps1 -Repo "your-username/Skeltor"
+   .\github\create_github_issues.ps1 -Repo "your-username/RoboMill"
    ```
 
 6) Verify on GitHub
