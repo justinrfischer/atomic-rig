@@ -694,25 +694,40 @@ This checklist tracks Phase 2 implementation: avatar lifecycle (create, save, lo
 
 ### K.5 UI/UX Improvements & Bug Fixes (4-6 hours)
 
-- [ ] Fix avatar file name export
-  - [ ] Update export to use `avatarName` field instead of hardcoded name
-  - [ ] Filename format: `{avatarName}_{timestamp}.json`
-  - [ ] Sanitize filename (remove special characters)
+- [x] Fix avatar file name export
+  - [x] Update export to use `avatarName` field instead of hardcoded name
+  - [x] Filename format: `{avatarName}_{timestamp}.json`
+  - [x] Sanitize filename (remove special characters)
 
-- [ ] Update avatar name display in UI
-  - [ ] Show current avatar name next to save button in Navbar
-  - [ ] Update name display when loading different avatar
-  - [ ] Allow inline editing of name (click to edit)
-  - [ ] Save name changes to metadata
+- [x] Update avatar name display in UI
+  - [x] Show current avatar name next to save button in Navbar
+  - [x] Update name display when loading different avatar
+  - [x] Allow inline editing of name (click to edit)
+  - [x] Save name changes to metadata
 
-- [ ] Improve skeleton/bit highlighting
-  - [ ] Increase contrast for selected/hovered elements
-  - [ ] Change highlight color to golden (#FFD700 or similar)
-  - [ ] Add emissive lighting effect to highlighted bits
-  - [ ] Make selection more visually obvious
-  - [ ] Test visibility in different lighting conditions
+- [x] Improve skeleton/bit highlighting
+  - [x] Increase contrast for selected/hovered elements
+  - [x] Change highlight color to golden (#FFD700 or similar)
+  - [x] Add emissive lighting effect to highlighted bits
+  - [x] Make selection more visually obvious
+  - [x] Test visibility in different lighting conditions
 
 **Deliverable:** UX improvements and bug fixes ✅
+
+**Implementation Notes:**
+- Export filename already correctly using `avatarName` field (no changes needed)
+- Enhanced Navbar avatar name display:
+  - Added bordered container with user icon for better visual hierarchy
+  - Used medium font weight for improved readability
+  - Clearer unsaved changes indicator (orange dot with tooltip)
+  - Better separation from auto-save status
+- Improved skeleton joint highlighting:
+  - Hover color: Golden (#FFD700) instead of blue
+  - Selected joint: Orange (#FFA500) instead of yellow
+  - Emissive intensity increased from 0.5 to 1.2 for much better visibility
+  - Golden/orange emissive glow effect makes selection unmistakable
+  - Significantly improved contrast in all lighting conditions
+- All TypeScript errors resolved
 
 ---
 
