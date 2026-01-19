@@ -44,6 +44,11 @@ export interface BitInstance {
 }
 
 /**
+ * Transform Mode - Type of transform operation
+ */
+export type TransformMode = 'translate' | 'rotate' | 'scale'
+
+/**
  * Avatar Store State
  */
 interface AvatarStore {
@@ -52,6 +57,7 @@ interface AvatarStore {
   selectedBitId: string | null        // Bit selected for placement mode (null = not in placement mode)
   selectedInstanceId: string | null   // Instance ID of currently selected placed bit in UI
   hoveredJointId: string | null       // Joint currently hovered (for visual feedback)
+  transformMode: TransformMode        // Current transform control mode
   
   // Avatar-Level State (NEW for Phase 2)
   avatarId: string | null              // Current avatar ID (UUID)
@@ -69,6 +75,7 @@ interface AvatarStore {
   placeBit: (bitId: string, jointId: string) => void
   removeBit: (instanceId: string) => void
   updateBitMaterial: (instanceId: string, materialId: string) => void
+  updateBitPosition: (instanceId: string, position: [number, number, number]) => void
   updateBitScale: (instanceId: string, scale: [number, number, number]) => void
   updateBitRotation: (instanceId: string, rotation: [number, number, number]) => void
   
@@ -83,6 +90,7 @@ interface AvatarStore {
   // Actions - Selection
   selectInstance: (instanceId: string | null) => void
   setHoveredJoint: (jointId: string | null) => void
+  setTransformMode: (mode: TransformMode) => void
   
   // Utilities
   getBitsByJoint: (jointId: string) => BitInstance[]
@@ -98,6 +106,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   selectedBitId: null,
   selectedInstanceId: null,
   hoveredJointId: null,
+  transformMode: 'translate',
   
   // Initial Avatar-Level State
   avatarId: uuidv4(),
@@ -157,6 +166,17 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       placedBits: state.placedBits.map(bit =>
         bit.id === instanceId 
           ? { ...bit, material: { ...bit.material, materialId } }
+          : bit
+      ),
+      isDirty: true  // Mark as dirty
+    }))
+  },
+  
+  updateBitPosition: (instanceId, position) => {
+    set((state) => ({
+      placedBits: state.placedBits.map(bit =>
+        bit.id === instanceId 
+          ? { ...bit, transform: { ...bit.transform, position } }
           : bit
       ),
       isDirty: true  // Mark as dirty
@@ -248,6 +268,10 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   
   setHoveredJoint: (jointId) => {
     set({ hoveredJointId: jointId })
+  },
+  
+  setTransformMode: (mode) => {
+    set({ transformMode: mode })
   },
   
   // Utility Actions

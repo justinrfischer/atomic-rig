@@ -1,20 +1,40 @@
 'use client'
 
-import { useState, Suspense } from 'react'
+import { useState, useRef, useEffect, Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, Grid, Environment } from '@react-three/drei'
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import Skeleton from './Skeleton'
-import BitModel from './BitModel'
-import { getBit } from '@/lib/bitCatalog'
-import { getMaterial } from '@/lib/materials'
-import { getJoint, BipedalSkeletonV1 } from '@/lib/skeleton'
+import TransformableBit from './TransformableBit'
 import { useAvatarStore } from '@/lib/avatarStore'
 
 export default function Viewport() {
   const [showSkeleton, setShowSkeleton] = useState(true)
   const [showEnvironment, setShowEnvironment] = useState(true)
+  const orbitControlsRef = useRef<OrbitControlsImpl>(null)
   
-  const { placedBits } = useAvatarStore()
+  const { placedBits, transformMode, setTransformMode } = useAvatarStore()
+  
+  // Keyboard shortcuts for transform modes
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only respond if not typing in an input
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return
+      }
+      
+      if (e.key.toLowerCase() === 'w') {
+        setTransformMode('translate')
+      } else if (e.key.toLowerCase() === 'e') {
+        setTransformMode('rotate')
+      } else if (e.key.toLowerCase() === 'r') {
+        setTransformMode('scale')
+      }
+    }
+    
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [setTransformMode])
   
   return (
     <div className="flex-1 bg-gray-950 relative">
@@ -42,6 +62,52 @@ export default function Viewport() {
         </button>
       </div>
       
+      {/* Transform Mode Controls */}
+      <div className="absolute top-4 left-4 z-10 bg-gray-800 rounded-lg p-2 border border-gray-700">
+        <div className="text-xs text-gray-400 mb-2 px-1">Transform Mode</div>
+        <div className="flex gap-1">
+          <button
+            onClick={() => setTransformMode('translate')}
+            className={`px-3 py-1.5 text-sm rounded ${
+              transformMode === 'translate'
+                ? 'bg-blue-600 text-white' 
+                : 'bg-gray-700 text-gray-300'
+            } hover:opacity-80 transition-opacity`}
+            title="Move (W)"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+            </svg>
+          </button>
+          <button
+            onClick={() => setTransformMode('rotate')}
+            className={`px-3 py-1.5 text-sm rounded ${
+              transformMode === 'rotate'
+                ? 'bg-blue-600 text-white' 
+                : 'bg-gray-700 text-gray-300'
+            } hover:opacity-80 transition-opacity`}
+            title="Rotate (E)"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+          <button
+            onClick={() => setTransformMode('scale')}
+            className={`px-3 py-1.5 text-sm rounded ${
+              transformMode === 'scale'
+                ? 'bg-blue-600 text-white' 
+                : 'bg-gray-700 text-gray-300'
+            } hover:opacity-80 transition-opacity`}
+            title="Scale (R)"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      
       <Canvas camera={{ position: [2, 3.0, 2], fov: 50 }}>
         {/* Lighting */}
         <ambientLight intensity={0.3} />
@@ -65,32 +131,17 @@ export default function Viewport() {
         {/* 3D Content */}
         <Skeleton visible={showSkeleton} enablePlacement={true} />
         
-        {/* Render Placed Bits */}
-        {placedBits.map((instance) => {
-          const bit = getBit(instance.bitId)
-          const joint = getJoint(BipedalSkeletonV1, instance.jointId)
-          const material = getMaterial(instance.materialId)
-          
-          if (!bit || !joint) return null
-          
-          return (
-            <Suspense key={instance.id} fallback={null}>
-              <group position={joint.position}>
-                <BitModel
-                  bit={bit}
-                  scale={instance.scale}
-                  rotation={instance.rotation}
-                  materialOverride={material}
-                />
-              </group>
-            </Suspense>
-          )
-        })}
+        {/* Render Placed Bits with Transform Controls */}
+        {placedBits.map((instance) => (
+          <Suspense key={instance.id} fallback={null}>
+            <TransformableBit instance={instance} />
+          </Suspense>
+        ))}
         
         <Grid args={[10, 10]} />
         
         {/* Controls */}
-        <OrbitControls />
+        <OrbitControls ref={orbitControlsRef} makeDefault />
       </Canvas>
     </div>
   )
