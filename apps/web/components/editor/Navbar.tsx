@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { AutoSaveIndicator } from '@/components/ui/AutoSaveIndicator'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { KeyboardShortcutsDialog } from '@/components/ui/KeyboardShortcutsDialog'
 import { exportAvatarJSON } from '@/lib/avatarExport'
 import { serializeAvatar } from '@/lib/avatarSerializer'
 import { importAvatarJSON, validateImportedAvatar } from '@/lib/avatarImport'
@@ -35,6 +36,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const [isSavingToCollection, setIsSavingToCollection] = useState(false)
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false)
   const [showNewAvatarDialog, setShowNewAvatarDialog] = useState(false)
+  const [showShortcutsDialog, setShowShortcutsDialog] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [isEditingName, setIsEditingName] = useState(false)
   const [editedName, setEditedName] = useState(avatarName)
@@ -296,6 +298,11 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         e.preventDefault()
         handleNewAvatar()
       }
+      // Ctrl/Cmd+/ or ? - Show keyboard shortcuts
+      else if ((e.ctrlKey || e.metaKey) && (e.key === '/' || e.key === '?')) {
+        e.preventDefault()
+        setShowShortcutsDialog(true)
+      }
     }
     
     window.addEventListener('keydown', handleKeyDown)
@@ -330,6 +337,12 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         confirmVariant="danger"
         onConfirm={handleConfirmNewAvatar}
         onCancel={() => setShowNewAvatarDialog(false)}
+      />
+      
+      {/* Keyboard Shortcuts Dialog */}
+      <KeyboardShortcutsDialog
+        isOpen={showShortcutsDialog}
+        onClose={() => setShowShortcutsDialog(false)}
       />
       
       {/* Hidden File Input */}
@@ -462,7 +475,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           onClick={handleExport}
           disabled={isExporting}
           className="px-3 py-1 bg-gray-700 hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm rounded transition-colors flex items-center gap-1.5"
-          title="Export avatar (Ctrl/Cmd+S)"
+          title="Export avatar as JSON (Ctrl/Cmd+Shift+S)"
         >
           {isExporting ? (
             <>
@@ -480,6 +493,17 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
               <span>Export</span>
             </>
           )}
+        </button>
+        
+        {/* Help / Keyboard Shortcuts Button */}
+        <button
+          onClick={() => setShowShortcutsDialog(true)}
+          className="px-2 py-1 text-gray-400 hover:text-white hover:bg-gray-800 rounded transition-colors"
+          title="Keyboard shortcuts (Ctrl/Cmd+/)"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
         </button>
       </div>
     </nav>

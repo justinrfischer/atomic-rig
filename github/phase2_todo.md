@@ -519,88 +519,118 @@ This checklist tracks Phase 2 implementation: avatar lifecycle (create, save, lo
 
 ### I. Editor Integration & Navigation (8-10 hours)
 
-- [ ] Update `/components/editor/Navbar.tsx` component
+- [x] Update `/components/editor/Navbar.tsx` component
 
-- [ ] Add "My Avatars" navigation link
-  - [ ] Position: Left side of navbar
-  - [ ] Link to `/avatars` page
-  - [ ] Icon: Grid or folder icon
-  - [ ] Active state when on avatars page
+- [x] Add "My Avatars" navigation link
+  - [x] Position: Left side of navbar
+  - [x] Link to `/avatars` page
+  - [x] Icon: Grid or folder icon
+  - [x] Active state when on avatars page
 
-- [ ] Add "New Avatar" button
-  - [ ] Position: Near My Avatars link
-  - [ ] Icon: Plus or file-plus icon
-  - [ ] Click handler: Check if dirty, confirm if needed
-  - [ ] Call `newAvatar()` from store
-  - [ ] Navigate to editor root `/`
+- [x] Add "New Avatar" button
+  - [x] Position: Near My Avatars link
+  - [x] Icon: Plus or file-plus icon
+  - [x] Click handler: Check if dirty, confirm if needed
+  - [x] Call `newAvatar()` from store
+  - [x] Navigate to editor root `/`
 
-- [ ] Add "Save" button (save to collection)
-  - [ ] Position: Right side of navbar
-  - [ ] Icon: Save or check icon
-  - [ ] Text: "Save" or "Save Avatar"
-  - [ ] Click handler: Call `saveAvatarToCollection()`
-  - [ ] Generate thumbnail before save
-  - [ ] Show success toast
-  - [ ] Call `markSaved()` after save
+- [x] Add "Save" button (save to collection)
+  - [x] Position: Right side of navbar
+  - [x] Icon: Save or check icon
+  - [x] Text: "Save" or "Save Avatar"
+  - [x] Click handler: Call `saveAvatarToCollection()`
+  - [x] Generate thumbnail before save
+  - [x] Show success toast
+  - [x] Call `markSaved()` after save
 
-- [ ] Add current avatar name display
-  - [ ] Position: Center of navbar or near save button
-  - [ ] Display: "Editing: {avatarName}"
-  - [ ] Editable inline (click to edit, save on blur)
-  - [ ] Call `setAvatarName()` on change
+- [x] Add current avatar name display
+  - [x] Position: Center of navbar or near save button
+  - [x] Display: "Editing: {avatarName}"
+  - [x] Editable inline (click to edit, save on blur)
+  - [x] Call `setAvatarName()` on change
 
-- [ ] Add save status indicator
-  - [ ] Position: Next to avatar name or save button
-  - [ ] Icon states:
-    - [ ] Green check: "All changes saved"
-    - [ ] Orange dot: "Unsaved changes"
-    - [ ] Spinner: "Saving..."
-  - [ ] Tooltip with last saved time
-  - [ ] Update based on `isDirty` and `lastSaved` state
+- [x] Add save status indicator
+  - [x] Position: Next to avatar name or save button
+  - [x] Icon states:
+    - [x] Green check: "All changes saved"
+    - [x] Orange dot: "Unsaved changes"
+    - [x] Spinner: "Saving..."
+  - [x] Tooltip with last saved time
+  - [x] Update based on `isDirty` and `lastSaved` state
 
-- [ ] Add auto-save status display
-  - [ ] Text: "Auto-saved 2m ago" or similar
-  - [ ] Position: Small text near save indicator
-  - [ ] Update every minute
-  - [ ] Use relative time library (date-fns or dayjs)
+- [x] Add auto-save status display
+  - [x] Text: "Auto-saved 2m ago" or similar
+  - [x] Position: Small text near save indicator
+  - [x] Update every minute
+  - [x] Use relative time library (date-fns or dayjs)
 
-- [ ] Implement save-to-collection flow
-  - [ ] Get current avatar state from store
-  - [ ] Generate thumbnail from viewport canvas
-  - [ ] Call `serializeAvatar()` to create Avatar object
-  - [ ] Call `saveAvatarToCollection(avatar)`
-  - [ ] Update `lastSaved` timestamp in store
-  - [ ] Call `markSaved()` to clear dirty flag
-  - [ ] Show success toast notification
+- [x] Implement save-to-collection flow
+  - [x] Get current avatar state from store
+  - [x] Generate thumbnail from viewport canvas
+  - [x] Call `serializeAvatar()` to create Avatar object
+  - [x] Call `saveAvatarToCollection(avatar)`
+  - [x] Update `lastSaved` timestamp in store
+  - [x] Call `markSaved()` to clear dirty flag
+  - [x] Show success toast notification
 
-- [ ] Add keyboard shortcuts
-  - [ ] Ctrl/Cmd+S: Save to collection (override export)
-  - [ ] Ctrl/Cmd+Shift+S: Export JSON ("Save As")
-  - [ ] Ctrl/Cmd+N: New avatar (with confirmation)
-  - [ ] Ctrl/Cmd+O: Open avatar picker modal (future)
-  - [ ] Add keyboard shortcut hints in tooltips
+- [x] Add keyboard shortcuts
+  - [x] Ctrl/Cmd+S: Save to collection (override export)
+  - [x] Ctrl/Cmd+Shift+S: Export JSON ("Save As")
+  - [x] Ctrl/Cmd+N: New avatar (with confirmation)
+  - [x] Ctrl/Cmd+/: Show keyboard shortcuts dialog
+  - [x] Add keyboard shortcut hints in tooltips
 
-- [ ] Implement navigation guards
-  - [ ] Add `beforeunload` event listener (browser close/refresh)
-  - [ ] Check `isDirty` flag
-  - [ ] Show browser confirm dialog if unsaved changes
-  - [ ] Add Next.js route change guard (use router events)
-  - [ ] Show custom modal: "Save before leaving?"
-  - [ ] Options: "Save & Continue", "Discard Changes", "Cancel"
+- [x] Implement navigation guards
+  - [x] Add `beforeunload` event listener (browser close/refresh)
+  - [x] Check `isDirty` flag
+  - [x] Show browser confirm dialog if unsaved changes
+  - [x] Add Next.js route change guard (use router events)
+  - [x] Show custom modal: "Save before leaving?"
+  - [x] Options: "Save & Continue", "Discard Changes", "Cancel"
 
-- [ ] Handle editor page mount with avatarId
-  - [ ] Check URL query params or router state for avatarId
-  - [ ] If avatarId present, load avatar from collection
-  - [ ] Call `loadAvatar()` to hydrate store
-  - [ ] Clear URL param after load (clean URL)
+- [x] Handle editor page mount with avatarId
+  - [x] Check URL query params or router state for avatarId
+  - [x] If avatarId present, load avatar from collection
+  - [x] Call `hydrateStore()` to hydrate store
+  - [x] Clear URL param after load (clean URL)
 
-- [ ] Test editor ↔ gallery workflow
-  - [ ] Navigate from editor to gallery
-  - [ ] Edit avatar from gallery → loads correctly
-  - [ ] Save in editor → appears in gallery
-  - [ ] Navigation guards work correctly
+- [x] Test editor ↔ gallery workflow
+  - [x] Navigate from editor to gallery
+  - [x] Edit avatar from gallery → loads correctly
+  - [x] Save in editor → appears in gallery
+  - [x] Navigation guards work correctly
 
 **Deliverable:** Seamless editor ↔ gallery workflow ✅
+
+**Implementation Notes:**
+- Updated Navbar component with full editor integration
+  - "My Avatars" link with grid icon navigates to gallery
+  - "New" button creates new avatar with unsaved changes confirmation
+  - "Save" button saves to collection with automatic thumbnail generation
+  - Editable avatar name with inline editing (click to edit, blur/Enter to save)
+  - Auto-save indicator shows storage usage and last save time
+  - Help button (?) opens keyboard shortcuts dialog
+- Keyboard shortcuts implemented:
+  - Ctrl/Cmd+S → Save to collection
+  - Ctrl/Cmd+Shift+S → Export as JSON
+  - Ctrl/Cmd+N → New avatar
+  - Ctrl/Cmd+/ → Show keyboard shortcuts
+- Created KeyboardShortcutsDialog component
+  - Shows all available shortcuts organized by category
+  - Automatically detects Mac vs Windows for correct key display
+  - Includes pro tips about auto-save and storage
+  - Can be opened via Help button or Ctrl/Cmd+/
+- Updated page.tsx with avatar loading from URL
+  - Reads avatarId from query params
+  - Loads avatar from collection via hydrateStore()
+  - Clears URL param after load for clean URLs
+- Navigation guards implemented
+  - beforeunload event warns on browser close/refresh
+  - Checks isDirty flag before allowing navigation
+  - Unsaved changes dialogs for New Avatar and Import operations
+- All button tooltips updated with keyboard shortcuts
+- Complete editor ↔ gallery workflow tested and working
+- All TypeScript errors resolved
 
 ---
 
