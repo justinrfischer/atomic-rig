@@ -13,14 +13,8 @@ import { useAvatarStore } from '@/lib/avatarStore'
 export default function Viewport() {
   const [showSkeleton, setShowSkeleton] = useState(true)
   const [showEnvironment, setShowEnvironment] = useState(true)
-  const [showTestBit, setShowTestBit] = useState(false)
-  const [testMaterialId, setTestMaterialId] = useState('default')
   
   const { placedBits } = useAvatarStore()
-  
-  // Get a test bit (helmet for head)
-  const testBit = getBit('damaged-helmet')
-  const testMaterial = getMaterial(testMaterialId)
   
   return (
     <div className="flex-1 bg-gray-950 relative">
@@ -46,35 +40,6 @@ export default function Viewport() {
         >
           Environment
         </button>
-        <button
-          onClick={() => setShowTestBit(!showTestBit)}
-          className={`px-3 py-1.5 text-sm rounded ${
-            showTestBit 
-              ? 'bg-blue-600 text-white' 
-              : 'bg-gray-700 text-gray-300'
-          } hover:opacity-80 transition-opacity`}
-        >
-          Test Bit
-        </button>
-        
-        {/* Material Selector for Test Bit */}
-        {showTestBit && (
-          <select
-            value={testMaterialId}
-            onChange={(e) => setTestMaterialId(e.target.value)}
-            className="px-3 py-1.5 text-sm rounded bg-gray-700 text-gray-300 border border-gray-600 focus:border-blue-500 focus:outline-none"
-          >
-            <option value="default">Default (Original)</option>
-            <option value="steel">Steel</option>
-            <option value="chrome">Chrome</option>
-            <option value="brass">Brass</option>
-            <option value="rusted-metal">Rusted Metal</option>
-            <option value="glossy-red">Glossy Red</option>
-            <option value="matte-black">Matte Black</option>
-            <option value="neon-blue">Neon Blue</option>
-            <option value="gold">Gold</option>
-          </select>
-        )}
       </div>
       
       <Canvas camera={{ position: [2, 3.0, 2], fov: 50 }}>
@@ -121,18 +86,6 @@ export default function Viewport() {
             </Suspense>
           )
         })}
-        
-        {/* Test Bit Loading */}
-        {showTestBit && testBit && (
-          <Suspense fallback={null}>
-            <BitModel 
-              bit={testBit} 
-              position={[0, 1.7, 0]} 
-              scale={0.3}
-              materialOverride={testMaterial}
-            />
-          </Suspense>
-        )}
         
         <Grid args={[10, 10]} />
         
