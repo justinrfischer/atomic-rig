@@ -63,20 +63,20 @@ export default function Skeleton({
   }
   
   const getJointColor = (jointId: string) => {
-    if (jointId === hoveredJointId) return '#00aaff' // Hover color
-    if (jointId === selectedJointId) return '#ffaa00' // Selected bit's joint
+    if (jointId === hoveredJointId) return '#FFD700' // Golden hover color
+    if (jointId === selectedJointId) return '#FFA500' // Orange for selected bit's joint
     return jointColor // Default green
   }
   
   const getJointEmissive = (jointId: string) => {
     if (jointId === hoveredJointId || jointId === selectedJointId) {
-      return jointId === hoveredJointId ? '#0088cc' : '#cc8800'
+      return jointId === hoveredJointId ? '#FFD700' : '#FFA500' // Golden/orange emissive
     }
     return '#000000'
   }
   
   const getEmissiveIntensity = (jointId: string) => {
-    return (jointId === hoveredJointId || jointId === selectedJointId) ? 0.5 : 0
+    return (jointId === hoveredJointId || jointId === selectedJointId) ? 1.2 : 0
   }
   
   return (
