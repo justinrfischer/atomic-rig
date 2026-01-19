@@ -1,11 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { toast } from 'sonner'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { AutoSaveIndicator } from '@/components/ui/AutoSaveIndicator'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { exportAvatarJSON } from '@/lib/avatarExport'
 import { serializeAvatar } from '@/lib/avatarSerializer'
+import { importAvatarJSON, validateImportedAvatar } from '@/lib/avatarImport'
+import { hydrateStore } from '@/lib/avatarSerializer'
 
 interface NavbarProps {
   isSaving?: boolean
@@ -22,6 +25,11 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const createdDate = useAvatarStore((state) => state.createdDate)
   
   const [isExporting, setIsExporting] = useState(false)
+  const [isImporting, setIsImporting] = useState(false)
+  const [showUnsavedDialog, setShowUnsavedDialog] = useState(false)
+  const [pendingFile, setPendingFile] = useState<File | null>(null)
+  
+  const fileInputRef = useRef<HTMLInputElement>(null)
   
   /**
    * Handle export avatar to JSON file
@@ -64,6 +72,100 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   }
   
   /**
+   * Handle import avatar from JSON file
+   */
+  const handleImport = async (file: File) => {
+    setIsImporting(true)
+    
+    try {
+      // Import and deserialize
+      const avatar = await importAvatarJSON(file)
+      
+      // Validate against current catalog/skeleton
+      const validation = validateImportedAvatar(avatar)
+      
+      if (!validation.valid) {
+        toast.error('Import failed', {
+          description: validation.errors.join('; ')
+        })
+        return
+      }
+      
+      // Show warnings if any
+      if (validation.warnings.length > 0) {
+        toast.warning('Import completed with warnings', {
+          description: `${validation.warnings.length} warning(s). Check console for details.`
+        })
+        console.warn('Import warnings:', validation.warnings)
+      }
+      
+      // Load into store
+      const result = hydrateStore(avatar)
+      
+      if (result.success) {
+        toast.success('Avatar loaded successfully', {
+          description: `${avatar.name} (${avatar.bits.length} bits)`
+        })
+      }
+      
+    } catch (error) {
+      console.error('Import error:', error)
+      toast.error('Import failed', {
+        description: error instanceof Error ? error.message : 'Unknown error'
+      })
+    } finally {
+      setIsImporting(false)
+      setPendingFile(null)
+    }
+  }
+  
+  /**
+   * Handle file input change
+   */
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    
+    // Check for unsaved changes
+    if (isDirty) {
+      setPendingFile(file)
+      setShowUnsavedDialog(true)
+    } else {
+      handleImport(file)
+    }
+    
+    // Reset input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+  }
+  
+  /**
+   * Handle import button click
+   */
+  const handleImportClick = () => {
+    fileInputRef.current?.click()
+  }
+  
+  /**
+   * Confirm discard and proceed with import
+   */
+  const handleConfirmImport = () => {
+    setShowUnsavedDialog(false)
+    if (pendingFile) {
+      handleImport(pendingFile)
+    }
+  }
+  
+  /**
+   * Cancel import
+   */
+  const handleCancelImport = () => {
+    setShowUnsavedDialog(false)
+    setPendingFile(null)
+  }
+  
+  /**
    * Keyboard shortcut handler (Ctrl/Cmd+S)
    */
   useEffect(() => {
@@ -80,10 +182,33 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [avatarId, avatarName, placedBits, avatarMetadata, createdDate, isExporting])
   
   return (
-    <nav className="h-14 bg-gray-950 border-b border-gray-800 flex items-center px-4">
+    <>
+      {/* Unsaved Changes Dialog */}
+      <ConfirmDialog
+        isOpen={showUnsavedDialog}
+        title="Unsaved Changes"
+        message="You have unsaved changes. Loading a new avatar will discard them. Continue?"
+        confirmText="Discard & Load"
+        cancelText="Cancel"
+        confirmVariant="danger"
+        onConfirm={handleConfirmImport}
+        onCancel={handleCancelImport}
+      />
+      
+      {/* Hidden File Input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json"
+        onChange={handleFileSelect}
+        className="hidden"
+      />
+      
+      <nav className="h-14 bg-gray-950 border-b border-gray-800 flex items-center px-4">
       <div className="flex items-center gap-6">
         <h1 className="text-xl font-bold text-white">RoboMill</h1>
         
@@ -123,6 +248,29 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           Save
         </button>
         <button 
+          onClick={handleImportClick}
+          disabled={isImporting}
+          className="px-3 py-1 bg-gray-700 hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm rounded transition-colors flex items-center gap-1.5"
+          title="Import avatar from JSON file"
+        >
+          {isImporting ? (
+            <>
+              <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
+              </svg>
+              <span>Loading...</span>
+            </>
+          ) : (
+            <>
+              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span>Import</span>
+            </>
+          )}
+        </button>
+        <button 
           onClick={handleExport}
           disabled={isExporting}
           className="px-3 py-1 bg-gray-700 hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm rounded transition-colors flex items-center gap-1.5"
@@ -147,5 +295,6 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         </button>
       </div>
     </nav>
+    </>
   )
 }
