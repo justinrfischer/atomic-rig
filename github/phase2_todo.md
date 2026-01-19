@@ -1,0 +1,852 @@
+# RoboMill — Phase 2 To Do List
+
+**Avatar Schema & Persistence System**
+
+This checklist tracks Phase 2 implementation: avatar lifecycle (create, save, load, manage) with JSON schema validation and local file persistence.
+
+**Timeline:** 6-8 weeks (20 hours/week = 120-160 total hours)
+
+---
+
+## Week 1-2 — Avatar Schema & Serialization
+
+### A. Define Avatar Schema Interface (6-8 hours)
+
+- [ ] Create `/lib/avatarSchema.ts` with TypeScript interfaces
+  - [ ] Define `Avatar` interface (version, avatarId, name, skeletonType, createdDate, lastModified, bits, metadata)
+  - [ ] Define `AvatarMetadata` interface (tags, description, thumbnail, isPublic, remixedFrom)
+  - [ ] Export type definitions
+
+- [ ] Update `BitInstance` interface in `/lib/avatarStore.ts` to match PRD schema
+  - [ ] Change `scale: number` → nested `transform.scale: [number, number, number]`
+  - [ ] Change `rotation: [number, number, number]` → nested `transform.rotation: [number, number, number]`
+  - [ ] Add `transform.position: [number, number, number]` (currently implicit from joint)
+  - [ ] Expand `materialId` to nested `material` object:
+    - [ ] Add `material.materialId: string`
+    - [ ] Add `material.colorTint: [number, number, number]` (RGB 0-1)
+    - [ ] Add `material.roughnessOverride: number | null`
+    - [ ] Add `material.emissiveIntensity: number`
+
+- [ ] Create schema validation utilities in `/lib/avatarSchema.ts`
+  - [ ] Implement `validateAvatarSchema(json: unknown): Avatar | ValidationError`
+  - [ ] Implement `isValidVersion(version: string): boolean`
+  - [ ] Add error messages for malformed data (missing fields, wrong types)
+  - [ ] Add runtime type checking for nested objects
+
+- [ ] Test schema validation
+  - [ ] Test with valid avatar JSON
+  - [ ] Test with missing required fields
+  - [ ] Test with invalid data types
+  - [ ] Test with future version numbers
+
+**Deliverable:** Complete TypeScript schema definition with validation ✅
+
+---
+
+### B. Implement Serialization/Deserialization (8-10 hours)
+
+- [ ] Create `/lib/avatarSerializer.ts` file
+
+- [ ] Implement `serializeAvatar()` function
+  - [ ] Accept parameters: avatarId, name, placedBits, metadata
+  - [ ] Generate fresh UUID v4 if avatarId is null (new avatar)
+  - [ ] Capture current ISO 8601 timestamp for lastModified
+  - [ ] Convert BitInstance[] from store format to schema format
+  - [ ] Handle transform object conversion (flatten/nest as needed)
+  - [ ] Handle material object conversion
+  - [ ] Build complete Avatar object
+  - [ ] Return typed Avatar object
+
+- [ ] Implement `deserializeAvatar()` function
+  - [ ] Accept JSON string parameter
+  - [ ] Parse JSON with try-catch error handling
+  - [ ] Validate against schema using `validateAvatarSchema()`
+  - [ ] Handle version migration (check version field, apply transforms if needed)
+  - [ ] Return typed Avatar object or throw descriptive error
+
+- [ ] Implement `hydrateStore()` function
+  - [ ] Clear current avatarStore state (call clearAvatar())
+  - [ ] Load bits array into `placedBits`
+  - [ ] Set avatar-level state (avatarId, name, metadata)
+  - [ ] Trigger Zustand state updates
+  - [ ] Mark as clean (isDirty = false)
+
+- [ ] Add error handling for edge cases
+  - [ ] Graceful handling of missing bits (bit deleted from catalog)
+    - [ ] Log warning for missing bit IDs
+    - [ ] Skip missing bits or replace with placeholder
+  - [ ] Invalid joint IDs (skeleton version mismatch)
+    - [ ] Validate joint exists in current skeleton
+    - [ ] Skip bits with invalid joints
+  - [ ] Corrupted material references
+    - [ ] Fall back to 'default' material if materialId not found
+
+- [ ] Test serialization round-trip
+  - [ ] Create avatar → serialize → deserialize → verify identical
+  - [ ] Test with empty avatar (no bits)
+  - [ ] Test with complex avatar (50+ bits)
+
+**Deliverable:** Serialization utilities with manual testing ✅
+
+---
+
+### C. Extend Avatar Store with Metadata (6-8 hours)
+
+- [ ] Update `/lib/avatarStore.ts` state interface
+  - [ ] Add `avatarId: string | null` (current avatar ID)
+  - [ ] Add `avatarName: string` (default: "Untitled Avatar")
+  - [ ] Add `avatarMetadata: AvatarMetadata` (tags, description, etc.)
+  - [ ] Add `isDirty: boolean` (has unsaved changes)
+  - [ ] Add `lastSaved: string | null` (ISO 8601 timestamp)
+  - [ ] Add `createdDate: string | null` (ISO 8601 timestamp)
+
+- [ ] Implement new avatar-level actions
+  - [ ] `newAvatar()`: Clear all state, generate new UUID, set default name "Untitled Avatar"
+  - [ ] `loadAvatar(avatar: Avatar)`: Call hydrateStore() from serializer
+  - [ ] `setAvatarName(name: string)`: Update name and mark dirty
+  - [ ] `setAvatarMetadata(metadata: Partial<AvatarMetadata>)`: Update metadata and mark dirty
+  - [ ] `markDirty()`: Set isDirty = true
+  - [ ] `markSaved()`: Set isDirty = false, update lastSaved timestamp
+
+- [ ] Update existing bit actions to mark dirty
+  - [ ] Modify `placeBit()` to call `markDirty()`
+  - [ ] Modify `removeBit()` to call `markDirty()`
+  - [ ] Modify `updateBitMaterial()` to call `markDirty()`
+  - [ ] Modify `updateBitScale()` to call `markDirty()`
+  - [ ] Modify `updateBitRotation()` to call `markDirty()`
+
+- [ ] Initialize default state values
+  - [ ] Set avatarName = "Untitled Avatar"
+  - [ ] Set avatarMetadata with empty arrays/nulls
+  - [ ] Set isDirty = false
+  - [ ] Generate initial avatarId on first load
+
+- [ ] Test store integration
+  - [ ] Test newAvatar() resets all state
+  - [ ] Test loadAvatar() hydrates correctly
+  - [ ] Test dirty flag toggles on bit operations
+  - [ ] Test metadata updates
+
+**Deliverable:** Store with avatar-level state management ✅
+
+---
+
+## Week 3-4 — Save/Load System
+
+### D. Local Storage Auto-Save (8-10 hours)
+
+- [ ] Create `/lib/autoSave.ts` file
+  - [ ] Implement `saveToLocalStorage(avatar: Avatar): void`
+  - [ ] Implement `loadFromLocalStorage(): Avatar | null`
+  - [ ] Implement `clearLocalStorage(): void`
+  - [ ] Add localStorage key constant: `AUTOSAVE_KEY = 'robomill_autosave_v1'`
+
+- [ ] Create `/lib/hooks/useAutoSave.ts` React hook
+  - [ ] Accept intervalMs parameter (default 60000 = 60 seconds)
+  - [ ] Use `useEffect` to setup interval timer
+  - [ ] Check `isDirty` flag before saving
+  - [ ] Call `serializeAvatar()` with current store state
+  - [ ] Save to localStorage with timestamp metadata
+  - [ ] Call `markSaved()` after successful save
+  - [ ] Clear interval on unmount
+  - [ ] Return cleanup function
+
+- [ ] Add localStorage management features
+  - [ ] Store avatar JSON + timestamp in wrapper object
+  - [ ] Check localStorage quota (5MB limit)
+  - [ ] Warn user if approaching 80% capacity
+  - [ ] Compress JSON with LZ-string library (optional optimization)
+
+- [ ] Implement auto-save recovery on app load
+  - [ ] Check for `robomill_autosave_v1` key on mount
+  - [ ] Read timestamp from auto-save
+  - [ ] If auto-save exists and < 5 minutes old, show recovery prompt
+  - [ ] Create recovery dialog component
+  - [ ] Options: "Recover Work", "Discard", "Cancel"
+  - [ ] Load auto-save via `loadAvatar()` if user chooses recover
+
+- [ ] Add backup auto-save
+  - [ ] Before overwriting auto-save, copy to `robomill_autosave_backup`
+  - [ ] Keep previous save as safety net
+  - [ ] Rotate backups on each save
+
+- [ ] Integrate with editor page
+  - [ ] Add `useAutoSave()` hook to `/app/page.tsx`
+  - [ ] Show auto-save status in UI (indicator component)
+  - [ ] Display "Auto-saved at [time]" message
+  - [ ] Show spinner during save operation
+
+**Deliverable:** Auto-save system with recovery prompt ✅
+
+---
+
+### E. Manual JSON Export (4-6 hours)
+
+- [ ] Create `/lib/avatarExport.ts` file
+  - [ ] Implement `exportAvatarJSON(avatar: Avatar): void`
+  - [ ] Serialize avatar to JSON string (pretty print with 2-space indent)
+  - [ ] Create Blob with `application/json` MIME type
+  - [ ] Generate filename: `{avatarName}_{timestamp}.json` (sanitize name, remove spaces)
+  - [ ] Create temporary `<a>` element with download attribute
+  - [ ] Trigger browser download
+  - [ ] Clean up temporary element
+
+- [ ] Add "Save" button to Navbar component
+  - [ ] Position: Top-right area
+  - [ ] Icon: Download or save icon (lucide-react or heroicons)
+  - [ ] Text: "Export JSON"
+  - [ ] Click handler calls `exportAvatarJSON()`
+  - [ ] Show success toast: "Avatar exported successfully"
+
+- [ ] Implement keyboard shortcut
+  - [ ] Add `useEffect` with keydown listener
+  - [ ] Detect Ctrl/Cmd+S (preventDefault default browser save)
+  - [ ] Call `exportAvatarJSON()` on shortcut
+  - [ ] Show visual feedback (button highlight briefly)
+
+- [ ] Add "Save As..." option (future enhancement)
+  - [ ] Create modal/dialog for name input
+  - [ ] Prompt for new avatar name
+  - [ ] Export with new name in filename
+  - [ ] Don't change current avatar name in editor
+
+- [ ] Add toast notification library
+  - [ ] Install `react-hot-toast` or `sonner`
+  - [ ] Create toast wrapper in app layout
+  - [ ] Style toasts to match app theme
+
+**Deliverable:** JSON export with download functionality ✅
+
+---
+
+### F. JSON Import/Load (6-8 hours)
+
+- [ ] Create `/lib/avatarImport.ts` file
+  - [ ] Implement `importAvatarJSON(file: File): Promise<Avatar>`
+    - [ ] Read file contents with FileReader
+    - [ ] Parse JSON string
+    - [ ] Call `deserializeAvatar()` for validation
+    - [ ] Return parsed Avatar object
+  - [ ] Implement `validateImportedAvatar(avatar: Avatar): ValidationResult`
+    - [ ] Check schema version compatibility
+    - [ ] Validate all required fields present
+    - [ ] Check bit IDs exist in catalog (warn on missing)
+    - [ ] Check joint IDs exist in skeleton
+    - [ ] Return success or error with details
+
+- [ ] Add "Load" button to Navbar component
+  - [ ] Position: Next to Export button
+  - [ ] Icon: Upload or folder-open icon
+  - [ ] Text: "Import JSON"
+  - [ ] Click opens hidden file input
+  - [ ] File input accepts `.json` only
+
+- [ ] Implement file upload handler
+  - [ ] Create hidden `<input type="file" accept=".json">`
+  - [ ] Trigger click programmatically
+  - [ ] Handle file selection event
+  - [ ] Read file via `importAvatarJSON()`
+  - [ ] Show loading spinner during parse
+
+- [ ] Add unsaved changes confirmation
+  - [ ] Check `isDirty` flag before loading
+  - [ ] If dirty, show confirmation dialog
+  - [ ] "You have unsaved changes. Discard and load new avatar?"
+  - [ ] Options: "Discard & Load", "Cancel"
+  - [ ] If confirmed, proceed with load
+
+- [ ] Implement load avatar flow
+  - [ ] Call `loadAvatar(importedAvatar)` from store
+  - [ ] Clear existing bits from viewport
+  - [ ] Hydrate store with new avatar data
+  - [ ] Show success toast: "Avatar loaded: {name}"
+  - [ ] Mark as clean (isDirty = false)
+
+- [ ] Handle import errors gracefully
+  - [ ] Invalid JSON syntax: Show error dialog with line number
+  - [ ] Schema validation failure: Show specific field errors
+  - [ ] Missing bits: Show warning list, load anyway with placeholders
+  - [ ] Invalid skeleton type: Show error, reject load
+  - [ ] Corrupted file: Show generic error, offer reset option
+
+- [ ] Add drag-and-drop support
+  - [ ] Add drop zone listener to viewport or main app container
+  - [ ] Visual highlight on drag-over (border glow or overlay)
+  - [ ] Handle drop event, read file
+  - [ ] Same validation flow as file picker
+  - [ ] Show drop zone hint on first visit
+
+**Deliverable:** JSON import with validation and error handling ✅
+
+---
+
+## Week 5-6 — Avatar Gallery & Management UI
+
+### G. Avatar Gallery Data Layer (8-10 hours)
+
+- [ ] Create `/lib/avatarCollection.ts` file
+
+- [ ] Define `AvatarSummary` interface
+  - [ ] avatarId: string
+  - [ ] name: string
+  - [ ] thumbnail: string | null
+  - [ ] lastModified: string (ISO 8601)
+  - [ ] bitCount: number
+  - [ ] createdDate: string (ISO 8601)
+
+- [ ] Implement collection storage functions
+  - [ ] `saveAvatarToCollection(avatar: Avatar): void`
+    - [ ] Store avatar at key: `robomill_avatar_{avatarId}`
+    - [ ] Update index with new AvatarSummary
+    - [ ] Save updated index to `robomill_avatar_index`
+    - [ ] Check storage quota before save
+  - [ ] `loadAvatarFromCollection(avatarId: string): Avatar | null`
+    - [ ] Read from localStorage key
+    - [ ] Parse JSON and validate
+    - [ ] Return avatar or null if not found
+  - [ ] `deleteAvatarFromCollection(avatarId: string): void`
+    - [ ] Remove avatar key from localStorage
+    - [ ] Update index (filter out deleted ID)
+    - [ ] Save updated index
+  - [ ] `listAvatars(): AvatarSummary[]`
+    - [ ] Read `robomill_avatar_index` from localStorage
+    - [ ] Parse and return array
+    - [ ] Return empty array if no index found
+  - [ ] `getAvatarCount(): number`
+    - [ ] Return length of listAvatars()
+
+- [ ] Implement index management
+  - [ ] Initialize empty index if doesn't exist
+  - [ ] Keep index sorted by lastModified (newest first)
+  - [ ] Rebuild index if corrupted (scan all avatar keys)
+
+- [ ] Implement thumbnail generation
+  - [ ] Create `/lib/thumbnailGenerator.ts`
+  - [ ] `generateThumbnail(canvasElement: HTMLCanvasElement): string`
+    - [ ] Call `canvas.toDataURL('image/png')`
+    - [ ] Resize to 256x256 using canvas API or library
+    - [ ] Return base64 data URL
+  - [ ] Add button to Navbar: "Update Thumbnail"
+  - [ ] Capture viewport canvas on demand
+  - [ ] Store thumbnail in avatar metadata
+  - [ ] Generate on first save if null
+
+- [ ] Add storage monitoring
+  - [ ] `getStorageUsage(): { used: number, total: number, percentage: number }`
+  - [ ] Calculate total localStorage size
+  - [ ] Warn at 80% capacity
+  - [ ] Error at 95% capacity (prevent save)
+
+- [ ] Test collection operations
+  - [ ] Test save → load → verify identical
+  - [ ] Test delete removes from index
+  - [ ] Test list returns correct summaries
+  - [ ] Test storage quota warnings
+
+**Deliverable:** Avatar collection management with thumbnails ✅
+
+---
+
+### H. Avatar Gallery Page UI (10-12 hours)
+
+- [ ] Create Next.js page: `/app/avatars/page.tsx`
+  - [ ] Set up page metadata (title: "My Avatars")
+  - [ ] Implement responsive layout (container max-width)
+  - [ ] Add page header with "My Avatars" title
+
+- [ ] Create `/components/avatars/AvatarCard.tsx` component
+  - [ ] Props: avatarSummary, onEdit, onDuplicate, onExport, onDelete
+  - [ ] Layout: Card with thumbnail at top, info below
+  - [ ] Thumbnail: Display image or placeholder (robot icon)
+  - [ ] Avatar name: Display as heading (H3)
+  - [ ] Last modified: Display relative time ("2 hours ago")
+  - [ ] Bit count: Display badge with count
+  - [ ] Action buttons row:
+    - [ ] "Edit" button → calls onEdit(avatarId)
+    - [ ] "Duplicate" button → calls onDuplicate(avatarId)
+    - [ ] "Export" button → calls onExport(avatarId)
+    - [ ] "Delete" button → calls onDelete(avatarId)
+  - [ ] Hover effects and transitions
+  - [ ] Responsive: Stack buttons on mobile
+
+- [ ] Create `/components/avatars/AvatarGrid.tsx` component
+  - [ ] Accept avatars: AvatarSummary[] prop
+  - [ ] Grid layout: 3-4 columns on desktop, 2 on tablet, 1 on mobile
+  - [ ] Use CSS Grid or Tailwind grid classes
+  - [ ] Render AvatarCard for each avatar
+  - [ ] Handle empty state
+
+- [ ] Implement gallery page logic
+  - [ ] Load avatars on mount: `const avatars = listAvatars()`
+  - [ ] Store in local state: `useState<AvatarSummary[]>`
+  - [ ] Handle "Edit" action:
+    - [ ] Navigate to `/` (editor) with avatarId in query param
+    - [ ] Or use router state to pass avatarId
+  - [ ] Handle "Duplicate" action:
+    - [ ] Load avatar from collection
+    - [ ] Generate new UUID
+    - [ ] Append " Copy" to name
+    - [ ] Save as new avatar
+    - [ ] Refresh gallery list
+  - [ ] Handle "Export" action:
+    - [ ] Load avatar from collection
+    - [ ] Call `exportAvatarJSON(avatar)`
+  - [ ] Handle "Delete" action:
+    - [ ] Show confirmation dialog: "Delete {name}? This cannot be undone."
+    - [ ] If confirmed, call `deleteAvatarFromCollection(avatarId)`
+    - [ ] Update state (remove from list)
+    - [ ] Show toast: "Avatar deleted"
+
+- [ ] Add empty state UI
+  - [ ] Show when avatars.length === 0
+  - [ ] Large icon (robot or folder icon)
+  - [ ] Heading: "No Avatars Yet"
+  - [ ] Subtext: "Create your first avatar to get started"
+  - [ ] Large "Create New Avatar" button → navigate to editor
+
+- [ ] Add header controls
+  - [ ] "New Avatar" button → navigate to `/` (editor) with blank state
+  - [ ] Sort dropdown: "Last Modified", "Name (A-Z)", "Bit Count"
+  - [ ] Store sort preference in localStorage
+  - [ ] Apply sort to avatars array before rendering
+
+- [ ] Add search/filter (optional, can defer)
+  - [ ] Search input: Filter by name
+  - [ ] Debounced search (wait 300ms after typing)
+  - [ ] Filter avatars array based on search term
+  - [ ] Show "No results" if filtered list is empty
+
+- [ ] Style and polish
+  - [ ] Consistent spacing and typography
+  - [ ] Match editor theme (dark mode)
+  - [ ] Smooth animations for card hover
+  - [ ] Loading states while operations in progress
+
+**Deliverable:** Functional avatar gallery page ✅
+
+---
+
+### I. Editor Integration & Navigation (8-10 hours)
+
+- [ ] Update `/components/editor/Navbar.tsx` component
+
+- [ ] Add "My Avatars" navigation link
+  - [ ] Position: Left side of navbar
+  - [ ] Link to `/avatars` page
+  - [ ] Icon: Grid or folder icon
+  - [ ] Active state when on avatars page
+
+- [ ] Add "New Avatar" button
+  - [ ] Position: Near My Avatars link
+  - [ ] Icon: Plus or file-plus icon
+  - [ ] Click handler: Check if dirty, confirm if needed
+  - [ ] Call `newAvatar()` from store
+  - [ ] Navigate to editor root `/`
+
+- [ ] Add "Save" button (save to collection)
+  - [ ] Position: Right side of navbar
+  - [ ] Icon: Save or check icon
+  - [ ] Text: "Save" or "Save Avatar"
+  - [ ] Click handler: Call `saveAvatarToCollection()`
+  - [ ] Generate thumbnail before save
+  - [ ] Show success toast
+  - [ ] Call `markSaved()` after save
+
+- [ ] Add current avatar name display
+  - [ ] Position: Center of navbar or near save button
+  - [ ] Display: "Editing: {avatarName}"
+  - [ ] Editable inline (click to edit, save on blur)
+  - [ ] Call `setAvatarName()` on change
+
+- [ ] Add save status indicator
+  - [ ] Position: Next to avatar name or save button
+  - [ ] Icon states:
+    - [ ] Green check: "All changes saved"
+    - [ ] Orange dot: "Unsaved changes"
+    - [ ] Spinner: "Saving..."
+  - [ ] Tooltip with last saved time
+  - [ ] Update based on `isDirty` and `lastSaved` state
+
+- [ ] Add auto-save status display
+  - [ ] Text: "Auto-saved 2m ago" or similar
+  - [ ] Position: Small text near save indicator
+  - [ ] Update every minute
+  - [ ] Use relative time library (date-fns or dayjs)
+
+- [ ] Implement save-to-collection flow
+  - [ ] Get current avatar state from store
+  - [ ] Generate thumbnail from viewport canvas
+  - [ ] Call `serializeAvatar()` to create Avatar object
+  - [ ] Call `saveAvatarToCollection(avatar)`
+  - [ ] Update `lastSaved` timestamp in store
+  - [ ] Call `markSaved()` to clear dirty flag
+  - [ ] Show success toast notification
+
+- [ ] Add keyboard shortcuts
+  - [ ] Ctrl/Cmd+S: Save to collection (override export)
+  - [ ] Ctrl/Cmd+Shift+S: Export JSON ("Save As")
+  - [ ] Ctrl/Cmd+N: New avatar (with confirmation)
+  - [ ] Ctrl/Cmd+O: Open avatar picker modal (future)
+  - [ ] Add keyboard shortcut hints in tooltips
+
+- [ ] Implement navigation guards
+  - [ ] Add `beforeunload` event listener (browser close/refresh)
+  - [ ] Check `isDirty` flag
+  - [ ] Show browser confirm dialog if unsaved changes
+  - [ ] Add Next.js route change guard (use router events)
+  - [ ] Show custom modal: "Save before leaving?"
+  - [ ] Options: "Save & Continue", "Discard Changes", "Cancel"
+
+- [ ] Handle editor page mount with avatarId
+  - [ ] Check URL query params or router state for avatarId
+  - [ ] If avatarId present, load avatar from collection
+  - [ ] Call `loadAvatar()` to hydrate store
+  - [ ] Clear URL param after load (clean URL)
+
+- [ ] Test editor ↔ gallery workflow
+  - [ ] Navigate from editor to gallery
+  - [ ] Edit avatar from gallery → loads correctly
+  - [ ] Save in editor → appears in gallery
+  - [ ] Navigation guards work correctly
+
+**Deliverable:** Seamless editor ↔ gallery workflow ✅
+
+---
+
+## Week 7-8 — UI Polish & Testing
+
+### J. Sidebar Avatar Picker (Optional) (6-8 hours)
+
+- [ ] Create `/components/editor/AvatarSidebar.tsx` component
+  - [ ] Props: isOpen, onClose
+  - [ ] Slide-out panel from left side
+  - [ ] Overlay backdrop (click to close)
+  - [ ] Header: "Quick Load" with close button
+
+- [ ] Implement sidebar content
+  - [ ] Load avatars: `listAvatars()`
+  - [ ] Compact list view (thumbnail + name only)
+  - [ ] Click avatar card to load
+  - [ ] Show loading spinner during load
+  - [ ] "See All Avatars" link at bottom → navigate to `/avatars`
+
+- [ ] Add sidebar toggle to Navbar
+  - [ ] Button with icon (sidebar or list icon)
+  - [ ] Keyboard shortcut: Ctrl+` or Ctrl+B
+  - [ ] Toggle sidebar open/close
+
+- [ ] Implement animations
+  - [ ] Slide in from left (transform translateX)
+  - [ ] Fade in backdrop
+  - [ ] Use Framer Motion or Tailwind transitions
+  - [ ] Smooth 200-300ms duration
+
+- [ ] Make responsive
+  - [ ] Desktop: 300px wide panel
+  - [ ] Mobile: Full screen overlay
+  - [ ] Tablet: 350px wide panel
+
+- [ ] Test sidebar functionality
+  - [ ] Opens and closes smoothly
+  - [ ] Loads avatars on open
+  - [ ] Selecting avatar works
+  - [ ] Keyboard shortcut works
+  - [ ] Doesn't interfere with editor
+
+**Deliverable:** Quick avatar switcher sidebar ✅
+
+---
+
+### K. Save Status & User Feedback (4-6 hours)
+
+- [ ] Create `/components/editor/SaveStatusIndicator.tsx` component
+  - [ ] Props: isDirty, lastSaved, isSaving
+  - [ ] Display current save state
+  - [ ] Icon and text combination
+  - [ ] Tooltip with detailed info
+
+- [ ] Implement status states
+  - [ ] **Saved state:**
+    - [ ] Icon: Green check mark
+    - [ ] Text: "All changes saved"
+    - [ ] Show lastSaved timestamp in tooltip
+  - [ ] **Unsaved state:**
+    - [ ] Icon: Orange dot or exclamation
+    - [ ] Text: "Unsaved changes"
+    - [ ] Pulsing animation (subtle)
+  - [ ] **Saving state:**
+    - [ ] Icon: Spinner animation
+    - [ ] Text: "Saving..."
+    - [ ] Disable save button during save
+
+- [ ] Install and configure toast library
+  - [ ] Option 1: `react-hot-toast` (lightweight, simple)
+  - [ ] Option 2: `sonner` (modern, Vercel-style)
+  - [ ] Add Toaster component to app layout
+  - [ ] Configure position: bottom-right
+  - [ ] Configure duration: 3-4 seconds
+  - [ ] Style to match app theme (dark mode)
+
+- [ ] Create toast notification functions
+  - [ ] Success toasts:
+    - [ ] "Avatar saved successfully"
+    - [ ] "Avatar exported to Downloads"
+    - [ ] "Avatar loaded: {name}"
+    - [ ] "Thumbnail updated"
+  - [ ] Error toasts:
+    - [ ] "Failed to save: {error}"
+    - [ ] "Failed to load: {error}"
+    - [ ] "Storage quota exceeded"
+  - [ ] Info toasts:
+    - [ ] "Copied to clipboard"
+    - [ ] "Auto-save enabled"
+
+- [ ] Create confirmation dialog component
+  - [ ] `/components/ui/ConfirmDialog.tsx`
+  - [ ] Props: isOpen, title, message, onConfirm, onCancel
+  - [ ] Modal overlay with backdrop
+  - [ ] Primary and secondary buttons
+  - [ ] ESC key to cancel
+  - [ ] Enter key to confirm
+
+- [ ] Implement confirmation dialogs
+  - [ ] Delete avatar: "Delete {name}? This cannot be undone."
+  - [ ] Discard changes: "You have unsaved work. Discard changes?"
+  - [ ] Overwrite avatar: "{name} already exists. Overwrite?" (if needed)
+  - [ ] Clear avatar: "Remove all bits? This cannot be undone."
+
+- [ ] Add keyboard shortcuts help
+  - [ ] Create shortcuts overlay (Ctrl+? or ? to open)
+  - [ ] List all keyboard shortcuts
+  - [ ] Group by category (File, Edit, View)
+
+**Deliverable:** Polished save/load UX with clear feedback ✅
+
+---
+
+### L. Error Handling & Edge Cases (6-8 hours)
+
+- [ ] Handle localStorage quota exceeded
+  - [ ] Detect quota errors (try-catch on setItem)
+  - [ ] Calculate current storage usage
+  - [ ] Show warning at 80% capacity
+  - [ ] Show error at 95% capacity
+  - [ ] Error dialog: "Storage almost full. Export old avatars to free space."
+  - [ ] Provide "Export All" button in dialog
+  - [ ] Link to gallery page to delete avatars
+  - [ ] Gracefully fail saves with clear message
+
+- [ ] Handle corrupted data
+  - [ ] Try-catch around all `JSON.parse()` calls
+  - [ ] Validate schema before hydrating store
+  - [ ] Log errors to console with details
+  - [ ] Show user-friendly error message
+  - [ ] Offer "Reset to Blank" option if recovery fails
+  - [ ] Backup corrupted data to different key (for debugging)
+  - [ ] Phase 3: Send errors to Sentry
+
+- [ ] Handle missing bits scenario
+  - [ ] Check bit IDs against catalog during load
+  - [ ] Collect list of missing bit IDs
+  - [ ] Load avatar anyway (skip missing bits)
+  - [ ] Show warning dialog with list:
+    - [ ] "3 bits could not be loaded: bit-id-1, bit-id-2, bit-id-3"
+    - [ ] "These bits may have been removed from the catalog."
+  - [ ] Option 1: "Continue without missing bits"
+  - [ ] Option 2: "Cancel load"
+  - [ ] Mark missing bits in metadata (for future re-linking)
+
+- [ ] Handle skeleton version mismatch
+  - [ ] Compare avatar.skeletonType with current skeleton
+  - [ ] If mismatch, show error dialog
+  - [ ] Message: "Avatar requires {skeletonType}, current editor uses {currentType}"
+  - [ ] Reject load (don't corrupt data)
+  - [ ] Future: Offer migration tool (Phase 3)
+  - [ ] Log skeleton version info for debugging
+
+- [ ] Handle browser compatibility issues
+  - [ ] Detect if localStorage is available
+  - [ ] Safari private mode: localStorage disabled
+  - [ ] Show warning: "localStorage not available, saves will not persist"
+  - [ ] Offer export-only mode
+  - [ ] Fallback to in-memory storage (session only)
+
+- [ ] Handle large avatar files
+  - [ ] Warn if avatar JSON > 500KB
+  - [ ] Suggest reducing bit count or removing thumbnails
+  - [ ] Implement compression (optional)
+  - [ ] Test with 100+ bit avatars
+
+- [ ] Add error boundary components
+  - [ ] Wrap app in React Error Boundary
+  - [ ] Catch render errors gracefully
+  - [ ] Show fallback UI: "Something went wrong"
+  - [ ] Offer reload or reset options
+  - [ ] Log error details for debugging
+
+**Deliverable:** Robust error handling and recovery ✅
+
+---
+
+### M. Testing & Validation (8-10 hours)
+
+- [ ] **Test save/load workflows**
+  - [ ] Create simple avatar (5-10 bits)
+  - [ ] Save to collection
+  - [ ] Clear editor (new avatar)
+  - [ ] Load from gallery
+  - [ ] Verify bits placed correctly
+  - [ ] Verify materials correct
+  - [ ] Verify metadata preserved
+
+- [ ] **Test auto-save functionality**
+  - [ ] Place bits, wait 60 seconds
+  - [ ] Verify localStorage updated
+  - [ ] Refresh browser (hard reload)
+  - [ ] Verify recovery prompt appears
+  - [ ] Test "Recover" option
+  - [ ] Test "Discard" option
+
+- [ ] **Test export/import workflow**
+  - [ ] Create avatar
+  - [ ] Export to JSON file
+  - [ ] Close browser tab
+  - [ ] Open new tab
+  - [ ] Import JSON file
+  - [ ] Verify avatar identical
+
+- [ ] **Test edge cases**
+  - [ ] Empty avatar (0 bits placed)
+    - [ ] Save and load works
+    - [ ] Thumbnail generation handles empty scene
+  - [ ] Maximum bits (100+ placed)
+    - [ ] Performance acceptable
+    - [ ] Save/load works
+    - [ ] Storage usage monitored
+  - [ ] Special characters in avatar name
+    - [ ] Test: `My "Robot" v1.0 [test]`
+    - [ ] Filename sanitization works
+    - [ ] Name displays correctly
+  - [ ] Very long avatar names (100+ chars)
+    - [ ] UI truncates properly
+    - [ ] Full name in tooltip
+    - [ ] Saves correctly
+  - [ ] Rapid save operations
+    - [ ] Click save multiple times quickly
+    - [ ] No race conditions
+    - [ ] No duplicate saves
+
+- [ ] **Test error scenarios**
+  - [ ] Load corrupted JSON file
+    - [ ] Invalid JSON syntax
+    - [ ] Missing required fields
+    - [ ] Wrong data types
+    - [ ] Clear error message shown
+  - [ ] Load JSON with invalid schema version
+    - [ ] Version: "99.0"
+    - [ ] Migration attempt or rejection
+    - [ ] Clear error message
+  - [ ] Load avatar with missing bits
+    - [ ] Bit IDs not in catalog
+    - [ ] Warning shown
+    - [ ] Avatar loads without missing bits
+  - [ ] Fill localStorage to quota
+    - [ ] Create many avatars
+    - [ ] Trigger quota warning
+    - [ ] Test quota exceeded error
+    - [ ] Verify graceful handling
+    - [ ] Test "delete avatars" flow
+
+- [ ] **Cross-browser testing**
+  - [ ] **Chrome/Edge (primary)**
+    - [ ] All features work
+    - [ ] localStorage persists
+    - [ ] Performance good
+  - [ ] **Firefox**
+    - [ ] Test all workflows
+    - [ ] Check for any rendering issues
+    - [ ] Verify localStorage works
+  - [ ] **Safari**
+    - [ ] Test localStorage (private mode)
+    - [ ] Test file upload/download
+    - [ ] Check for any iOS Safari issues
+  - [ ] **Mobile browsers**
+    - [ ] Test on iPhone Safari
+    - [ ] Test on Android Chrome
+    - [ ] Verify responsive UI
+    - [ ] Test touch interactions
+
+- [ ] **Create test avatar library**
+  - [ ] **Simple avatar** (5-10 bits)
+    - [ ] Basic shapes
+    - [ ] Default materials
+    - [ ] Export as `test_simple.json`
+  - [ ] **Complex avatar** (30-50 bits)
+    - [ ] Multiple materials
+    - [ ] Various bit types
+    - [ ] Export as `test_complex.json`
+  - [ ] **Edge case avatars**
+    - [ ] Empty: `test_empty.json`
+    - [ ] Single bit: `test_single.json`
+    - [ ] Maxed out: `test_max.json` (100+ bits)
+  - [ ] Store test files in `/tests/fixtures/`
+
+- [ ] **Performance testing**
+  - [ ] Measure save operation time (<500ms target)
+  - [ ] Measure load operation time (<1s target)
+  - [ ] Measure gallery page load (<1s with 50+ avatars)
+  - [ ] Measure auto-save impact (no UI jank)
+  - [ ] Test with large avatars (50+ bits)
+  - [ ] Profile localStorage read/write performance
+
+- [ ] **Document test results**
+  - [ ] Create test report checklist
+  - [ ] Note any bugs found
+  - [ ] Document workarounds
+  - [ ] List items to fix before release
+
+**Deliverable:** Validated save/load system with test documentation ✅
+
+---
+
+## Phase 2 Complete Checklist
+
+**Must Have:**
+- [ ] Complete Avatar schema defined with TypeScript interfaces
+- [ ] Serialize/deserialize avatars to/from JSON
+- [ ] Auto-save every 60 seconds to localStorage
+- [ ] Manual save to local collection with thumbnail
+- [ ] Export avatar as .json file (download)
+- [ ] Import avatar from .json file (with validation)
+- [ ] Avatar gallery page showing all saved avatars
+- [ ] Load any avatar from gallery into editor
+- [ ] Delete avatars from collection
+- [ ] Navigate between editor and gallery seamlessly
+- [ ] Clear visual feedback for save state (saved/unsaved/saving)
+
+**Nice to Have (Optional):**
+- [ ] Quick avatar picker sidebar
+- [ ] Avatar duplication in gallery
+- [ ] Inline avatar name editing
+- [ ] Search/filter in gallery
+- [ ] Keyboard shortcuts for all operations
+- [ ] Cross-tab sync (multiple tabs editing same collection)
+
+---
+
+## Notes
+
+- Use this file for quick local progress checks
+- Update checkboxes as tasks are completed
+- Convert completed sections to GitHub issues if desired
+- Phase 3 will migrate from localStorage to Supabase cloud database
+- Keep test avatars for regression testing in future phases
+
+---
+
+**Timeline Summary:**
+- Week 1-2: Schema & Serialization (A, B, C) — 20-26 hours
+- Week 3-4: Save/Load System (D, E, F) — 18-24 hours
+- Week 5-6: Gallery UI (G, H, I) — 26-32 hours
+- Week 7-8: Polish & Testing (J, K, L, M) — 24-32 hours
+- **Total: 88-114 hours** (within 120-160h budget)
