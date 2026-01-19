@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { useSearchParams } from 'next/navigation'
 import Navbar from '@/components/editor/Navbar'
 import BitLibrary from '@/components/editor/BitLibrary'
 import PropertiesPanel from '@/components/editor/PropertiesPanel'
@@ -13,8 +14,10 @@ import { useAvatarStore } from '@/lib/avatarStore'
 import { loadFromLocalStorage, clearLocalStorage, hasRecentAutoSave } from '@/lib/autoSave'
 import { hydrateStore } from '@/lib/avatarSerializer'
 import { importAvatarJSON, validateImportedAvatar, isLikelyAvatarFile } from '@/lib/avatarImport'
+import { loadAvatarFromCollection } from '@/lib/avatarCollection'
 
 export default function Home() {
+  const searchParams = useSearchParams()
   const isDirty = useAvatarStore((state) => state.isDirty)
   
   const [showRecoveryDialog, setShowRecoveryDialog] = useState(false)
@@ -41,8 +44,41 @@ export default function Home() {
     }
   })
   
+  // Load avatar from URL query param
+  useEffect(() => {
+    const avatarId = searchParams.get('avatarId')
+    if (avatarId) {
+      try {
+        const avatar = loadAvatarFromCollection(avatarId)
+        if (avatar) {
+          const result = hydrateStore(avatar)
+          if (result.success) {
+            toast.success('Avatar loaded', {
+              description: avatar.name
+            })
+          }
+          // Clear URL param
+          window.history.replaceState({}, '', '/')
+        } else {
+          toast.error('Avatar not found', {
+            description: 'The requested avatar could not be loaded'
+          })
+        }
+      } catch (error) {
+        console.error('Failed to load avatar:', error)
+        toast.error('Failed to load avatar', {
+          description: error instanceof Error ? error.message : 'Unknown error'
+        })
+      }
+    }
+  }, [searchParams])
+  
   // Check for auto-save on mount
   useEffect(() => {
+    // Skip auto-save recovery if loading from URL
+    const avatarId = searchParams.get('avatarId')
+    if (avatarId) return
+    
     // Check if there's a recent auto-save
     if (hasRecentAutoSave(60)) {
       const autoSave = loadFromLocalStorage()
@@ -55,7 +91,7 @@ export default function Home() {
         setShowRecoveryDialog(true)
       }
     }
-  }, [])
+  }, [searchParams])
   
   const handleRecover = () => {
     const autoSave = loadFromLocalStorage()
@@ -84,6 +120,25 @@ export default function Home() {
     setShowRecoveryDialog(false)
     // Leave auto-save in localStorage
   }
+  
+  /**
+   * Navigation guard for unsaved changes
+   */
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty) {
+        e.preventDefault()
+        // Chrome requires returnValue to be set
+        e.returnValue = ''
+      }
+    }
+    
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+    }
+  }, [isDirty])
   
   /**
    * Handle file drop

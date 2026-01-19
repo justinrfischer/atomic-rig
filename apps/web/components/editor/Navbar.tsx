@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { toast } from 'sonner'
+import Link from 'next/link'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { AutoSaveIndicator } from '@/components/ui/AutoSaveIndicator'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -9,6 +10,8 @@ import { exportAvatarJSON } from '@/lib/avatarExport'
 import { serializeAvatar } from '@/lib/avatarSerializer'
 import { importAvatarJSON, validateImportedAvatar } from '@/lib/avatarImport'
 import { hydrateStore } from '@/lib/avatarSerializer'
+import { saveAvatarToCollection } from '@/lib/avatarCollection'
+import { generateThumbnailFromViewport } from '@/lib/thumbnailGenerator'
 
 interface NavbarProps {
   isSaving?: boolean
@@ -18,18 +21,126 @@ interface NavbarProps {
 
 export default function Navbar({ isSaving = false, lastSaveTime = null, storageUsage = 0 }: NavbarProps) {
   const avatarName = useAvatarStore((state) => state.avatarName)
+  const setAvatarName = useAvatarStore((state) => state.setAvatarName)
   const isDirty = useAvatarStore((state) => state.isDirty)
   const avatarId = useAvatarStore((state) => state.avatarId)
   const placedBits = useAvatarStore((state) => state.placedBits)
   const avatarMetadata = useAvatarStore((state) => state.avatarMetadata)
   const createdDate = useAvatarStore((state) => state.createdDate)
+  const markSaved = useAvatarStore((state) => state.markSaved)
+  const newAvatar = useAvatarStore((state) => state.newAvatar)
   
   const [isExporting, setIsExporting] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
+  const [isSavingToCollection, setIsSavingToCollection] = useState(false)
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false)
+  const [showNewAvatarDialog, setShowNewAvatarDialog] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
+  const [isEditingName, setIsEditingName] = useState(false)
+  const [editedName, setEditedName] = useState(avatarName)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  
+  /**
+   * Handle save to collection
+   */
+  const handleSaveToCollection = async () => {
+    if (isSavingToCollection) return
+    
+    setIsSavingToCollection(true)
+    
+    try {
+      // Generate thumbnail from viewport
+      const thumbnail = await generateThumbnailFromViewport()
+      
+      // Update metadata with thumbnail
+      const updatedMetadata = {
+        ...avatarMetadata,
+        thumbnail: thumbnail || avatarMetadata.thumbnail,
+      }
+      
+      // Serialize avatar
+      const avatar = serializeAvatar(
+        avatarId,
+        avatarName,
+        placedBits,
+        updatedMetadata,
+        createdDate
+      )
+      
+      // Save to collection
+      saveAvatarToCollection(avatar)
+      
+      // Mark as saved
+      markSaved()
+      
+      toast.success('Avatar saved', {
+        description: `${avatarName} saved to collection`
+      })
+    } catch (error) {
+      console.error('Save error:', error)
+      toast.error('Save failed', {
+        description: error instanceof Error ? error.message : 'Unknown error'
+      })
+    } finally {
+      setIsSavingToCollection(false)
+    }
+  }
+  
+  /**
+   * Handle new avatar
+   */
+  const handleNewAvatar = () => {
+    if (isDirty) {
+      setShowNewAvatarDialog(true)
+    } else {
+      newAvatar()
+      toast.success('New avatar created')
+    }
+  }
+  
+  /**
+   * Confirm new avatar (discard changes)
+   */
+  const handleConfirmNewAvatar = () => {
+    setShowNewAvatarDialog(false)
+    newAvatar()
+    toast.success('New avatar created')
+  }
+  
+  /**
+   * Handle avatar name edit
+   */
+  const handleNameClick = () => {
+    setEditedName(avatarName)
+    setIsEditingName(true)
+  }
+  
+  const handleNameBlur = () => {
+    setIsEditingName(false)
+    if (editedName.trim() && editedName !== avatarName) {
+      setAvatarName(editedName.trim())
+      toast.success('Avatar renamed')
+    }
+  }
+  
+  const handleNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      nameInputRef.current?.blur()
+    } else if (e.key === 'Escape') {
+      setEditedName(avatarName)
+      setIsEditingName(false)
+    }
+  }
+  
+  // Focus input when editing starts
+  useEffect(() => {
+    if (isEditingName && nameInputRef.current) {
+      nameInputRef.current.focus()
+      nameInputRef.current.select()
+    }
+  }, [isEditingName])
   
   /**
    * Handle export avatar to JSON file
@@ -166,14 +277,24 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   }
   
   /**
-   * Keyboard shortcut handler (Ctrl/Cmd+S)
+   * Keyboard shortcut handler
    */
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Check for Ctrl+S (Windows/Linux) or Cmd+S (Mac)
-      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-        e.preventDefault() // Prevent browser's default save dialog
+      // Ctrl/Cmd+S - Save to collection (changed from export)
+      if ((e.ctrlKey || e.metaKey) && e.key === 's' && !e.shiftKey) {
+        e.preventDefault()
+        handleSaveToCollection()
+      }
+      // Ctrl/Cmd+Shift+S - Export JSON
+      else if ((e.ctrlKey || e.metaKey) && e.key === 's' && e.shiftKey) {
+        e.preventDefault()
         handleExport()
+      }
+      // Ctrl/Cmd+N - New avatar
+      else if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
+        e.preventDefault()
+        handleNewAvatar()
       }
     }
     
@@ -183,7 +304,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
       window.removeEventListener('keydown', handleKeyDown)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [avatarId, avatarName, placedBits, avatarMetadata, createdDate, isExporting])
+  }, [avatarId, avatarName, placedBits, avatarMetadata, createdDate, isDirty, isExporting, isSavingToCollection])
   
   return (
     <>
@@ -199,6 +320,18 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         onCancel={handleCancelImport}
       />
       
+      {/* New Avatar Dialog */}
+      <ConfirmDialog
+        isOpen={showNewAvatarDialog}
+        title="Unsaved Changes"
+        message="You have unsaved changes. Creating a new avatar will discard them. Continue?"
+        confirmText="Discard & Create New"
+        cancelText="Cancel"
+        confirmVariant="danger"
+        onConfirm={handleConfirmNewAvatar}
+        onCancel={() => setShowNewAvatarDialog(false)}
+      />
+      
       {/* Hidden File Input */}
       <input
         ref={fileInputRef}
@@ -212,32 +345,58 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
       <div className="flex items-center gap-6">
         <h1 className="text-xl font-bold text-white">RoboMill</h1>
         
-        <div className="flex items-center gap-4 text-sm">
-          {/* File Menu */}
-          <button className="text-gray-400 hover:text-white transition-colors">
-            File
-          </button>
-          <button className="text-gray-400 hover:text-white transition-colors">
-            Edit
-          </button>
-          <button className="text-gray-400 hover:text-white transition-colors">
-            View
-          </button>
-          <button className="text-gray-400 hover:text-white transition-colors">
-            Help
+        <div className="flex items-center gap-3">
+          {/* My Avatars Link */}
+          <Link 
+            href="/avatars"
+            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+            </svg>
+            My Avatars
+          </Link>
+          
+          {/* New Avatar Button */}
+          <button 
+            onClick={handleNewAvatar}
+            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm"
+            title="Create new avatar (Ctrl/Cmd+N)"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            New
           </button>
         </div>
       </div>
       
       <div className="ml-auto flex items-center gap-4">
-        {/* Avatar Name */}
+        {/* Avatar Name (Editable) */}
         <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-800 rounded border border-gray-700">
           <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
           </svg>
-          <span className="text-sm font-medium text-gray-200">
-            {avatarName}
-          </span>
+          {isEditingName ? (
+            <input
+              ref={nameInputRef}
+              type="text"
+              value={editedName}
+              onChange={(e) => setEditedName(e.target.value)}
+              onBlur={handleNameBlur}
+              onKeyDown={handleNameKeyDown}
+              className="text-sm font-medium text-gray-200 bg-transparent border-none outline-none w-40"
+              maxLength={50}
+            />
+          ) : (
+            <button
+              onClick={handleNameClick}
+              className="text-sm font-medium text-gray-200 hover:text-white transition-colors"
+              title="Click to rename"
+            >
+              {avatarName}
+            </button>
+          )}
           {isDirty && (
             <span className="text-orange-400 text-xs" title="Unsaved changes">
               •
@@ -253,8 +412,28 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         />
         
         {/* Action Buttons */}
-        <button className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded transition-colors">
-          Save
+        <button 
+          onClick={handleSaveToCollection}
+          disabled={isSavingToCollection}
+          className="px-3 py-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm rounded transition-colors flex items-center gap-1.5"
+          title="Save to collection (Ctrl/Cmd+S)"
+        >
+          {isSavingToCollection ? (
+            <>
+              <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
+              </svg>
+              <span>Saving...</span>
+            </>
+          ) : (
+            <>
+              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+              </svg>
+              <span>Save</span>
+            </>
+          )}
         </button>
         <button 
           onClick={handleImportClick}
