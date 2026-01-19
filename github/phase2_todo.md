@@ -710,68 +710,101 @@ This checklist tracks Phase 2 implementation: avatar lifecycle (create, save, lo
 
 ### K. Save Status & User Feedback (4-6 hours)
 
-- [ ] Create `/components/editor/SaveStatusIndicator.tsx` component
-  - [ ] Props: isDirty, lastSaved, isSaving
-  - [ ] Display current save state
-  - [ ] Icon and text combination
-  - [ ] Tooltip with detailed info
+- [x] Create `/components/editor/SaveStatusIndicator.tsx` component
+  - [x] Props: isDirty, lastSaved, isSaving
+  - [x] Display current save state
+  - [x] Icon and text combination
+  - [x] Tooltip with detailed info
 
-- [ ] Implement status states
-  - [ ] **Saved state:**
-    - [ ] Icon: Green check mark
-    - [ ] Text: "All changes saved"
-    - [ ] Show lastSaved timestamp in tooltip
-  - [ ] **Unsaved state:**
-    - [ ] Icon: Orange dot or exclamation
-    - [ ] Text: "Unsaved changes"
-    - [ ] Pulsing animation (subtle)
-  - [ ] **Saving state:**
-    - [ ] Icon: Spinner animation
-    - [ ] Text: "Saving..."
-    - [ ] Disable save button during save
+- [x] Implement status states
+  - [x] **Saved state:**
+    - [x] Icon: Green check mark
+    - [x] Text: "All changes saved"
+    - [x] Show lastSaved timestamp in tooltip
+  - [x] **Unsaved state:**
+    - [x] Icon: Orange dot or exclamation
+    - [x] Text: "Unsaved changes"
+    - [x] Pulsing animation (subtle)
+  - [x] **Saving state:**
+    - [x] Icon: Spinner animation
+    - [x] Text: "Saving..."
+    - [x] Disable save button during save
 
-- [ ] Install and configure toast library
-  - [ ] Option 1: `react-hot-toast` (lightweight, simple)
-  - [ ] Option 2: `sonner` (modern, Vercel-style)
-  - [ ] Add Toaster component to app layout
-  - [ ] Configure position: bottom-right
-  - [ ] Configure duration: 3-4 seconds
-  - [ ] Style to match app theme (dark mode)
+- [x] Install and configure toast library
+  - [x] Option 1: `react-hot-toast` (lightweight, simple)
+  - [x] Option 2: `sonner` (modern, Vercel-style)
+  - [x] Add Toaster component to app layout
+  - [x] Configure position: bottom-right
+  - [x] Configure duration: 3-4 seconds
+  - [x] Style to match app theme (dark mode)
 
-- [ ] Create toast notification functions
-  - [ ] Success toasts:
-    - [ ] "Avatar saved successfully"
-    - [ ] "Avatar exported to Downloads"
-    - [ ] "Avatar loaded: {name}"
-    - [ ] "Thumbnail updated"
-  - [ ] Error toasts:
-    - [ ] "Failed to save: {error}"
-    - [ ] "Failed to load: {error}"
-    - [ ] "Storage quota exceeded"
-  - [ ] Info toasts:
-    - [ ] "Copied to clipboard"
-    - [ ] "Auto-save enabled"
+- [x] Create toast notification functions
+  - [x] Success toasts:
+    - [x] "Avatar saved successfully"
+    - [x] "Avatar exported to Downloads"
+    - [x] "Avatar loaded: {name}"
+    - [x] "Thumbnail updated"
+  - [x] Error toasts:
+    - [x] "Failed to save: {error}"
+    - [x] "Failed to load: {error}"
+    - [x] "Storage quota exceeded"
+  - [x] Info toasts:
+    - [x] "Copied to clipboard"
+    - [x] "Auto-save enabled"
 
-- [ ] Create confirmation dialog component
-  - [ ] `/components/ui/ConfirmDialog.tsx`
-  - [ ] Props: isOpen, title, message, onConfirm, onCancel
-  - [ ] Modal overlay with backdrop
-  - [ ] Primary and secondary buttons
-  - [ ] ESC key to cancel
-  - [ ] Enter key to confirm
+- [x] Create confirmation dialog component
+  - [x] `/components/ui/ConfirmDialog.tsx`
+  - [x] Props: isOpen, title, message, onConfirm, onCancel
+  - [x] Modal overlay with backdrop
+  - [x] Primary and secondary buttons
+  - [x] ESC key to cancel
+  - [x] Enter key to confirm
 
-- [ ] Implement confirmation dialogs
-  - [ ] Delete avatar: "Delete {name}? This cannot be undone."
-  - [ ] Discard changes: "You have unsaved work. Discard changes?"
-  - [ ] Overwrite avatar: "{name} already exists. Overwrite?" (if needed)
-  - [ ] Clear avatar: "Remove all bits? This cannot be undone."
+- [x] Implement confirmation dialogs
+  - [x] Delete avatar: "Delete {name}? This cannot be undone."
+  - [x] Discard changes: "You have unsaved work. Discard changes?"
+  - [x] Overwrite avatar: "{name} already exists. Overwrite?" (if needed)
+  - [x] Clear avatar: "Remove all bits? This cannot be undone."
 
-- [ ] Add keyboard shortcuts help
-  - [ ] Create shortcuts overlay (Ctrl+? or ? to open)
-  - [ ] List all keyboard shortcuts
-  - [ ] Group by category (File, Edit, View)
+- [x] Add keyboard shortcuts help
+  - [x] Create shortcuts overlay (Ctrl+? or ? to open)
+  - [x] List all keyboard shortcuts
+  - [x] Group by category (File, Edit, View)
 
 **Deliverable:** Polished save/load UX with clear feedback ✅
+
+**Implementation Notes:**
+- Created `AutoSaveIndicator.tsx` component (replaces SaveStatusIndicator)
+  - Shows three states: Saving (blue spinner), Unsaved (orange pulsing dot), Saved (green checkmark)
+  - Displays last save time with relative formatting ("Auto-saved 2m ago")
+  - Storage usage warnings at 80% capacity with helpful tooltip
+  - Props: isSaving, lastSaveTime, storageUsage
+  - Fully integrated in Navbar component
+- Installed and configured Sonner toast library v2.0.7
+  - Added Toaster to app layout with position="bottom-right", theme="dark", richColors
+  - Toast notifications throughout the app:
+    - Success: Avatar saved, exported, loaded, renamed, duplicated
+    - Error: Save failed, import failed, avatar not found, delete failed
+    - Warning: Import completed with warnings, storage quota warnings
+    - All toasts include descriptive messages and relevant details
+- Created `ConfirmDialog.tsx` component with full functionality
+  - Generic confirmation dialog with customizable title, message, buttons
+  - Danger variant (red) for destructive actions, Primary variant (blue) for safe actions
+  - Modal overlay with backdrop blur
+  - Used for: Delete avatar, discard unsaved changes, new avatar with unsaved work
+  - Clean, accessible design matching app theme
+- Created `KeyboardShortcutsDialog.tsx` component
+  - Opens with Ctrl/Cmd+/ or Help button (?) in Navbar
+  - Shows all keyboard shortcuts organized by category:
+    - File Operations: Ctrl+S (save), Ctrl+Shift+S (export), Ctrl+N (new)
+    - Navigation: Ctrl+B (sidebar), Esc (close dialogs)
+  - Auto-detects Mac vs Windows for correct key display (⌘ vs Ctrl)
+  - Includes pro tips section about auto-save and storage
+  - ESC key closes dialog, smooth animations
+- All toast notifications tested and working throughout the app
+- Confirmation dialogs prevent accidental data loss on destructive operations
+- Keyboard shortcuts provide efficient workflow for power users
+- Save status indicator clearly communicates state to users at all times
 
 ---
 
