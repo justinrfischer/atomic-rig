@@ -75,10 +75,10 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [ ] Preload/caching and thumbnails — Preload implemented, thumbnails deferred
 
 - [x] **J. Material System** ✅ COMPLETE
-  - [x] Define material presets (`/lib/materials.ts`) — ✅ 26 PBR material presets (metals, painted, weathered, special)
-  - [x] MaterialSelector UI and runtime overrides — ✅ Properties panel with material selector, BitModel supports material overrides
-  - [x] Per-bit material support — ✅ Each loaded bit can have its own material
-  - [x] Test material switching — ✅ Test bit toggle in Viewport with material dropdown
+  - [x] Define material presets (`/lib/materials.ts`) — ✅ 27 PBR presets including 'default' (metals, painted, weathered, special)
+  - [x] MaterialSelector UI and runtime overrides — ✅ Properties panel with material selector, BitModel supports overrides with original material restoration
+  - [x] Per-bit material support — ✅ Each loaded bit can have its own material, defaults to 'default' (original)
+  - [x] Test material switching — ✅ Test bit toggle in Viewport with material dropdown, full restore to original when 'default' selected
 
 ## Week 5-6 — Transform Controls & Bit Placement
 
