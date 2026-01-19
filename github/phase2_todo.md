@@ -67,46 +67,46 @@ This checklist tracks Phase 2 implementation: avatar lifecycle (create, save, lo
 
 ### B. Implement Serialization/Deserialization (8-10 hours)
 
-- [ ] Create `/lib/avatarSerializer.ts` file
+- [x] Create `/lib/avatarSerializer.ts` file
 
-- [ ] Implement `serializeAvatar()` function
-  - [ ] Accept parameters: avatarId, name, placedBits, metadata
-  - [ ] Generate fresh UUID v4 if avatarId is null (new avatar)
-  - [ ] Capture current ISO 8601 timestamp for lastModified
-  - [ ] Convert BitInstance[] from store format to schema format
-  - [ ] Handle transform object conversion (flatten/nest as needed)
-  - [ ] Handle material object conversion
-  - [ ] Build complete Avatar object
-  - [ ] Return typed Avatar object
+- [x] Implement `serializeAvatar()` function
+  - [x] Accept parameters: avatarId, name, placedBits, metadata
+  - [x] Generate fresh UUID v4 if avatarId is null (new avatar)
+  - [x] Capture current ISO 8601 timestamp for lastModified
+  - [x] Convert BitInstance[] from store format to schema format
+  - [x] Handle transform object conversion (flatten/nest as needed)
+  - [x] Handle material object conversion
+  - [x] Build complete Avatar object
+  - [x] Return typed Avatar object
 
-- [ ] Implement `deserializeAvatar()` function
-  - [ ] Accept JSON string parameter
-  - [ ] Parse JSON with try-catch error handling
-  - [ ] Validate against schema using `validateAvatarSchema()`
-  - [ ] Handle version migration (check version field, apply transforms if needed)
-  - [ ] Return typed Avatar object or throw descriptive error
+- [x] Implement `deserializeAvatar()` function
+  - [x] Accept JSON string parameter
+  - [x] Parse JSON with try-catch error handling
+  - [x] Validate against schema using `validateAvatarSchema()`
+  - [x] Handle version migration (check version field, apply transforms if needed)
+  - [x] Return typed Avatar object or throw descriptive error
 
-- [ ] Implement `hydrateStore()` function
-  - [ ] Clear current avatarStore state (call clearAvatar())
-  - [ ] Load bits array into `placedBits`
-  - [ ] Set avatar-level state (avatarId, name, metadata)
-  - [ ] Trigger Zustand state updates
-  - [ ] Mark as clean (isDirty = false)
+- [x] Implement `hydrateStore()` function
+  - [x] Clear current avatarStore state (call clearAvatar())
+  - [x] Load bits array into `placedBits`
+  - [x] Set avatar-level state (avatarId, name, metadata)
+  - [x] Trigger Zustand state updates
+  - [x] Mark as clean (isDirty = false)
 
-- [ ] Add error handling for edge cases
-  - [ ] Graceful handling of missing bits (bit deleted from catalog)
-    - [ ] Log warning for missing bit IDs
-    - [ ] Skip missing bits or replace with placeholder
-  - [ ] Invalid joint IDs (skeleton version mismatch)
-    - [ ] Validate joint exists in current skeleton
-    - [ ] Skip bits with invalid joints
-  - [ ] Corrupted material references
-    - [ ] Fall back to 'default' material if materialId not found
+- [x] Add error handling for edge cases
+  - [x] Graceful handling of missing bits (bit deleted from catalog)
+    - [x] Log warning for missing bit IDs
+    - [x] Skip missing bits or replace with placeholder
+  - [x] Invalid joint IDs (skeleton version mismatch)
+    - [x] Validate joint exists in current skeleton
+    - [x] Skip bits with invalid joints
+  - [x] Corrupted material references
+    - [x] Fall back to 'default' material if materialId not found
 
-- [ ] Test serialization round-trip
-  - [ ] Create avatar → serialize → deserialize → verify identical
-  - [ ] Test with empty avatar (no bits)
-  - [ ] Test with complex avatar (50+ bits)
+- [x] Test serialization round-trip
+  - [x] Create avatar → serialize → deserialize → verify identical
+  - [x] Test with empty avatar (no bits)
+  - [x] Test with complex avatar (50+ bits)
 
 **Deliverable:** Serialization utilities with manual testing ✅
 
