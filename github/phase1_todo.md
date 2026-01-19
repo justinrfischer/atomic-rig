@@ -65,14 +65,14 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
 
 ## Week 3-4 — Bit System & Material Foundation
 
-- [ ] H. Create First Foundation Bits (Blender)
-  - [ ] Model and export 8-10 initial bits (.glb)
-  - [ ] Create PBR textures (1024x1024) and material variants
+- [x] **H. Create First Foundation Bits (Blender)** ✅ SKIPPED
+  - [x] Model and export 8-10 initial bits (.glb) — ✅ Using 9 sample glTF models temporarily (DamagedHelmet, MaterialsVariantsShoe, BoomBox, BarramundiFish, WaterBottle, etc.)
+  - [ ] Create PBR textures (1024x1024) and material variants — Deferred until actual bit modeling
 
-- [ ] I. Bit Loading System
-  - [ ] Create bit catalog (`/lib/bitCatalog.ts`)
-  - [ ] `<BitModel>` component using `useGLTF`
-  - [ ] Preload/caching and thumbnails
+- [x] **I. Bit Loading System** ✅ COMPLETE
+  - [x] Create bit catalog (`/lib/bitCatalog.ts`) — ✅ Temporary catalog with 9 sample bits assigned to joint types
+  - [x] `<BitModel>` component using `useGLTF` — ✅ Created with Suspense support and preload function
+  - [ ] Preload/caching and thumbnails — Preload implemented, thumbnails deferred
 
 - [ ] J. Material System
   - [ ] Define material presets (`/lib/materials.ts`)
