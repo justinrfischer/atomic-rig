@@ -74,9 +74,11 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [x] `<BitModel>` component using `useGLTF` — ✅ Created with Suspense support and preload function
   - [ ] Preload/caching and thumbnails — Preload implemented, thumbnails deferred
 
-- [ ] J. Material System
-  - [ ] Define material presets (`/lib/materials.ts`)
-  - [ ] MaterialSelector UI and runtime overrides
+- [x] **J. Material System** ✅ COMPLETE
+  - [x] Define material presets (`/lib/materials.ts`) — ✅ 26 PBR material presets (metals, painted, weathered, special)
+  - [x] MaterialSelector UI and runtime overrides — ✅ Properties panel with material selector, BitModel supports material overrides
+  - [x] Per-bit material support — ✅ Each loaded bit can have its own material
+  - [x] Test material switching — ✅ Test bit toggle in Viewport with material dropdown
 
 ## Week 5-6 — Transform Controls & Bit Placement
 
@@ -84,6 +86,14 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [ ] BitLibrary UI and placement workflow (click-to-place/drag-drop)
   - [ ] `BitInstance` model and parent-to-joint behavior
   - [ ] Zustand avatar store for state
+
+## Backlog (Performance & Future)
+
+- [ ] **Mesh & Material Combining** (Performance Optimization)
+  - [ ] Combine meshes with same material to reduce draw calls
+  - [ ] Implement batch rendering for bits with shared materials
+  - [ ] Test performance with 20+ bits before implementing
+  - Note: Per-bit materials will create many draw calls; this optimization may be needed for production
 
 ---
 
