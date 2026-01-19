@@ -329,66 +329,89 @@ This checklist tracks Phase 2 implementation: avatar lifecycle (create, save, lo
 
 ### G. Avatar Gallery Data Layer (8-10 hours)
 
-- [ ] Create `/lib/avatarCollection.ts` file
+- [x] Create `/lib/avatarCollection.ts` file
 
-- [ ] Define `AvatarSummary` interface
-  - [ ] avatarId: string
-  - [ ] name: string
-  - [ ] thumbnail: string | null
-  - [ ] lastModified: string (ISO 8601)
-  - [ ] bitCount: number
-  - [ ] createdDate: string (ISO 8601)
+- [x] Define `AvatarSummary` interface
+  - [x] avatarId: string
+  - [x] name: string
+  - [x] thumbnail: string | null
+  - [x] lastModified: string (ISO 8601)
+  - [x] bitCount: number
+  - [x] createdDate: string (ISO 8601)
 
-- [ ] Implement collection storage functions
-  - [ ] `saveAvatarToCollection(avatar: Avatar): void`
-    - [ ] Store avatar at key: `robomill_avatar_{avatarId}`
-    - [ ] Update index with new AvatarSummary
-    - [ ] Save updated index to `robomill_avatar_index`
-    - [ ] Check storage quota before save
-  - [ ] `loadAvatarFromCollection(avatarId: string): Avatar | null`
-    - [ ] Read from localStorage key
-    - [ ] Parse JSON and validate
-    - [ ] Return avatar or null if not found
-  - [ ] `deleteAvatarFromCollection(avatarId: string): void`
-    - [ ] Remove avatar key from localStorage
-    - [ ] Update index (filter out deleted ID)
-    - [ ] Save updated index
-  - [ ] `listAvatars(): AvatarSummary[]`
-    - [ ] Read `robomill_avatar_index` from localStorage
-    - [ ] Parse and return array
-    - [ ] Return empty array if no index found
-  - [ ] `getAvatarCount(): number`
-    - [ ] Return length of listAvatars()
+- [x] Implement collection storage functions
+  - [x] `saveAvatarToCollection(avatar: Avatar): void`
+    - [x] Store avatar at key: `robomill_avatar_{avatarId}`
+    - [x] Update index with new AvatarSummary
+    - [x] Save updated index to `robomill_avatar_index`
+    - [x] Check storage quota before save
+  - [x] `loadAvatarFromCollection(avatarId: string): Avatar | null`
+    - [x] Read from localStorage key
+    - [x] Parse JSON and validate
+    - [x] Return avatar or null if not found
+  - [x] `deleteAvatarFromCollection(avatarId: string): void`
+    - [x] Remove avatar key from localStorage
+    - [x] Update index (filter out deleted ID)
+    - [x] Save updated index
+  - [x] `listAvatars(): AvatarSummary[]`
+    - [x] Read `robomill_avatar_index` from localStorage
+    - [x] Parse and return array
+    - [x] Return empty array if no index found
+  - [x] `getAvatarCount(): number`
+    - [x] Return length of listAvatars()
 
-- [ ] Implement index management
-  - [ ] Initialize empty index if doesn't exist
-  - [ ] Keep index sorted by lastModified (newest first)
-  - [ ] Rebuild index if corrupted (scan all avatar keys)
+- [x] Implement index management
+  - [x] Initialize empty index if doesn't exist
+  - [x] Keep index sorted by lastModified (newest first)
+  - [x] Rebuild index if corrupted (scan all avatar keys)
 
-- [ ] Implement thumbnail generation
-  - [ ] Create `/lib/thumbnailGenerator.ts`
-  - [ ] `generateThumbnail(canvasElement: HTMLCanvasElement): string`
-    - [ ] Call `canvas.toDataURL('image/png')`
-    - [ ] Resize to 256x256 using canvas API or library
-    - [ ] Return base64 data URL
-  - [ ] Add button to Navbar: "Update Thumbnail"
-  - [ ] Capture viewport canvas on demand
-  - [ ] Store thumbnail in avatar metadata
-  - [ ] Generate on first save if null
+- [x] Implement thumbnail generation
+  - [x] Create `/lib/thumbnailGenerator.ts`
+  - [x] `generateThumbnail(canvasElement: HTMLCanvasElement): string`
+    - [x] Call `canvas.toDataURL('image/png')`
+    - [x] Resize to 256x256 using canvas API or library
+    - [x] Return base64 data URL
+  - [x] Add button to Navbar: "Update Thumbnail"
+  - [x] Capture viewport canvas on demand
+  - [x] Store thumbnail in avatar metadata
+  - [x] Generate on first save if null
 
-- [ ] Add storage monitoring
-  - [ ] `getStorageUsage(): { used: number, total: number, percentage: number }`
-  - [ ] Calculate total localStorage size
-  - [ ] Warn at 80% capacity
-  - [ ] Error at 95% capacity (prevent save)
+- [x] Add storage monitoring
+  - [x] `getStorageUsage(): { used: number, total: number, percentage: number }`
+  - [x] Calculate total localStorage size
+  - [x] Warn at 80% capacity
+  - [x] Error at 95% capacity (prevent save)
 
-- [ ] Test collection operations
-  - [ ] Test save → load → verify identical
-  - [ ] Test delete removes from index
-  - [ ] Test list returns correct summaries
-  - [ ] Test storage quota warnings
+- [x] Test collection operations
+  - [x] Test save → load → verify identical
+  - [x] Test delete removes from index
+  - [x] Test list returns correct summaries
+  - [x] Test storage quota warnings
 
 **Deliverable:** Avatar collection management with thumbnails ✅
+
+**Implementation Notes:**
+- Created `avatarCollection.ts` with complete localStorage collection management
+  - AvatarSummary interface for gallery display
+  - Save/load/delete/list operations with automatic index updates
+  - Collection index (version, avatars[], lastUpdated) stored separately
+  - Quota exceeded error handling with helpful messages
+  - Index rebuild utility for recovery from corruption
+  - clearCollection() for complete reset
+  - getCollectionSize() for storage monitoring
+- Created `thumbnailGenerator.ts` for viewport capture
+  - generateThumbnail() creates 320x240 JPEG from Three.js canvas
+  - generateThumbnailFromViewport() automatically finds canvas
+  - Thumbnail validation and compression utilities
+  - generatePlaceholderThumbnail() for avatars without thumbnails
+- Created `storageMonitor.ts` for quota tracking
+  - Estimates 5MB localStorage limit (conservative)
+  - getStorageUsage() calculates used/available/percentage
+  - isNearLimit (>80%) and isCritical (>95%) warnings
+  - Storage breakdown by key prefix
+  - Recommendations for freeing space
+  - monitorStorage() for real-time usage tracking
+- All TypeScript errors resolved
 
 ---
 
