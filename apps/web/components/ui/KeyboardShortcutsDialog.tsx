@@ -35,6 +35,11 @@ const shortcuts: Shortcut[] = [
     category: "File Operations",
   },
   {
+    keys: ["Ctrl", "B"],
+    description: "Toggle quick load sidebar",
+    category: "Navigation",
+  },
+  {
     keys: ["Esc"],
     description: "Close dialogs or cancel operations",
     category: "Navigation",

@@ -7,6 +7,7 @@ import { useAvatarStore } from '@/lib/avatarStore'
 import { AutoSaveIndicator } from '@/components/ui/AutoSaveIndicator'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { KeyboardShortcutsDialog } from '@/components/ui/KeyboardShortcutsDialog'
+import AvatarSidebar from '@/components/editor/AvatarSidebar'
 import { exportAvatarJSON } from '@/lib/avatarExport'
 import { serializeAvatar } from '@/lib/avatarSerializer'
 import { importAvatarJSON, validateImportedAvatar } from '@/lib/avatarImport'
@@ -37,6 +38,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false)
   const [showNewAvatarDialog, setShowNewAvatarDialog] = useState(false)
   const [showShortcutsDialog, setShowShortcutsDialog] = useState(false)
+  const [showSidebar, setShowSidebar] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [isEditingName, setIsEditingName] = useState(false)
   const [editedName, setEditedName] = useState(avatarName)
@@ -303,6 +305,11 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         e.preventDefault()
         setShowShortcutsDialog(true)
       }
+      // Ctrl/Cmd+B - Toggle sidebar
+      else if ((e.ctrlKey || e.metaKey) && e.key === 'b') {
+        e.preventDefault()
+        setShowSidebar(prev => !prev)
+      }
     }
     
     window.addEventListener('keydown', handleKeyDown)
@@ -369,6 +376,18 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
             </svg>
             My Avatars
           </Link>
+          
+          {/* Quick Load Sidebar Toggle */}
+          <button
+            onClick={() => setShowSidebar(prev => !prev)}
+            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm"
+            title="Quick load avatar (Ctrl/Cmd+B)"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
+            </svg>
+            Quick Load
+          </button>
           
           {/* New Avatar Button */}
           <button 
@@ -507,6 +526,14 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         </button>
       </div>
     </nav>
+    
+    {/* Avatar Sidebar */}
+    <AvatarSidebar
+      isOpen={showSidebar}
+      onClose={() => setShowSidebar(false)}
+      onLoadStart={() => setIsImporting(true)}
+      onLoadComplete={() => setIsImporting(false)}
+    />
     </>
   )
 }
