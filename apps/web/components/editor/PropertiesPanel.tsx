@@ -11,7 +11,9 @@ export default function PropertiesPanel() {
     selectedInstanceId, 
     selectInstance,
     updateBitMaterial,
-    removeBit
+    removeBit,
+    avatarName,
+    setAvatarName
   } = useAvatarStore()
   
   const selectedInstance = placedBits.find(bit => bit.id === selectedInstanceId)
@@ -70,7 +72,7 @@ export default function PropertiesPanel() {
                           Joint: {joint.name}
                         </div>
                         <div className="text-xs text-gray-500">
-                          Material: {materials.find(m => m.id === instance.materialId)?.name || 'Default'}
+                          Material: {materials.find(m => m.id === instance.material.materialId)?.name || 'Default'}
                         </div>
                       </div>
                       <button
@@ -99,7 +101,7 @@ export default function PropertiesPanel() {
             <div className="space-y-2">
               <label className="text-xs text-gray-500">Select Material</label>
               <select
-                value={selectedInstance.materialId}
+                value={selectedInstance.material.materialId}
                 onChange={(e) => handleMaterialChange(selectedInstance.id, e.target.value)}
                 className="w-full px-3 py-2 bg-gray-800 text-white text-sm rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
               >
@@ -128,7 +130,7 @@ export default function PropertiesPanel() {
               
               {/* Material Preview */}
               <div className="text-xs text-gray-500 mt-2">
-                {materials.find(m => m.id === selectedInstance.materialId)?.description}
+                {materials.find(m => m.id === selectedInstance.material.materialId)?.description}
               </div>
             </div>
           </div>
@@ -140,8 +142,10 @@ export default function PropertiesPanel() {
             <label className="text-xs text-gray-500 uppercase">Avatar Name</label>
             <input
               type="text"
-              defaultValue="Untitled"
+              value={avatarName}
+              onChange={(e) => setAvatarName(e.target.value)}
               className="w-full mt-1 px-3 py-2 bg-gray-800 text-white text-sm rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
+              placeholder="Enter avatar name"
             />
           </div>
           
