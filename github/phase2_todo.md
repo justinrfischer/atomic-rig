@@ -114,42 +114,44 @@ This checklist tracks Phase 2 implementation: avatar lifecycle (create, save, lo
 
 ### C. Extend Avatar Store with Metadata (6-8 hours)
 
-- [ ] Update `/lib/avatarStore.ts` state interface
-  - [ ] Add `avatarId: string | null` (current avatar ID)
-  - [ ] Add `avatarName: string` (default: "Untitled Avatar")
-  - [ ] Add `avatarMetadata: AvatarMetadata` (tags, description, etc.)
-  - [ ] Add `isDirty: boolean` (has unsaved changes)
-  - [ ] Add `lastSaved: string | null` (ISO 8601 timestamp)
-  - [ ] Add `createdDate: string | null` (ISO 8601 timestamp)
+- [x] Update `/lib/avatarStore.ts` state interface
+  - [x] Add `avatarId: string | null` (current avatar ID)
+  - [x] Add `avatarName: string` (default: "Untitled Avatar")
+  - [x] Add `avatarMetadata: AvatarMetadata` (tags, description, etc.)
+  - [x] Add `isDirty: boolean` (has unsaved changes)
+  - [x] Add `lastSaved: string | null` (ISO 8601 timestamp)
+  - [x] Add `createdDate: string | null` (ISO 8601 timestamp)
 
-- [ ] Implement new avatar-level actions
-  - [ ] `newAvatar()`: Clear all state, generate new UUID, set default name "Untitled Avatar"
-  - [ ] `loadAvatar(avatar: Avatar)`: Call hydrateStore() from serializer
-  - [ ] `setAvatarName(name: string)`: Update name and mark dirty
-  - [ ] `setAvatarMetadata(metadata: Partial<AvatarMetadata>)`: Update metadata and mark dirty
-  - [ ] `markDirty()`: Set isDirty = true
-  - [ ] `markSaved()`: Set isDirty = false, update lastSaved timestamp
+- [x] Implement new avatar-level actions
+  - [x] `newAvatar()`: Clear all state, generate new UUID, set default name "Untitled Avatar"
+  - [x] `loadAvatar(avatar: Avatar)`: Call hydrateStore() from serializer
+  - [x] `setAvatarName(name: string)`: Update name and mark dirty
+  - [x] `setAvatarMetadata(metadata: Partial<AvatarMetadata>)`: Update metadata and mark dirty
+  - [x] `markDirty()`: Set isDirty = true
+  - [x] `markSaved()`: Set isDirty = false, update lastSaved timestamp
 
-- [ ] Update existing bit actions to mark dirty
-  - [ ] Modify `placeBit()` to call `markDirty()`
-  - [ ] Modify `removeBit()` to call `markDirty()`
-  - [ ] Modify `updateBitMaterial()` to call `markDirty()`
-  - [ ] Modify `updateBitScale()` to call `markDirty()`
-  - [ ] Modify `updateBitRotation()` to call `markDirty()`
+- [x] Update existing bit actions to mark dirty
+  - [x] Modify `placeBit()` to call `markDirty()`
+  - [x] Modify `removeBit()` to call `markDirty()`
+  - [x] Modify `updateBitMaterial()` to call `markDirty()`
+  - [x] Modify `updateBitScale()` to call `markDirty()`
+  - [x] Modify `updateBitRotation()` to call `markDirty()`
 
-- [ ] Initialize default state values
-  - [ ] Set avatarName = "Untitled Avatar"
-  - [ ] Set avatarMetadata with empty arrays/nulls
-  - [ ] Set isDirty = false
-  - [ ] Generate initial avatarId on first load
+- [x] Initialize default state values
+  - [x] Set avatarName = "Untitled Avatar"
+  - [x] Set avatarMetadata with empty arrays/nulls
+  - [x] Set isDirty = false
+  - [x] Generate initial avatarId on first load
 
-- [ ] Test store integration
-  - [ ] Test newAvatar() resets all state
-  - [ ] Test loadAvatar() hydrates correctly
-  - [ ] Test dirty flag toggles on bit operations
-  - [ ] Test metadata updates
+- [x] Test store integration
+  - [x] Test newAvatar() resets all state
+  - [x] Test loadAvatar() hydrates correctly
+  - [x] Test dirty flag toggles on bit operations
+  - [x] Test metadata updates
 
 **Deliverable:** Store with avatar-level state management ✅
+
+**Note:** Action C was completed during Action A implementation - all avatar-level state and actions were added to avatarStore.ts with proper dirty tracking on all bit operations.
 
 ---
 
