@@ -1,7 +1,9 @@
 'use client'
 
 import { BipedalSkeletonV1, getAllJoints } from '@/lib/skeleton'
+import { useAvatarStore } from '@/lib/avatarStore'
 import { Vector3, Quaternion } from 'three'
+import { ThreeEvent } from '@react-three/fiber'
 
 interface SkeletonProps {
   visible?: boolean
@@ -9,6 +11,7 @@ interface SkeletonProps {
   boneThickness?: number
   jointColor?: string
   boneColor?: string
+  enablePlacement?: boolean
 }
 
 export default function Skeleton({
@@ -16,20 +19,84 @@ export default function Skeleton({
   jointSize = 0.03,
   boneThickness = 0.015,
   jointColor = '#00ff88',
-  boneColor = '#888888'
+  boneColor = '#888888',
+  enablePlacement = true
 }: SkeletonProps) {
+  const { 
+    selectedBitId, 
+    placeBit, 
+    hoveredJointId, 
+    setHoveredJoint,
+    selectedInstanceId,
+    placedBits
+  } = useAvatarStore()
+  
   if (!visible) return null
   
   const skeleton = BipedalSkeletonV1
   const joints = getAllJoints(skeleton)
   
+  // Get joint ID of selected instance
+  const selectedJointId = selectedInstanceId 
+    ? placedBits.find(b => b.id === selectedInstanceId)?.jointId 
+    : null
+  
+  const handleJointClick = (jointId: string, event: ThreeEvent<MouseEvent>) => {
+    event.stopPropagation()
+    
+    if (enablePlacement && selectedBitId) {
+      // Place bit at this joint
+      placeBit(selectedBitId, jointId)
+    }
+  }
+  
+  const handleJointPointerOver = (jointId: string, event: ThreeEvent<PointerEvent>) => {
+    event.stopPropagation()
+    if (enablePlacement && selectedBitId) {
+      setHoveredJoint(jointId)
+    }
+  }
+  
+  const handleJointPointerOut = (event: ThreeEvent<PointerEvent>) => {
+    event.stopPropagation()
+    setHoveredJoint(null)
+  }
+  
+  const getJointColor = (jointId: string) => {
+    if (jointId === hoveredJointId) return '#00aaff' // Hover color
+    if (jointId === selectedJointId) return '#ffaa00' // Selected bit's joint
+    return jointColor // Default green
+  }
+  
+  const getJointEmissive = (jointId: string) => {
+    if (jointId === hoveredJointId || jointId === selectedJointId) {
+      return jointId === hoveredJointId ? '#0088cc' : '#cc8800'
+    }
+    return '#000000'
+  }
+  
+  const getEmissiveIntensity = (jointId: string) => {
+    return (jointId === hoveredJointId || jointId === selectedJointId) ? 0.5 : 0
+  }
+  
   return (
     <group name="skeleton">
-      {/* Render all joints as spheres */}
+      {/* Render all joints as spheres with click handling */}
       {joints.map((joint) => (
-        <mesh key={joint.id} position={joint.position}>
+        <mesh 
+          key={joint.id} 
+          position={joint.position}
+          onClick={(e) => handleJointClick(joint.id, e)}
+          onPointerOver={(e) => handleJointPointerOver(joint.id, e)}
+          onPointerOut={handleJointPointerOut}
+          onPointerMissed={() => setHoveredJoint(null)}
+        >
           <sphereGeometry args={[jointSize, 16, 16]} />
-          <meshStandardMaterial color={jointColor} />
+          <meshStandardMaterial 
+            color={getJointColor(joint.id)}
+            emissive={getJointEmissive(joint.id)}
+            emissiveIntensity={getEmissiveIntensity(joint.id)}
+          />
         </mesh>
       ))}
       

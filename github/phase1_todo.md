@@ -111,6 +111,17 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [ ] Cancel placement with Esc key
   - [ ] Undo/redo system for bit placement actions
 
+- [ ] **Multiple Bits Per Joint**
+  - [ ] Support placing multiple bits on the same joint
+  - [ ] UI to manage multiple bits at same joint location
+  - [ ] Visual stacking or offset system for multiple bits
+
+- [ ] **Bit Scale Calculation System**
+  - [ ] Analyze bit dimensions relative to parent joint
+  - [ ] Calculate optimal default scale for each bit type
+  - [ ] Per-bit scale recommendations based on attachment type
+  - [ ] UI to preview and adjust calculated scales
+
 ---
 
 Notes:

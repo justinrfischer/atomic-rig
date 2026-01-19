@@ -7,12 +7,16 @@ import Skeleton from './Skeleton'
 import BitModel from './BitModel'
 import { getBit } from '@/lib/bitCatalog'
 import { getMaterial } from '@/lib/materials'
+import { getJoint, BipedalSkeletonV1 } from '@/lib/skeleton'
+import { useAvatarStore } from '@/lib/avatarStore'
 
 export default function Viewport() {
   const [showSkeleton, setShowSkeleton] = useState(true)
   const [showEnvironment, setShowEnvironment] = useState(true)
   const [showTestBit, setShowTestBit] = useState(false)
   const [testMaterialId, setTestMaterialId] = useState('default')
+  
+  const { placedBits } = useAvatarStore()
   
   // Get a test bit (helmet for head)
   const testBit = getBit('damaged-helmet')
@@ -94,7 +98,29 @@ export default function Viewport() {
         )}
         
         {/* 3D Content */}
-        <Skeleton visible={showSkeleton} />
+        <Skeleton visible={showSkeleton} enablePlacement={true} />
+        
+        {/* Render Placed Bits */}
+        {placedBits.map((instance) => {
+          const bit = getBit(instance.bitId)
+          const joint = getJoint(BipedalSkeletonV1, instance.jointId)
+          const material = getMaterial(instance.materialId)
+          
+          if (!bit || !joint) return null
+          
+          return (
+            <Suspense key={instance.id} fallback={null}>
+              <group position={joint.position}>
+                <BitModel
+                  bit={bit}
+                  scale={instance.scale}
+                  rotation={instance.rotation}
+                  materialOverride={material}
+                />
+              </group>
+            </Suspense>
+          )
+        })}
         
         {/* Test Bit Loading */}
         {showTestBit && testBit && (

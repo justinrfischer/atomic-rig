@@ -1,30 +1,30 @@
 'use client'
 
-import { useState } from 'react'
-import { getAllMaterials, getMaterialsByCategory, type MaterialPreset } from '@/lib/materials'
-
-// Mock data for loaded bits - will be replaced with Zustand store
-interface LoadedBit {
-  id: string
-  name: string
-  materialId: string
-}
+import { getAllMaterials, getMaterialsByCategory } from '@/lib/materials'
+import { useAvatarStore } from '@/lib/avatarStore'
+import { getBit } from '@/lib/bitCatalog'
+import { getJoint, BipedalSkeletonV1 } from '@/lib/skeleton'
 
 export default function PropertiesPanel() {
-  // Mock state - will be replaced with Zustand
-  // Note: materialId defaults to 'default' for new bits
-  const [loadedBits, setLoadedBits] = useState<LoadedBit[]>([])
-  const [selectedBitId, setSelectedBitId] = useState<string | null>(null)
+  const { 
+    placedBits, 
+    selectedInstanceId, 
+    selectInstance,
+    updateBitMaterial,
+    removeBit
+  } = useAvatarStore()
   
-  const selectedBit = loadedBits.find(bit => bit.id === selectedBitId)
+  const selectedInstance = placedBits.find(bit => bit.id === selectedInstanceId)
   const materials = getAllMaterials()
   
-  const handleMaterialChange = (bitId: string, materialId: string) => {
-    setLoadedBits(bits => 
-      bits.map(bit => 
-        bit.id === bitId ? { ...bit, materialId } : bit
-      )
-    )
+  const handleMaterialChange = (instanceId: string, materialId: string) => {
+    updateBitMaterial(instanceId, materialId)
+  }
+  
+  const handleRemoveBit = (instanceId: string) => {
+    if (confirm('Remove this bit from the avatar?')) {
+      removeBit(instanceId)
+    }
   }
   
   return (
@@ -41,46 +41,70 @@ export default function PropertiesPanel() {
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-gray-400 uppercase">Loaded Bits</h3>
           
-          {loadedBits.length === 0 ? (
+          {placedBits.length === 0 ? (
             <div className="text-center text-gray-500 py-4">
               <p className="text-xs">No bits loaded</p>
+              <p className="text-xs mt-1">Select a bit from the library</p>
             </div>
           ) : (
             <div className="space-y-2">
-              {loadedBits.map(bit => (
-                <div 
-                  key={bit.id}
-                  className={`p-3 rounded border cursor-pointer transition-colors ${
-                    selectedBitId === bit.id 
-                      ? 'bg-gray-800 border-blue-500' 
-                      : 'bg-gray-850 border-gray-700 hover:border-gray-600'
-                  }`}
-                  onClick={() => setSelectedBitId(bit.id)}
-                >
-                  <div className="text-sm text-white font-medium">{bit.name}</div>
-                  <div className="text-xs text-gray-500 mt-1">
-                    Material: {materials.find(m => m.id === bit.materialId)?.name || 'Default'}
+              {placedBits.map((instance) => {
+                const bit = getBit(instance.bitId)
+                const joint = getJoint(BipedalSkeletonV1, instance.jointId)
+                if (!bit || !joint) return null
+                
+                return (
+                  <div 
+                    key={instance.id}
+                    className={`p-3 rounded border cursor-pointer transition-colors ${
+                      selectedInstanceId === instance.id 
+                        ? 'bg-gray-800 border-blue-500' 
+                        : 'bg-gray-850 border-gray-700 hover:border-gray-600'
+                    }`}
+                    onClick={() => selectInstance(instance.id)}
+                  >
+                    <div className="flex justify-between items-start">
+                      <div className="flex-1">
+                        <div className="text-sm text-white font-medium">{bit.name}</div>
+                        <div className="text-xs text-gray-500 mt-1">
+                          Joint: {joint.name}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          Material: {materials.find(m => m.id === instance.materialId)?.name || 'Default'}
+                        </div>
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleRemoveBit(instance.id)
+                        }}
+                        className="text-red-400 hover:text-red-300 text-xs px-2 py-1"
+                        title="Remove bit"
+                      >
+                        ✕
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>
         
         {/* Material Selector - shown when a bit is selected */}
-        {selectedBit && (
+        {selectedInstance && (
           <div className="mt-6 space-y-3">
             <h3 className="text-sm font-semibold text-gray-400 uppercase">Material</h3>
             
             <div className="space-y-2">
               <label className="text-xs text-gray-500">Select Material</label>
               <select
-                value={selectedBit.materialId}
-                onChange={(e) => handleMaterialChange(selectedBit.id, e.target.value)}
+                value={selectedInstance.materialId}
+                onChange={(e) => handleMaterialChange(selectedInstance.id, e.target.value)}
                 className="w-full px-3 py-2 bg-gray-800 text-white text-sm rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
               >
                 <option value="default">Default (Original)</option>
-                <optgroup label="Metals">
+                <optgroup label="Metals">Instance
                   {getMaterialsByCategory('metal').map(mat => (
                     <option key={mat.id} value={mat.id}>{mat.name}</option>
                   ))}
@@ -124,7 +148,7 @@ export default function PropertiesPanel() {
           <div className="text-xs text-gray-500 space-y-1">
             <div className="flex justify-between">
               <span>Bits:</span>
-              <span className="text-gray-300">{loadedBits.length}</span>
+              <span className="text-gray-300">{placedBits.length}</span>
             </div>
             <div className="flex justify-between">
               <span>Triangles:</span>
