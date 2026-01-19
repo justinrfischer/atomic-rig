@@ -104,7 +104,7 @@ export default function PropertiesPanel() {
                 className="w-full px-3 py-2 bg-gray-800 text-white text-sm rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
               >
                 <option value="default">Default (Original)</option>
-                <optgroup label="Metals">Instance
+                <optgroup label="Metals">
                   {getMaterialsByCategory('metal').map(mat => (
                     <option key={mat.id} value={mat.id}>{mat.name}</option>
                   ))}
@@ -128,7 +128,7 @@ export default function PropertiesPanel() {
               
               {/* Material Preview */}
               <div className="text-xs text-gray-500 mt-2">
-                {materials.find(m => m.id === selectedBit.materialId)?.description}
+                {materials.find(m => m.id === selectedInstance.materialId)?.description}
               </div>
             </div>
           </div>
