@@ -7,25 +7,17 @@ import Navbar from '@/components/editor/Navbar'
 import BitLibrary from '@/components/editor/BitLibrary'
 import PropertiesPanel from '@/components/editor/PropertiesPanel'
 import Viewport from '@/components/three/Viewport'
-import { AutoSaveRecoveryDialog } from '@/components/ui/AutoSaveRecoveryDialog'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useAutoSave } from '@/lib/hooks/useAutoSave'
 import { useAvatarStore } from '@/lib/avatarStore'
-import { loadFromLocalStorage, clearLocalStorage, hasRecentAutoSave } from '@/lib/autoSave'
 import { hydrateStore } from '@/lib/avatarSerializer'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { importAvatarJSON, validateImportedAvatar, isLikelyAvatarFile } from '@/lib/avatarImport'
 import { loadAvatarFromCollection } from '@/lib/avatarCollection'
 
 export default function Home() {
   const searchParams = useSearchParams()
   const isDirty = useAvatarStore((state) => state.isDirty)
-  
-  const [showRecoveryDialog, setShowRecoveryDialog] = useState(false)
-  const [recoveryData, setRecoveryData] = useState<{
-    avatarName: string
-    timestamp: string
-    bitCount: number
-  } | null>(null)
   
   const [isDragging, setIsDragging] = useState(false)
   const [showDropConfirm, setShowDropConfirm] = useState(false)
@@ -80,54 +72,6 @@ export default function Home() {
     if (avatarId) return
     
     // Check if there's a recent auto-save
-    if (hasRecentAutoSave(60)) {
-      const autoSave = loadFromLocalStorage()
-      if (autoSave) {
-        setRecoveryData({
-          avatarName: autoSave.avatar.name,
-          timestamp: autoSave.timestamp,
-          bitCount: autoSave.avatar.bits.length
-        })
-        setShowRecoveryDialog(true)
-      }
-    }
-  }, [searchParams])
-  
-  const handleRecover = () => {
-    const autoSave = loadFromLocalStorage()
-    if (autoSave) {
-      try {
-        // Load auto-save into store
-        hydrateStore(autoSave.avatar)
-        setShowRecoveryDialog(false)
-        // Keep auto-save in localStorage (will be overwritten on next save)
-        console.log('Auto-save recovered successfully')
-      } catch (error) {
-        console.error('Failed to recover auto-save:', error)
-        // TODO: Show error toast
-        setShowRecoveryDialog(false)
-      }
-    }
-  }
-  
-  const handleDiscard = () => {
-    clearLocalStorage()
-    setShowRecoveryDialog(false)
-    console.log('Auto-save discarded')
-  }
-  
-  const handleCancel = () => {
-    setShowRecoveryDialog(false)
-    // Leave auto-save in localStorage
-  }
-  
-  /**
-   * Navigation guard for unsaved changes
-   */
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isDirty) {
-        e.preventDefault()
         // Chrome requires returnValue to be set
         e.returnValue = ''
       }
@@ -248,19 +192,6 @@ export default function Home() {
   
   return (
     <>
-      {/* Auto-Save Recovery Dialog */}
-      {recoveryData && (
-        <AutoSaveRecoveryDialog
-          isOpen={showRecoveryDialog}
-          avatarName={recoveryData.avatarName}
-          timestamp={recoveryData.timestamp}
-          bitCount={recoveryData.bitCount}
-          onRecover={handleRecover}
-          onDiscard={handleDiscard}
-          onCancel={handleCancel}
-        />
-      )}
-      
       {/* Drop Confirmation Dialog */}
       <ConfirmDialog
         isOpen={showDropConfirm}

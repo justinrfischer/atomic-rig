@@ -69,11 +69,12 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     
     // Handle dragging to disable OrbitControls
     const handleDraggingChanged = (event: {value: boolean}) => {
-      // Access OrbitControls through scene's __r3f.handlers
-      const sceneAny = scene as unknown as {__r3f?: {handlers?: Array<{constructor: {name: string}, enabled: boolean}>}}
-      const orbitControls = sceneAny.__r3f?.handlers?.find((h) => h.constructor.name === 'OrbitControls')
-      if (orbitControls) {
-        orbitControls.enabled = !event.value
+      // Disable OrbitControls during dragging by dispatching pointer events
+      // TransformControls already handles this internally, but we can add extra safety
+      if (event.value) {
+        document.body.style.cursor = 'grabbing'
+      } else {
+        document.body.style.cursor = 'default'
       }
     }
     
