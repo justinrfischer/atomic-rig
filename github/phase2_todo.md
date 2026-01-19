@@ -692,6 +692,30 @@ This checklist tracks Phase 2 implementation: avatar lifecycle (create, save, lo
 
 ---
 
+### K.5 UI/UX Improvements & Bug Fixes (4-6 hours)
+
+- [ ] Fix avatar file name export
+  - [ ] Update export to use `avatarName` field instead of hardcoded name
+  - [ ] Filename format: `{avatarName}_{timestamp}.json`
+  - [ ] Sanitize filename (remove special characters)
+
+- [ ] Update avatar name display in UI
+  - [ ] Show current avatar name next to save button in Navbar
+  - [ ] Update name display when loading different avatar
+  - [ ] Allow inline editing of name (click to edit)
+  - [ ] Save name changes to metadata
+
+- [ ] Improve skeleton/bit highlighting
+  - [ ] Increase contrast for selected/hovered elements
+  - [ ] Change highlight color to golden (#FFD700 or similar)
+  - [ ] Add emissive lighting effect to highlighted bits
+  - [ ] Make selection more visually obvious
+  - [ ] Test visibility in different lighting conditions
+
+**Deliverable:** UX improvements and bug fixes ✅
+
+---
+
 ### L. Error Handling & Edge Cases (6-8 hours)
 
 - [ ] Handle localStorage quota exceeded
