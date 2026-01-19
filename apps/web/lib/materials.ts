@@ -20,6 +20,15 @@ export interface MaterialPreset {
  * Using MeshStandardMaterial properties (color, metalness, roughness, emissive)
  */
 export const MaterialPresets: Record<string, MaterialPreset> = {
+  // ===== DEFAULT =====
+  'default': {
+    id: 'default',
+    name: 'Default (Original)',
+    category: 'metal',
+    properties: {},
+    description: 'Use original model material'
+  },
+  
   // ===== METALS =====
   'steel': {
     id: 'steel',

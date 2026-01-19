@@ -12,7 +12,7 @@ export default function Viewport() {
   const [showSkeleton, setShowSkeleton] = useState(true)
   const [showEnvironment, setShowEnvironment] = useState(true)
   const [showTestBit, setShowTestBit] = useState(false)
-  const [testMaterialId, setTestMaterialId] = useState('steel')
+  const [testMaterialId, setTestMaterialId] = useState('default')
   
   // Get a test bit (helmet for head)
   const testBit = getBit('damaged-helmet')
@@ -60,6 +60,7 @@ export default function Viewport() {
             onChange={(e) => setTestMaterialId(e.target.value)}
             className="px-3 py-1.5 text-sm rounded bg-gray-700 text-gray-300 border border-gray-600 focus:border-blue-500 focus:outline-none"
           >
+            <option value="default">Default (Original)</option>
             <option value="steel">Steel</option>
             <option value="chrome">Chrome</option>
             <option value="brass">Brass</option>
@@ -84,8 +85,7 @@ export default function Viewport() {
         <directionalLight position={[-5, 3, -5]} intensity={0.3} />
         
         {/* HDRI Environment */}
-        {sho  materialOverride={testMaterial}
-            wEnvironment && (
+        {showEnvironment && (
           <Environment
             preset="city"
             background={false}
@@ -103,6 +103,7 @@ export default function Viewport() {
               bit={testBit} 
               position={[0, 1.7, 0]} 
               scale={0.3}
+              materialOverride={testMaterial}
             />
           </Suspense>
         )}

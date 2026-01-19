@@ -12,6 +12,7 @@ interface LoadedBit {
 
 export default function PropertiesPanel() {
   // Mock state - will be replaced with Zustand
+  // Note: materialId defaults to 'default' for new bits
   const [loadedBits, setLoadedBits] = useState<LoadedBit[]>([])
   const [selectedBitId, setSelectedBitId] = useState<string | null>(null)
   
@@ -78,6 +79,7 @@ export default function PropertiesPanel() {
                 onChange={(e) => handleMaterialChange(selectedBit.id, e.target.value)}
                 className="w-full px-3 py-2 bg-gray-800 text-white text-sm rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
               >
+                <option value="default">Default (Original)</option>
                 <optgroup label="Metals">
                   {getMaterialsByCategory('metal').map(mat => (
                     <option key={mat.id} value={mat.id}>{mat.name}</option>

@@ -1,8 +1,8 @@
 'use client'
 
 import { useGLTF } from '@react-three/drei'
-import { useEffect } from 'react'
-import { Mesh, MeshStandardMaterial } from 'three'
+import { useEffect, useRef } from 'react'
+import { Mesh, MeshStandardMaterial, Material } from 'three'
 import { type BitDefinition } from '@/lib/bitCatalog'
 import { type MaterialPreset } from '@/lib/materials'
 
@@ -32,14 +32,39 @@ export default function BitModel({
   // Clone the scene for this instance
   const clonedScene = scene.clone()
   
-  // Apply material override if provided
+  // Store original materials for restoration
+  const originalMaterials = useRef<Map<Mesh, Material | Material[]>>(new Map())
+  
+  // Store original materials on first render
   useEffect(() => {
-    if (materialOverride && clonedScene) {
+    if (clonedScene && originalMaterials.current.size === 0) {
       clonedScene.traverse((child) => {
         if (child instanceof Mesh) {
-          // Create new material with override properties
-          // This doesn't modify the original model's materials
+          originalMaterials.current.set(child, child.material)
+        }
+      })
+    }
+  }, [clonedScene])
+  
+  // Apply material override or restore original
+  useEffect(() => {
+    if (!clonedScene) return
+    
+    if (materialOverride && materialOverride.id !== 'default') {
+      // Apply material override
+      clonedScene.traverse((child) => {
+        if (child instanceof Mesh) {
           child.material = new MeshStandardMaterial(materialOverride.properties)
+        }
+      })
+    } else {
+      // Restore original materials
+      clonedScene.traverse((child) => {
+        if (child instanceof Mesh) {
+          const original = originalMaterials.current.get(child)
+          if (original) {
+            child.material = original
+          }
         }
       })
     }
