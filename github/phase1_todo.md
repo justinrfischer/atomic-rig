@@ -83,9 +83,14 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
 ## Week 5-6 — Transform Controls & Bit Placement
 
 - [ ] K. Bit Placement System
-  - [ ] BitLibrary UI and placement workflow (click-to-place/drag-drop)
-  - [ ] `BitInstance` model and parent-to-joint behavior
-  - [ ] Zustand avatar store for state
+  - [ ] Create Zustand avatar store with BitInstance model and actions
+  - [ ] Add "Temporary" section to BitLibrary UI showing all 9 sample bits
+  - [ ] Implement joint click detection with raycasting in Viewport
+  - [ ] Render placed bits parented to joints with position/rotation from joint
+  - [ ] Connect PropertiesPanel to store for placed bits list and material updates
+  - [ ] Add UI dropdown for joint selection
+  - [ ] Highlight compatible joints based on bit's attachmentType
+  - [ ] Implement transform controls for scale/rotation adjustments on placed bits
 
 ## Backlog (Performance & Future)
 
@@ -94,6 +99,17 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
   - [ ] Implement batch rendering for bits with shared materials
   - [ ] Test performance with 20+ bits before implementing
   - Note: Per-bit materials will create many draw calls; this optimization may be needed for production
+
+- [ ] **Three.js Instancing for Multi-Instance Bits**
+  - [ ] Use InstancedMesh for bits placed multiple times (e.g., same bit on both feet)
+  - [ ] Implement instance management for material overrides per instance
+  - [ ] Test performance gains with instancing vs individual meshes
+
+- [ ] **Placement UX Enhancements**
+  - [ ] Drag-and-drop from BitLibrary to Viewport
+  - [ ] Preview ghost bit at hovered joint during placement mode
+  - [ ] Cancel placement with Esc key
+  - [ ] Undo/redo system for bit placement actions
 
 ---
 
