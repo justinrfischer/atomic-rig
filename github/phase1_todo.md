@@ -83,11 +83,11 @@ This checklist mirrors `phase1_issues.json`. Use it for quick local tracking alo
 ## Week 5-6 — Transform Controls & Bit Placement
 
 - [ ] K. Bit Placement System
-  - [ ] Create Zustand avatar store with BitInstance model and actions
-  - [ ] Add "Temporary" section to BitLibrary UI showing all 9 sample bits
-  - [ ] Implement joint click detection with raycasting in Viewport
-  - [ ] Render placed bits parented to joints with position/rotation from joint
-  - [ ] Connect PropertiesPanel to store for placed bits list and material updates
+  - [x] Create Zustand avatar store with BitInstance model and actions — ✅ avatarStore.ts with full state management
+  - [x] Add "Temporary" section to BitLibrary UI showing all 9 sample bits — ✅ Integrated with real catalog, search/filter working
+  - [x] Implement joint click detection with raycasting in Viewport — ✅ Click joints to place, hover glow effects (blue=hover, orange=selected)
+  - [x] Render placed bits parented to joints with position/rotation from joint — ✅ Bits render at joint positions with material overrides
+  - [x] Connect PropertiesPanel to store for placed bits list and material updates — ✅ Real-time updates, remove button, material selector
   - [ ] Add UI dropdown for joint selection
   - [ ] Highlight compatible joints based on bit's attachmentType
   - [ ] Implement transform controls for scale/rotation adjustments on placed bits
