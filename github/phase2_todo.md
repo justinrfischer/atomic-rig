@@ -12,12 +12,34 @@ This checklist tracks Phase 2 implementation: avatar lifecycle (create, save, lo
 
 ### A. Define Avatar Schema Interface (6-8 hours)
 
-- [ ] Create `/lib/avatarSchema.ts` with TypeScript interfaces
-  - [ ] Define `Avatar` interface (version, avatarId, name, skeletonType, createdDate, lastModified, bits, metadata)
-  - [ ] Define `AvatarMetadata` interface (tags, description, thumbnail, isPublic, remixedFrom)
-  - [ ] Export type definitions
+- [x] Create `/lib/avatarSchema.ts` with TypeScript interfaces
+  - [x] Define `Avatar` interface (version, avatarId, name, skeletonType, createdDate, lastModified, bits, metadata)
+  - [x] Define `AvatarMetadata` interface (tags, description, thumbnail, isPublic, remixedFrom)
+  - [x] Export type definitions
 
-- [ ] Update `BitInstance` interface in `/lib/avatarStore.ts` to match PRD schema
+- [x] Update `BitInstance` interface in `/lib/avatarStore.ts` to match PRD schema
+  - [x] Change `scale: number` → nested `transform.scale: [number, number, number]`
+  - [x] Change `rotation: [number, number, number]` → nested `transform.rotation: [number, number, number]`
+  - [x] Add `transform.position: [number, number, number]` (currently implicit from joint)
+  - [x] Expand `materialId` to nested `material` object:
+    - [x] Add `material.materialId: string`
+    - [x] Add `material.colorTint: [number, number, number]` (RGB 0-1)
+    - [x] Add `material.roughnessOverride: number | null`
+    - [x] Add `material.emissiveIntensity: number`
+
+- [x] Create schema validation utilities in `/lib/avatarSchema.ts`
+  - [x] Implement `validateAvatarSchema(json: unknown): Avatar | ValidationError`
+  - [x] Implement `isValidVersion(version: string): boolean`
+  - [x] Add error messages for malformed data (missing fields, wrong types)
+  - [x] Add runtime type checking for nested objects
+
+- [x] Test schema validation
+  - [x] Test with valid avatar JSON
+  - [x] Test with missing required fields
+  - [x] Test with invalid data types
+  - [x] Test with future version numbers
+
+**Deliverable:** Complete TypeScript schema definition with validation ✅
   - [ ] Change `scale: number` → nested `transform.scale: [number, number, number]`
   - [ ] Change `rotation: [number, number, number]` → nested `transform.rotation: [number, number, number]`
   - [ ] Add `transform.position: [number, number, number]` (currently implicit from joint)
