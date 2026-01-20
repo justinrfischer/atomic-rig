@@ -72,6 +72,18 @@ export default function Home() {
     if (avatarId) return
     
     // Check if there's a recent auto-save
+    const { timestamp } = getAutoSave()
+    if (timestamp && Date.now() - timestamp < 1000 * 60 * 60 * 24) {
+      // Auto-save is less than 24 hours old
+      setShowRecoveryDialog(true)
+    }
+  }, [searchParams])
+
+  // Warn before unload if there are unsaved changes
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty) {
+        e.preventDefault()
         // Chrome requires returnValue to be set
         e.returnValue = ''
       }
