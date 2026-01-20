@@ -11,7 +11,6 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useAutoSave } from '@/lib/hooks/useAutoSave'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { hydrateStore } from '@/lib/avatarSerializer'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { importAvatarJSON, validateImportedAvatar, isLikelyAvatarFile } from '@/lib/avatarImport'
 import { loadAvatarFromCollection } from '@/lib/avatarCollection'
 
