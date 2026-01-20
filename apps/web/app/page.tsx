@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'next/navigation'
 import Navbar from '@/components/editor/Navbar'
@@ -14,7 +14,7 @@ import { hydrateStore } from '@/lib/avatarSerializer'
 import { importAvatarJSON, validateImportedAvatar, isLikelyAvatarFile } from '@/lib/avatarImport'
 import { loadAvatarFromCollection } from '@/lib/avatarCollection'
 
-export default function Home() {
+function EditorContent() {
   const searchParams = useSearchParams()
   const isDirty = useAvatarStore((state) => state.isDirty)
   
@@ -61,20 +61,6 @@ export default function Home() {
           description: error instanceof Error ? error.message : 'Unknown error'
         })
       }
-    }
-  }, [searchParams])
-  
-  // Check for auto-save on mount
-  useEffect(() => {
-    // Skip auto-save recovery if loading from URL
-    const avatarId = searchParams.get('avatarId')
-    if (avatarId) return
-    
-    // Check if there's a recent auto-save
-    const { timestamp } = getAutoSave()
-    if (timestamp && Date.now() - timestamp < 1000 * 60 * 60 * 24) {
-      // Auto-save is less than 24 hours old
-      setShowRecoveryDialog(true)
     }
   }, [searchParams])
 
@@ -255,5 +241,17 @@ export default function Home() {
         </div>
       </div>
     </>
+  )
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={
+      <div className="h-screen w-screen flex items-center justify-center bg-black">
+        <div className="text-white text-lg">Loading editor...</div>
+      </div>
+    }>
+      <EditorContent />
+    </Suspense>
   )
 }
