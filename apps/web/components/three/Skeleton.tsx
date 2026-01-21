@@ -16,7 +16,7 @@ interface SkeletonProps {
 
 export default function Skeleton({
   visible = true,
-  jointSize = 0.03,
+  jointSize = 0.05,
   boneThickness = 0.015,
   jointColor = '#00ff88',
   boneColor = '#888888',

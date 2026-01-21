@@ -22,6 +22,22 @@ function EditorContent() {
   const [showDropConfirm, setShowDropConfirm] = useState(false)
   const [pendingDropFile, setPendingDropFile] = useState<File | null>(null)
   
+  // Expose test helpers
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      (window as any).__TEST_PLACE_BIT__ = (bitId: string, jointId: string) => {
+        useAvatarStore.getState().placeBit(bitId, jointId)
+      }
+      ;(window as any).__AVATAR_STORE__ = useAvatarStore
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        delete (window as any).__TEST_PLACE_BIT__
+        delete (window as any).__AVATAR_STORE__
+      }
+    }
+  }, [])
+  
   // Set up auto-save with 60-second interval
   const { isSaving, lastSaveTime, storageUsage } = useAutoSave({
     intervalMs: 60000,

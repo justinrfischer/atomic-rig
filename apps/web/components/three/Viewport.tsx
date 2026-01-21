@@ -1,19 +1,101 @@
 'use client'
 
-import { useState, useRef, useEffect, Suspense } from 'react'
+import { useState, useRef, useEffect, Suspense, useMemo, useCallback } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, Grid, Environment } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import Skeleton from './Skeleton'
 import TransformableBit from './TransformableBit'
 import { useAvatarStore } from '@/lib/avatarStore'
+import { WebGLErrorBoundary } from './WebGLErrorBoundary'
 
 export default function Viewport() {
   const [showSkeleton, setShowSkeleton] = useState(true)
   const [showEnvironment, setShowEnvironment] = useState(true)
+  const [isLoading, setIsLoading] = useState(false)
+  const [contextLost, setContextLost] = useState(false)
+  const [contextRestoreAttempts, setContextRestoreAttempts] = useState(0)
   const orbitControlsRef = useRef<OrbitControlsImpl>(null)
+  const canvasRef = useRef<HTMLDivElement>(null)
+  const isInitializedRef = useRef(false)
+  const canvasKeyRef = useRef('stable-canvas-key')
   
   const { placedBits, transformMode, setTransformMode } = useAvatarStore()
+  
+  // Handle WebGL context recovery
+  const handleContextLost = useCallback((event: Event) => {
+    event.preventDefault()
+    setContextLost(true)
+    setIsLoading(true)
+  }, [])
+
+  const handleContextRestored = useCallback(() => {
+    setContextLost(false)
+    setIsLoading(false)
+    setContextRestoreAttempts(prev => prev + 1)
+  }, [])
+
+  // Setup context loss handlers - ONLY after canvas is ready
+  useEffect(() => {
+    const checkAndAttach = () => {
+      const canvas = canvasRef.current?.querySelector('canvas')
+      if (!canvas) return false
+
+      canvas.addEventListener('webglcontextlost', handleContextLost as EventListener)
+      canvas.addEventListener('webglcontextrestored', handleContextRestored as EventListener)
+      return true
+    }
+
+    // Try immediately
+    if (checkAndAttach()) {
+      return () => {
+        const canvas = canvasRef.current?.querySelector('canvas')
+        if (canvas) {
+          canvas.removeEventListener('webglcontextlost', handleContextLost as EventListener)
+          canvas.removeEventListener('webglcontextrestored', handleContextRestored as EventListener)
+        }
+      }
+    }
+
+    // If not ready, wait a bit
+    const timer = setTimeout(() => {
+      checkAndAttach()
+    }, 500)
+
+    return () => {
+      clearTimeout(timer)
+      const canvas = canvasRef.current?.querySelector('canvas')
+      if (canvas) {
+        canvas.removeEventListener('webglcontextlost', handleContextLost as EventListener)
+        canvas.removeEventListener('webglcontextrestored', handleContextRestored as EventListener)
+      }
+    }
+  }, [handleContextLost, handleContextRestored])
+
+  // Handle initial canvas load
+  useEffect(() => {
+    return () => {
+      // Cleanup on unmount
+    }
+  }, [])
+
+  // Memoize Canvas props to prevent unnecessary re-renders
+  const canvasProps = useMemo(() => ({
+    camera: { position: [2, 3.0, 2] as [number, number, number], fov: 50 },
+    gl: { 
+      preserveDrawingBuffer: true, 
+      antialias: true,
+      powerPreference: 'high-performance' as const,
+      failIfMajorPerformanceCaveat: false,
+      alpha: false,
+      stencil: false,
+    },
+    dpr: [1, 2] as [number, number],
+    onCreated: () => {
+      setIsLoading(false)
+      isInitializedRef.current = true
+    }
+  }), [])
   
   // Keyboard shortcuts for transform modes
   useEffect(() => {
@@ -108,7 +190,35 @@ export default function Viewport() {
         </div>
       </div>
       
-      <Canvas camera={{ position: [2, 3.0, 2], fov: 50 }}>
+      {isLoading && (
+        <div className="absolute inset-0 flex items-center justify-center bg-gray-950 z-20">
+          <div className="text-center">
+            <div className="animate-spin w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full mx-auto mb-4"></div>
+            <p className="text-gray-400 text-sm">Loading 3D Viewport...</p>
+          </div>
+        </div>
+      )}
+      
+      {contextLost && contextRestoreAttempts > 2 && (
+        <div className="absolute inset-0 flex items-center justify-center bg-gray-950/95 z-30">
+          <div className="text-center p-8 bg-gray-800 rounded-lg border border-gray-700">
+            <svg className="w-16 h-16 text-yellow-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <h3 className="text-xl font-semibold text-white mb-2">Graphics Context Issue</h3>
+            <p className="text-gray-400 mb-4">The 3D viewport needs to be reloaded</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors"
+            >
+              Reload Page
+            </button>
+          </div>
+        </div>
+      )}
+      
+      <div ref={canvasRef} className="w-full h-full">
+        <Canvas key={canvasKeyRef.current} {...canvasProps}>
         {/* Lighting */}
         <ambientLight intensity={0.3} />
         <directionalLight 
@@ -143,6 +253,7 @@ export default function Viewport() {
         {/* Controls */}
         <OrbitControls ref={orbitControlsRef} makeDefault />
       </Canvas>
+      </div>
     </div>
   )
 }

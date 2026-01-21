@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   reactCompiler: true,
+  reactStrictMode: false, // Disabled to prevent WebGL context loss from double-mounting
 };
 
 export default nextConfig;

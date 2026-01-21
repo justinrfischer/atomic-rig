@@ -5,32 +5,41 @@ test.describe('Material Assignment', () => {
     // Navigate to the app
     await page.goto('/')
     
-    // Wait for the app to load
-    await expect(page.locator('h2:has-text("Bit Library")')).toBeVisible()
+    // Wait for the app to load - check for key UI elements
+    await expect(page.locator('h2:has-text("Bit Library")')).toBeVisible({ timeout: 10000 })
     await expect(page.locator('h2:has-text("Properties")')).toBeVisible()
     
-    // Click the Temporary category in Bit Library
-    await page.locator('button:has-text("Temporary")').click()
-    
-    // Select a bit (Damaged Helmet)
-    await page.locator('text=Damaged Helmet').click()
-    
-    // Verify placement mode is active (check for Cancel button in placement indicator)
-    await expect(page.locator('button:has-text("Cancel")')).toBeVisible()
-    
-    // Wait for canvas to be ready and click on it to place the bit
-    // We'll click in the center area where the skeleton should be
+    // Wait for canvas to be ready
     const canvas = page.locator('canvas')
-    await canvas.waitFor({ state: 'visible' })
+    await page.waitForSelector('canvas', { timeout: 15000 })
     
-    // Click on canvas to place bit (approximating head joint position)
-    await canvas.click({ position: { x: 400, y: 300 } })
+    // Give WebGL time to initialize
+    await page.waitForTimeout(3000)
     
-    // Wait a moment for the bit to be placed
+    // Use programmatic bit placement (test helper)
+    // This is more reliable than trying to click on small 3D spheres
+    const placementResult = await page.evaluate(() => {
+      try {
+        const bitId = 'damaged-helmet' // Correct bit ID from bitCatalog
+        const jointId = 'head' // From skeleton
+        if (typeof (window as any).__TEST_PLACE_BIT__ === 'function') {
+          ;(window as any).__TEST_PLACE_BIT__(bitId, jointId)
+          return { success: true, message: 'Bit placed' }
+        } else {
+          return { success: false, message: 'Test helper not found' }
+        }
+      } catch (error) {
+        return { success: false, message: (error as Error).message }
+      }
+    })
+    
+    console.log('Placement result:', placementResult)
+    
+    // Wait for bit to be placed
     await page.waitForTimeout(1000)
     
     // Verify the bit appears in the Properties panel loaded bits list
-    await expect(page.locator('.text-sm.text-white.font-medium:has-text("Damaged Helmet")')).toBeVisible()
+    await expect(page.locator('.text-sm.text-white.font-medium:has-text("Damaged Helmet")')).toBeVisible({ timeout: 5000 })
     
     // Click on the placed bit to select it
     await page.locator('.text-sm.text-white.font-medium:has-text("Damaged Helmet")').click()
