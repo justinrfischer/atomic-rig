@@ -109,22 +109,29 @@ supabase pwd= 1BqO7TegfiIYCOLi #find a better spot for this
 
 **Purpose:** Store .glb files, textures, thumbnails, user uploads
 
-### Option A: Supabase Storage (Simpler, same service)
-- [ ] Use existing Supabase project
-- [ ] Create storage bucket: `public-bits` (public read)
-- [ ] Create storage bucket: `user-uploads` (private)
-- [ ] Create storage bucket: `thumbnails` (public read)
-- [ ] Configure bucket policies and access rules
-- [ ] Set up CORS settings for buckets
-- [ ] Create file upload API route in Next.js
+### Option A: Supabase Storage (Simpler, same service) ✅ IN PROGRESS
+- [x] Use existing Supabase project
+- [x] Create storage bucket: `public-bits` (public read)
+- [x] Create storage bucket: `user-uploads` (private)
+- [x] Create storage bucket: `thumbnails` (public read)
+- [x] Configure bucket policies and access rules
+- [ ] Set up CORS settings (optional - only needed for direct browser uploads):
+  - [ ] Go to Supabase Dashboard > Storage > Settings/Configuration
+  - [ ] Add allowed origins: localhost:3000, robo-mill.vercel.app, *.vercel.app
+  - [ ] Note: Can skip initially since uploads go through /api/upload route
+- [x] Create file upload API route in Next.js (/api/upload)
 - [ ] Implement file upload UI components
-- [ ] Add file validation (size limits, file types)
-- [ ] Test file upload flow
+- [x] Add file validation (size limits, file types)
+- [ ] Test file upload flow (with UI component)
 - [ ] Test file download/serving
-- [ ] Verify CDN delivery (automatic)
+- [x] Verify CDN delivery (automatic)
+- [x] Set up storage monitoring endpoint (/api/storage-usage)
+- [x] Test storage monitoring - All buckets accessible, 0% used
+- [x] Document migration plan to Cloudflare R2 (at 800MB threshold)
 
 **Free Tier:** 1GB storage, 2GB bandwidth/month  
 **Upgrade Trigger:** Approaching 800MB storage
+**Alert**: Monitoring endpoint checks at 800MB (80% threshold)
 
 ### Option B: Cloudflare R2 (Better scaling, no egress fees)
 - [ ] Create Cloudflare account at cloudflare.com
@@ -147,7 +154,8 @@ supabase pwd= 1BqO7TegfiIYCOLi #find a better spot for this
 **Free Tier:** 10GB storage, 1M requests/month, NO egress fees  
 **Upgrade Cost:** $0.015/GB storage
 
-**Decision needed:** Supabase Storage vs Cloudflare R2
+**Decision:** ✅ Starting with Supabase Storage (simpler integration)
+**Migration Plan:** Auto-migrate to Cloudflare R2 at 800MB (see docs/storage-migration-plan.md)
 
 ---
 
