@@ -8,18 +8,19 @@ This checklist breaks down all infrastructure services needed for RoboMill and t
 
 ---
 
-## 1. Vercel (Hosting & Deployment)
+## 1. Vercel (Hosting & Deployment) ✅
 
 **Purpose:** Host Next.js application with automatic GitHub deployments
+**Production URL:** https://robo-mill.vercel.app/
 
-- [ ] Create Vercel account at vercel.com
-- [ ] Link GitHub repository (justinrfischer/RoboMill)
-- [ ] Configure automatic deployments from master branch
-- [ ] Enable preview deployments for pull requests
-- [ ] Verify build settings (Next.js auto-detection)
-- [ ] Add environment variables in Vercel dashboard
-- [ ] Test deployment and verify production URL
-- [ ] Bookmark Vercel dashboard for monitoring
+- [x] Create Vercel account at vercel.com
+- [x] Link GitHub repository (justinrfischer/RoboMill)
+- [x] Configure automatic deployments from master branch
+- [x] Enable preview deployments for pull requests
+- [x] Verify build settings (Next.js auto-detection)
+- [x] Add environment variables in Vercel dashboard
+- [x] Test deployment and verify production URL
+- [x] Bookmark Vercel dashboard for monitoring
 - [ ] (Later) Set up custom domain if desired
 
 **Monitoring:** Build times, deployment frequency  
@@ -32,21 +33,21 @@ This checklist breaks down all infrastructure services needed for RoboMill and t
 
 **Purpose:** User authentication, registration, sessions
 
-### Option A: Clerk.dev (Recommended for ease)
-- [ ] Create Clerk account at clerk.dev
-- [ ] Create new application for RoboMill
-- [ ] Configure OAuth providers (Google, GitHub)
-- [ ] Choose authentication methods (email/password, magic links)
-- [ ] Install Clerk SDK: `npm install @clerk/nextjs`
-- [ ] Add authentication middleware to app
-- [ ] Configure login/signup UI components
-- [ ] Set up session management
-- [ ] Add `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` to .env.local
-- [ ] Add `CLERK_SECRET_KEY` to .env.local
-- [ ] Add keys to Vercel environment variables
-- [ ] Test signup flow
-- [ ] Test login flow
-- [ ] Test logout flow
+### Option A: Clerk.dev (Recommended for ease) ✅ COMPLETED
+- [x] Create Clerk account at clerk.dev
+- [x] Create new application for RoboMill
+- [x] Configure OAuth providers (Google, GitHub)
+- [x] Choose authentication methods (email/password, magic links)
+- [x] Install Clerk SDK: `npm install @clerk/nextjs`
+- [x] Add authentication middleware to app (proxy.ts)
+- [x] Configure login/signup UI components (modal mode in Navbar)
+- [x] Set up session management
+- [x] Add `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` to .env.local
+- [x] Add `CLERK_SECRET_KEY` to .env.local
+- [x] Add keys to Vercel environment variables
+- [x] Test signup flow
+- [x] Test login flow
+- [x] Test logout flow
 - [ ] Configure user roles/permissions (basic)
 
 **Free Tier:** Up to 10K monthly active users  
@@ -61,39 +62,40 @@ This checklist breaks down all infrastructure services needed for RoboMill and t
 - [ ] Set up authentication middleware
 - [ ] Create login/signup pages
 - [ ] Test authentication flows
-
+supabase pwd= 1BqO7TegfiIYCOLi #find a better spot for this
 **Free Tier:** Unlimited users  
 **Cost:** $0/month
 
-**Decision needed:** Clerk vs Supabase Auth
+**Decision:** ✅ Clerk.dev selected and implemented
 
 ---
 
 ## 3. Supabase (Database & Backend)
 
 **Purpose:** PostgreSQL database for avatars, users, bit metadata
+**Project URL:** https://lnxxybtbqvpiugcamoqp.supabase.co
 
-- [ ] Create Supabase account at supabase.com
-- [ ] Create new project "RoboMill"
-- [ ] Choose database region (closest to target users)
-- [ ] Wait for project provisioning (2-3 minutes)
-- [ ] Copy project URL and anon key
-- [ ] Add `NEXT_PUBLIC_SUPABASE_URL` to .env.local
-- [ ] Add `NEXT_PUBLIC_SUPABASE_ANON_KEY` to .env.local
-- [ ] Add `SUPABASE_SERVICE_ROLE_KEY` to .env.local
-- [ ] Add variables to Vercel
-- [ ] Install Supabase client: `npm install @supabase/supabase-js`
-- [ ] Create database schema:
-  - [ ] Users table (if not using Supabase Auth)
-  - [ ] Avatars table (id, user_id, name, data, created_at, updated_at)
-  - [ ] Bit_library table (bit metadata, categories, tags)
-  - [ ] Collections table (saved avatar collections)
-- [ ] Configure Row Level Security (RLS) policies
-- [ ] Set up database indexes for common queries
-- [ ] Create API helper functions in /lib/supabase.ts
-- [ ] Test database connection
-- [ ] Test CRUD operations (create, read, update, delete)
-- [ ] Configure automatic backups (included in Supabase)
+- [x] Create Supabase account at supabase.com
+- [x] Create new project "RoboMill"
+- [x] Choose database region (closest to target users)
+- [x] Wait for project provisioning (2-3 minutes)
+- [x] Copy project URL and anon key
+- [x] Add `NEXT_PUBLIC_SUPABASE_URL` to .env.local
+- [x] Add `NEXT_PUBLIC_SUPABASE_ANON_KEY` to .env.local
+- [x] Add `SUPABASE_SERVICE_ROLE_KEY` to .env.local (get from Supabase dashboard > Settings > API)
+- [x] Add variables to Vercel
+- [x] Install Supabase client: `npm install @supabase/supabase-js`
+- [x] Create database schema:
+  - [x] Users table (using Clerk, not needed in Supabase)
+  - [x] Avatars table (id, user_id, name, data, created_at, updated_at)
+  - [x] Bit_library table (bit metadata, categories, tags)
+  - [x] Collections table (saved avatar collections)
+- [x] Configure Row Level Security (RLS) policies
+- [x] Set up database indexes for common queries
+- [x] Create API helper functions in /lib/supabase.ts
+- [x] Test database connection
+- [x] Test CRUD operations (create, read, update, delete)
+- [x] Configure automatic backups (included in Supabase)
 - [ ] Enable realtime subscriptions (if needed later)
 
 **Monitoring:** Database size, query performance, API requests  

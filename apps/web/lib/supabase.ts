@@ -1,0 +1,99 @@
+import { createClient } from '@supabase/supabase-js'
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+// Database types
+export type Avatar = {
+  id: string
+  user_id: string
+  name: string
+  description?: string
+  data: any // JSON structure of placed bits
+  thumbnail_url?: string
+  is_public: boolean
+  created_at: string
+  updated_at: string
+}
+
+export type BitMetadata = {
+  id: string
+  name: string
+  category: string
+  description?: string
+  tags: string[]
+  model_url: string
+  thumbnail_url?: string
+  attachment_points: string[]
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export type Collection = {
+  id: string
+  user_id: string
+  name: string
+  description?: string
+  avatar_ids: string[]
+  is_public: boolean
+  created_at: string
+  updated_at: string
+}
+
+// Helper functions for avatar operations
+export async function saveAvatar(avatar: Omit<Avatar, 'id' | 'created_at' | 'updated_at'>) {
+  const { data, error } = await supabase
+    .from('avatars')
+    .insert(avatar)
+    .select()
+    .single()
+  
+  if (error) throw error
+  return data
+}
+
+export async function updateAvatar(id: string, updates: Partial<Avatar>) {
+  const { data, error } = await supabase
+    .from('avatars')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single()
+  
+  if (error) throw error
+  return data
+}
+
+export async function getAvatarsByUser(userId: string) {
+  const { data, error } = await supabase
+    .from('avatars')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+  
+  if (error) throw error
+  return data
+}
+
+export async function getAvatar(id: string) {
+  const { data, error } = await supabase
+    .from('avatars')
+    .select('*')
+    .eq('id', id)
+    .single()
+  
+  if (error) throw error
+  return data
+}
+
+export async function deleteAvatar(id: string) {
+  const { error } = await supabase
+    .from('avatars')
+    .delete()
+    .eq('id', id)
+  
+  if (error) throw error
+}
