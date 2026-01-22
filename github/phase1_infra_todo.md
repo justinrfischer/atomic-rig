@@ -185,27 +185,28 @@ supabase pwd= 1BqO7TegfiIYCOLi #find a better spot for this
 ---
 
 ## 6. Sentry (Error Monitoring)
-
+#pwd YmEC9H#r4cf!.mL
 **Purpose:** Track errors, performance issues, application health
 
-- [ ] Create Sentry account at sentry.io
-- [ ] Create new project for RoboMill
-- [ ] Select platform: Next.js
-- [ ] Copy DSN (Data Source Name)
-- [ ] Install Sentry: `npx @sentry/wizard -i nextjs`
-- [ ] Verify created files:
-  - [ ] sentry.client.config.ts
-  - [ ] sentry.server.config.ts
-  - [ ] sentry.edge.config.ts
-- [ ] Add `SENTRY_DSN` to .env.local
-- [ ] Add `NEXT_PUBLIC_SENTRY_DSN` to .env.local
-- [ ] Add variables to Vercel
-- [ ] Configure environment tags (development, production)
-- [ ] Set error sampling rate (100% for now)
-- [ ] Configure source maps for stack traces
-- [ ] Add custom error boundaries in React
-- [ ] Enable performance monitoring (optional)
-- [ ] Test error reporting (throw test error)
+- [x] Create Sentry account at sentry.io
+- [x] Create new project for RoboMill
+- [x] Select platform: Next.js
+- [x] Copy DSN (Data Source Name)
+- [x] Install Sentry: `npm install @sentry/nextjs` (wizard doesn't work in PowerShell)
+- [x] Verify created files:
+  - [x] sentry.client.config.ts
+  - [x] sentry.server.config.ts
+  - [x] sentry.edge.config.ts
+  - [x] instrumentation.ts (Next.js 16 auto-enables this)
+- [x] Add `SENTRY_DSN` to .env.local
+- [x] Add `NEXT_PUBLIC_SENTRY_DSN` to .env.local
+- [ ] Add variables to Vercel (next step)
+- [x] Configure environment tags (development, production)
+- [x] Set error sampling rate (100% for now)
+- [x] Configure source maps for stack traces
+- [ ] Add custom error boundaries in React (future)
+- [x] Enable performance monitoring (tracesSampleRate: 1.0)
+- [x] Test error reporting (throw test error) - WORKING ✅
 - [ ] Set up alert rules:
   - [ ] Alert on new issues
   - [ ] Alert on error rate spikes (>10 errors/minute)
