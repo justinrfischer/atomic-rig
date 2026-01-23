@@ -1,13 +1,153 @@
 'use client'
 
 import { useState, useRef, useEffect, Suspense, useMemo, useCallback } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, Grid, Environment } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import Skeleton from './Skeleton'
 import TransformableBit from './TransformableBit'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { WebGLErrorBoundary } from './WebGLErrorBoundary'
+import { Box3, Vector3, Sphere } from 'three'
+
+// Helper component to handle focus action from within Canvas
+function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
+  orbitControlsRef: React.RefObject<OrbitControlsImpl>
+  selectedInstanceId: string | null
+  placedBits: any[]
+}) {
+  const { scene, camera } = useThree()
+  
+  useEffect(() => {
+    const handleFocus = () => {
+      console.log('Focus triggered, selectedInstanceId:', selectedInstanceId)
+      
+      if (!selectedInstanceId || !orbitControlsRef.current) {
+        console.log('Early return: no selection or controls')
+        return
+      }
+      
+      const selectedBit = placedBits.find(bit => bit.id === selectedInstanceId)
+      if (!selectedBit) {
+        console.log('Early return: no bit found')
+        return
+      }
+      
+      const controls = orbitControlsRef.current
+      
+      let targetObject: any = null
+      scene.traverse((child: any) => {
+        if (child.userData?.instanceId === selectedInstanceId) {
+          targetObject = child
+        }
+      })
+      
+      if (!targetObject) {
+        console.log('Early return: no target object found in scene')
+        return
+      }
+      
+      console.log('Found target object:', targetObject)
+      
+      // Calculate bounding box
+      const box = new Box3().setFromObject(targetObject)
+      const center = new Vector3()
+      const size = new Vector3()
+      box.getCenter(center)
+      box.getSize(size)
+      
+      // Calculate sphere that contains the object
+      const maxDim = Math.max(size.x, size.y, size.z)
+      const fov = (camera as any).fov * (Math.PI / 180)
+      
+      // Calculate distance to fit 80% of canvas (1/0.8 = 1.25 for some padding)
+      const distance = (maxDim / 2) / Math.tan(fov / 2) / 0.8
+      
+      // Get current camera direction
+      const direction = new Vector3()
+      camera.getWorldDirection(direction)
+      
+      // Position camera at calculated distance from center
+      const newPosition = center.clone().sub(direction.multiplyScalar(distance))
+      
+      // Smoothly animate to new position
+      controls.target.copy(center)
+      camera.position.copy(newPosition)
+      controls.update()
+      
+      console.log('Focus complete, camera moved to:', newPosition)
+    }
+    
+    const handleFrameAll = () => {
+      console.log('Frame all triggered')
+      
+      if (!orbitControlsRef.current || placedBits.length === 0) {
+        console.log('Early return: no controls or no bits')
+        return
+      }
+      
+      const controls = orbitControlsRef.current
+      
+      // Find all objects with instanceId
+      const allObjects: any[] = []
+      scene.traverse((child: any) => {
+        if (child.userData?.instanceId) {
+          allObjects.push(child)
+        }
+      })
+      
+      if (allObjects.length === 0) {
+        console.log('Early return: no objects found')
+        return
+      }
+      
+      console.log('Found objects:', allObjects.length)
+      
+      // Calculate combined bounding box
+      const box = new Box3()
+      allObjects.forEach(obj => {
+        const objBox = new Box3().setFromObject(obj)
+        box.union(objBox)
+      })
+      
+      const center = new Vector3()
+      const size = new Vector3()
+      box.getCenter(center)
+      box.getSize(size)
+      
+      // Calculate sphere that contains all objects
+      const maxDim = Math.max(size.x, size.y, size.z)
+      const fov = (camera as any).fov * (Math.PI / 180)
+      
+      // Calculate distance to fit 80% of canvas
+      const distance = (maxDim / 2) / Math.tan(fov / 2) / 0.8
+      
+      // Get current camera direction
+      const direction = new Vector3()
+      camera.getWorldDirection(direction)
+      
+      // Position camera at calculated distance from center
+      const newPosition = center.clone().sub(direction.multiplyScalar(distance))
+      
+      // Smoothly animate to new position
+      controls.target.copy(center)
+      camera.position.copy(newPosition)
+      controls.update()
+      
+      console.log('Frame all complete, camera moved to:', newPosition)
+    }
+    
+    // Listen for custom focus events
+    window.addEventListener('triggerFocus', handleFocus)
+    window.addEventListener('triggerFrameAll', handleFrameAll)
+    return () => {
+      window.removeEventListener('triggerFocus', handleFocus)
+      window.removeEventListener('triggerFrameAll', handleFrameAll)
+    }
+  }, [scene, camera, selectedInstanceId, placedBits, orbitControlsRef])
+  
+  return null
+}
 
 export default function Viewport() {
   const [showSkeleton, setShowSkeleton] = useState(true)
@@ -20,7 +160,17 @@ export default function Viewport() {
   const isInitializedRef = useRef(false)
   const canvasKeyRef = useRef('stable-canvas-key')
   
-  const { placedBits, transformMode, setTransformMode } = useAvatarStore()
+  const { placedBits, transformMode, setTransformMode, selectedInstanceId } = useAvatarStore()
+  
+  // Focus on selected object - triggers event for FocusHelper inside Canvas
+  const focusOnSelected = useCallback(() => {
+    window.dispatchEvent(new Event('triggerFocus'))
+  }, [])
+  
+  // Frame all objects - triggers event for FocusHelper inside Canvas
+  const frameAll = useCallback(() => {
+    window.dispatchEvent(new Event('triggerFrameAll'))
+  }, [])
   
   // Handle WebGL context recovery
   const handleContextLost = useCallback((event: Event) => {
@@ -35,37 +185,45 @@ export default function Viewport() {
     setContextRestoreAttempts(prev => prev + 1)
   }, [])
 
-  // Setup context loss handlers - ONLY after canvas is ready
+  // Keyboard shortcuts for transform modes and focus
   useEffect(() => {
-    const checkAndAttach = () => {
-      const canvas = canvasRef.current?.querySelector('canvas')
-      if (!canvas) return false
-
-      canvas.addEventListener('webglcontextlost', handleContextLost as EventListener)
-      canvas.addEventListener('webglcontextrestored', handleContextRestored as EventListener)
-      return true
-    }
-
-    // Try immediately
-    if (checkAndAttach()) {
-      return () => {
-        const canvas = canvasRef.current?.querySelector('canvas')
-        if (canvas) {
-          canvas.removeEventListener('webglcontextlost', handleContextLost as EventListener)
-          canvas.removeEventListener('webglcontextrestored', handleContextRestored as EventListener)
-        }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only respond if not typing in an input
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return
+      }
+      
+      console.log('Key pressed:', e.key.toLowerCase())
+      
+      if (e.key.toLowerCase() === 'w') {
+        setTransformMode('translate')
+      } else if (e.key.toLowerCase() === 'e') {
+        setTransformMode('rotate')
+      } else if (e.key.toLowerCase() === 'r') {
+        setTransformMode('scale')
+      } else if (e.key.toLowerCase() === 'f') {
+        console.log('F key detected, calling focusOnSelected')
+        focusOnSelected()
+      } else if (e.key.toLowerCase() === 'a') {
+        console.log('A key detected, calling frameAll')
+        frameAll()
       }
     }
+    
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [setTransformMode, focusOnSelected, frameAll])
 
-    // If not ready, wait a bit
-    const timer = setTimeout(() => {
-      checkAndAttach()
-    }, 500)
-
-    return () => {
-      clearTimeout(timer)
-      const canvas = canvasRef.current?.querySelector('canvas')
-      if (canvas) {
+  // Handle WebGL context events
+  useEffect(() => {
+    if (!canvasRef.current) return
+    
+    const canvas = canvasRef.current.querySelector('canvas')
+    if (canvas) {
+      canvas.addEventListener('webglcontextlost', handleContextLost as EventListener)
+      canvas.addEventListener('webglcontextrestored', handleContextRestored as EventListener)
+      
+      return () => {
         canvas.removeEventListener('webglcontextlost', handleContextLost as EventListener)
         canvas.removeEventListener('webglcontextrestored', handleContextRestored as EventListener)
       }
@@ -96,27 +254,6 @@ export default function Viewport() {
       isInitializedRef.current = true
     }
   }), [])
-  
-  // Keyboard shortcuts for transform modes
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Only respond if not typing in an input
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-        return
-      }
-      
-      if (e.key.toLowerCase() === 'w') {
-        setTransformMode('translate')
-      } else if (e.key.toLowerCase() === 'e') {
-        setTransformMode('rotate')
-      } else if (e.key.toLowerCase() === 'r') {
-        setTransformMode('scale')
-      }
-    }
-    
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [setTransformMode])
   
   return (
     <div className="flex-1 bg-gray-950 relative">
@@ -252,6 +389,13 @@ export default function Viewport() {
         
         {/* Controls */}
         <OrbitControls ref={orbitControlsRef} makeDefault />
+        
+        {/* Focus Helper - handles camera focus from keyboard */}
+        <FocusHelper 
+          orbitControlsRef={orbitControlsRef}
+          selectedInstanceId={selectedInstanceId}
+          placedBits={placedBits}
+        />
       </Canvas>
       </div>
     </div>

@@ -107,6 +107,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
         rotation={instance.transform.rotation}
         scale={instance.transform.scale}
         onClick={handleClick}
+        userData={{ instanceId: instance.id }}
       >
         <BitModel
           bit={bit}
@@ -122,7 +123,9 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
           showX={true}
           showY={true}
           showZ={true}
-          size={0.5}
+          size={1.25}
+          scaleUniform={true}
+          space="local"
         />
       )}
     </>
