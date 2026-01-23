@@ -13,25 +13,275 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 
 ---
 
-## 🟡 High Priority (Week 1-2)
+## ✅ Completed Recently
 
-### 4. Create File Upload UI Component
-**Context:** Supabase storage buckets exist but no UI to upload files  
-**Task:**
-- Create upload button component in bit library UI
-- Add drag-and-drop zone for .glb files
-- Show upload progress (percentage)
-- Display file size validation (max 10MB per file)
-- Show success/error toasts
-- Update bit catalog after successful upload
+### 4. Create File Upload System with Model Analysis
+**Completed: January 23, 2026**  
+**Commit: 04525f1**
+**Context:** Supabase storage buckets (user-uploads, thumbnails) exist but no upload UI or model analysis. Need complete flow: browser → API → Supabase with metadata extraction.  
+
+**Estimated Time:** 8-10 hours
+
+**Requirements Summary:**
+- Upload flow: Browser → Next.js API route → Supabase Storage
+- File validation: .glb only, 10MB max size
+- Model analysis: Extract bounding box dimensions, vertex count using Three.js GLTFLoader
+- Thumbnail generation: 320x240 JPEG rendered from model
+- Metadata collection: Name, description, category dropdown, tags (comma-separated), preferred joint types (multi-select grouped by type)
+- UI: Multiple entry points (BitLibrary button, global drag-drop zone, modal dialog)
+- Progress feedback: Progress bar + rotating robot-themed status messages
+- Post-upload: Success toast, auto-refresh BitLibrary, immediate availability (no approval needed)
+- Error handling: File size, duplicate names (auto-append timestamp), upload failures, model parsing errors
+
+**Implementation Steps:**
+
+**Step 1: Create Supabase bits Table (20 mins)**
+- Create migration in Supabase Dashboard → Database → SQL Editor
+- Schema:
+  ```sql
+  CREATE TABLE bits (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    model_path TEXT NOT NULL,
+    thumbnail_path TEXT,
+    category TEXT,
+    tags TEXT[],
+    preferred_joint_types TEXT[],
+    bounding_box JSONB,
+    vertex_count INTEGER,
+    default_material TEXT DEFAULT 'plastic',
+    upload_date TIMESTAMPTZ DEFAULT NOW(),
+    is_public BOOLEAN DEFAULT FALSE,
+    is_approved BOOLEAN DEFAULT TRUE,
+    UNIQUE(user_id, name)
+  );
+  ```
+- Add RLS policies:
+  ```sql
+  ALTER TABLE bits ENABLE ROW LEVEL SECURITY;
+  
+  CREATE POLICY "Users can view their own bits"
+    ON bits FOR SELECT
+    USING (auth.uid()::text = user_id OR is_public = true);
+  
+  CREATE POLICY "Users can insert their own bits"
+    ON bits FOR INSERT
+    WITH CHECK (auth.uid()::text = user_id);
+  
+  CREATE POLICY "Users can update their own bits"
+    ON bits FOR UPDATE
+    USING (auth.uid()::text = user_id);
+  
+  CREATE POLICY "Users can delete their own bits"
+    ON bits FOR DELETE
+    USING (auth.uid()::text = user_id);
+  ```
+
+**Step 2: Create Upload Library (lib/bitUpload.ts) (2 hours)**
+- Export 4 functions:
+  1. `validateFile(file: File): { valid: boolean; error?: string }`
+     - Check extension === '.glb'
+     - Check size <= 10MB (10 * 1024 * 1024 bytes)
+     - Return validation result
+  
+  2. `analyzeModel(fileBuffer: ArrayBuffer): Promise<ModelAnalysis>`
+     - Use Three.js GLTFLoader to parse model
+     - Calculate bounding box: `new Box3().setFromObject(scene)`
+     - Get dimensions: `box.getSize(new Vector3())`
+     - Count vertices: Traverse scene, sum all geometry.attributes.position.count
+     - Return: `{ boundingBox: { x, y, z }, vertexCount: number }`
+  
+  3. `generateThumbnail(fileBuffer: ArrayBuffer): Promise<Blob>`
+     - Load model with GLTFLoader
+     - Create offscreen WebGL renderer (320x240)
+     - Position camera to frame model (similar to handleFocus logic)
+     - Render single frame
+     - Convert canvas to JPEG blob (quality: 0.8)
+     - Return blob
+  
+  4. `uploadToSupabase(file: File, metadata: BitMetadata, userId: string): Promise<UploadResult>`
+     - Generate unique model filename: `${userId}/${Date.now()}_${file.name}`
+     - Upload model to 'user-uploads' bucket
+     - Generate and upload thumbnail to 'thumbnails' bucket
+     - Analyze model to get bounding box and vertex count
+     - Insert row into bits table with all metadata
+     - Return: `{ success: boolean; bitId?: string; error?: string }`
+
+**Step 3: Create API Route (app/api/upload-bit/route.ts) (1.5 hours)**
+- POST handler:
+  - Get userId from Clerk: `const { userId } = auth()`
+  - Validate authentication (return 401 if not authenticated)
+  - Parse FormData from request
+  - Extract file and metadata fields (name, description, category, tags, preferredJointTypes)
+  - Validate file using validateFile()
+  - Check for duplicate name in database
+    - If exists, append timestamp to name: `${name}_${Date.now()}`
+  - Call uploadToSupabase() with all data
+  - Return JSON response:
+    - Success: `{ success: true, bitId, message }`
+    - Error: `{ success: false, error: string }` with appropriate status code
+
+**Step 4: Create Upload Modal UI (components/editor/BitUploadModal.tsx) (3 hours)**
+- Props: `{ open: boolean; onClose: () => void; onSuccess: () => void }`
+- State:
+  - file: File | null
+  - uploading: boolean
+  - progress: number (0-100)
+  - statusMessage: string (rotating robot messages)
+  - formData: { name, description, category, tags, preferredJointTypes }
+- UI Layout:
+  - Drag-and-drop zone (react-dropzone or custom)
+    - "Drop .glb file here or click to browse"
+    - Show file name when selected
+  - Form fields (shown after file selected):
+    - Name (text input, required, pre-filled from filename without extension)
+    - Description (textarea, optional)
+    - Category (dropdown: Head, Torso, Arms, Legs, Hands, Feet, Weapons, Accessories, Other)
+      - If "Other" selected, show text input for custom category
+    - Tags (text input, placeholder: "sci-fi, armor, weapon (comma-separated)")
+    - Preferred Joint Types (multi-select grouped by type):
+      - Head: HeadTop, HeadFront, HeadBack, HeadLeft, HeadRight
+      - Torso: TorsoTop, TorsoBottom, TorsoFront, TorsoBack, TorsoLeft, TorsoRight
+      - Limbs: LeftShoulder, LeftElbow, RightShoulder, RightElbow, LeftHip, LeftKnee, RightHip, RightKnee
+      - Hands: LeftWrist, RightWrist
+      - Digits: LeftThumb, LeftIndex, LeftMiddle, LeftRing, LeftPinky, RightThumb, RightIndex, RightMiddle, RightRing, RightPinky
+      - Feet: LeftAnkle, RightAnkle
+  - Progress bar (during upload):
+    - Animated 0-100% bar
+    - Status message below bar (changes every 500ms):
+      ```typescript
+      const robotMessages = [
+        "⚙️ Scanning servo motors...",
+        "🔩 Calibrating joint angles...",
+        "🔨 Welding armor plates...",
+        "✨ Applying rust-proof coating...",
+        "💾 Installing micro-processors...",
+        "🔋 Charging power cells...",
+        "🎨 Polishing chrome finish...",
+        "🤖 Testing hydraulic systems...",
+        "🔒 Encrypting AI core...",
+        "🚀 Deploying to assembly line..."
+      ];
+      ```
+  - Buttons:
+    - Cancel (disabled during upload)
+    - Upload (disabled if no file or uploading)
+- Upload logic:
+  - Create FormData with file + metadata
+  - POST to /api/upload-bit
+  - Simulate progress animation (0-90% over upload duration, jump to 100% on success)
+  - Rotate through robot messages during upload
+  - On success:
+    - Show success toast
+    - Call onSuccess() to refresh BitLibrary
+    - Close modal
+  - On error:
+    - Show error toast with message
+    - Allow retry
+
+**Step 5: Add Upload Button to BitLibrary (components/editor/BitLibrary.tsx) (30 mins)**
+- Add state: `const [showUploadModal, setShowUploadModal] = useState(false)`
+- Add "Upload Bit" button at top of library (above filter controls)
+  - Icon: Plus or Upload icon
+  - Text: "Upload Custom Bit"
+  - onClick: Open upload modal
+- Render BitUploadModal component
+- Pass onSuccess callback to refresh catalog:
+  ```typescript
+  const handleUploadSuccess = () => {
+    // Refresh bit catalog from Supabase
+    loadUserBits();
+  };
+  ```
+
+**Step 6: Add Global Drag-Drop Zone (app/page.tsx) (1 hour)**
+- Wrap entire editor in drag-drop listener
+- On file drop anywhere in viewport:
+  - Prevent default browser behavior
+  - Validate file is .glb
+  - Open BitUploadModal with pre-loaded file
+- Visual feedback:
+  - Show overlay "Drop .glb file to upload" when dragging file over window
+  - Highlight drop zone
+
+**Step 7: Update Bit Catalog to Load User Uploads (lib/bitCatalog.ts) (1 hour)**
+- Add function: `loadUserBits(userId: string): Promise<Bit[]>`
+- Query Supabase bits table for user's bits
+- Transform database rows to Bit type:
+  ```typescript
+  {
+    id: row.id,
+    name: row.name,
+    modelPath: row.model_path, // Full Supabase storage URL
+    category: row.category,
+    tags: row.tags,
+    thumbnailPath: row.thumbnail_path,
+    preferredJointTypes: row.preferred_joint_types,
+    isCustom: true // Flag to distinguish from built-in bits
+  }
+  ```
+- Merge with built-in bits from bitCatalog
+- Update BitLibrary to call loadUserBits() on mount
+- Show "Custom" badge on user-uploaded bits in grid
+
+**Testing Checklist:**
+- [ ] Upload valid .glb file succeeds
+- [ ] Upload >10MB file shows error
+- [ ] Upload non-.glb file shows error
+- [ ] Duplicate name auto-appends timestamp
+- [ ] Progress bar animates during upload
+- [ ] Robot status messages rotate
+- [ ] Thumbnail generates correctly
+- [ ] Model analysis extracts correct dimensions/vertex count
+- [ ] Uploaded bit appears in BitLibrary immediately
+- [ ] Drag-drop anywhere in editor works
+- [ ] Category dropdown and "Other" option work
+- [ ] Preferred joint types multi-select works
+- [ ] Tags parse correctly (comma-separated)
+- [ ] Success toast shows after upload
+- [ ] Error toast shows on upload failure
 
 **Files to Create:**
-- `components/ui/FileUploadZone.tsx`
-- Update `components/editor/BitLibrary.tsx`
+- `lib/bitUpload.ts` (upload library)
+- `app/api/upload-bit/route.ts` (API endpoint)
+- `components/editor/BitUploadModal.tsx` (upload UI)
 
-**Reference:** `github/phase1_infra_todo.md` Section 4
+**Files to Update:**
+- `lib/bitCatalog.ts` (add loadUserBits function)
+- `components/editor/BitLibrary.tsx` (add upload button + modal)
+- `app/page.tsx` (add global drag-drop listener)
+
+**Dependencies:**
+- @supabase/supabase-js (already installed)
+- @clerk/nextjs (already installed)
+- three (already installed for GLTFLoader)
+- react-dropzone (optional, or use native HTML5 drag-drop)
+
+**Backlog (Future Enhancements):**
+- Task 28: Batch upload multiple files at once
+- Task 29: Auto-convert GLTF to GLB if user uploads GLTF
+- Task 30: Admin approval workflow (set is_approved=false, require admin review)
+
+**Reference:** `github/phase1_infra_todo.md` Section 4, User requirements from planning session
+
+**Implementation Summary:**
+- ✅ Created Supabase bits table schema with RLS policies (github/supabase_bits_table.sql)
+- ✅ Implemented bitUpload.ts with file validation, model analysis, thumbnail generation, and Supabase upload
+- ✅ Created /api/upload-bit route with Clerk authentication and duplicate name handling
+- ✅ Built BitUploadModal component with drag-drop, form fields, progress tracking, and 10 robot messages
+- ✅ Added upload button to BitLibrary with auto-refresh on success
+- ✅ Integrated global drag-drop zone in page.tsx for .glb files
+- ✅ Extended bitCatalog.ts to load user bits from Supabase
+
+**Manual Steps Required:**
+1. Run SQL migration in Supabase Dashboard (github/supabase_bits_table.sql)
+2. Test CORS settings if direct browser upload fails (see Task 5)
 
 ---
+
+## 🟡 High Priority (Week 1-2)
 
 ### 5. Test and Fix Supabase Storage CORS (If Needed)
 **Context:** CORS may be needed for direct browser uploads  
