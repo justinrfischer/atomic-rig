@@ -3,7 +3,34 @@ import { createClient } from '@supabase/supabase-js'
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
+// Client for use in browser (respects RLS)
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+// Admin client for use in API routes (bypasses RLS)
+// Only use this on the server side after authenticating the user yourself (e.g., with Clerk)
+// Lazy initialization to avoid creating on client side
+let _supabaseAdmin: ReturnType<typeof createClient> | null = null
+
+export const getSupabaseAdmin = () => {
+  if (typeof window !== 'undefined') {
+    throw new Error('supabaseAdmin can only be used on the server side')
+  }
+  
+  if (!_supabaseAdmin) {
+    _supabaseAdmin = createClient(
+      supabaseUrl,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false
+        }
+      }
+    )
+  }
+  
+  return _supabaseAdmin
+}
 
 // Database types
 export type Avatar = {

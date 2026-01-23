@@ -22,6 +22,9 @@ export interface BitDefinition {
   // Future: dimensions, etc.
 }
 
+// Cache for custom bits loaded from Supabase
+let customBitsCache: BitDefinition[] = []
+
 /**
  * Temporary bit catalog using sample glTF models
  */
@@ -110,17 +113,22 @@ export const BitCatalog: Record<string, BitDefinition> = {
 }
 
 /**
- * Get all bits in the catalog
+ * Get all bits in the catalog (including custom bits)
  */
 export function getAllBits(): BitDefinition[] {
-  return Object.values(BitCatalog)
+  return [...Object.values(BitCatalog), ...customBitsCache]
 }
 
 /**
- * Get a specific bit by ID
+ * Get a specific bit by ID (checks both static catalog and custom bits)
  */
 export function getBit(bitId: string): BitDefinition | undefined {
-  return BitCatalog[bitId]
+  // Check static catalog first
+  const staticBit = BitCatalog[bitId]
+  if (staticBit) return staticBit
+  
+  // Check custom bits cache
+  return customBitsCache.find(bit => bit.id === bitId)
 }
 
 /**
@@ -194,39 +202,24 @@ export async function loadUserBits(): Promise<BitDefinition[]> {
 
 /**
  * Load user bits for client-side use
- * This is a lightweight version that can be called from client components
+ * Fetches via API route which uses Clerk auth + Supabase admin
  */
 export async function loadUserBitsClient(): Promise<BitDefinition[]> {
   try {
-    // Fetch user bits via API route (to be created if needed)
-    // For now, directly query with Supabase client (RLS will handle permissions)
-    const { data, error } = await supabase
-      .from('bits')
-      .select('*')
-      .eq('is_approved', true)
-      .order('upload_date', { ascending: false })
+    const response = await fetch('/api/user-bits')
     
-    if (error) {
-      console.error('Error loading user bits:', error)
+    if (!response.ok) {
+      console.error('Failed to fetch user bits:', response.statusText)
       return []
     }
     
-    if (!data) {
-      return []
-    }
+    const { bits } = await response.json()
     
-    return data.map(row => ({
-      id: row.id,
-      name: row.name,
-      modelPath: row.model_path,
-      category: row.category || 'details',
-      attachmentType: 'any',
-      description: row.description || '',
-      thumbnailPath: row.thumbnail_path,
-      tags: row.tags || [],
-      preferredJointTypes: row.preferred_joint_types || [],
-      isCustom: true
-    }))
+    // Update the cache so getBit() can find custom bits
+    customBitsCache = bits || []
+    
+    return customBitsCache
+    
   } catch (error) {
     console.error('Failed to load user bits:', error)
     return []

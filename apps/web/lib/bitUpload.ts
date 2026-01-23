@@ -3,11 +3,22 @@
  * 
  * Handles file validation, model analysis, thumbnail generation,
  * and upload to Supabase storage + database.
+ * 
+ * NOTE: This file uses Three.js which requires browser APIs.
+ * Only call analyzeModel and generateThumbnail from client components.
  */
 
-import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { supabase } from './supabase'
+
+// Dynamic imports for Three.js (client-only)
+const loadThree = async () => {
+  if (typeof window === 'undefined') {
+    throw new Error('Three.js functions can only be called in the browser')
+  }
+  const THREE = await import('three')
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
+  return { THREE, GLTFLoader }
+}
 
 // ============================================
 // Type Definitions
@@ -68,6 +79,9 @@ export function validateFile(file: File): { valid: boolean; error?: string } {
 // ============================================
 
 export async function analyzeModel(fileBuffer: ArrayBuffer): Promise<ModelAnalysis> {
+  // Load Three.js dynamically (client-only)
+  const { THREE, GLTFLoader } = await loadThree()
+  
   return new Promise((resolve, reject) => {
     const loader = new GLTFLoader()
     
@@ -119,6 +133,9 @@ export async function analyzeModel(fileBuffer: ArrayBuffer): Promise<ModelAnalys
 // ============================================
 
 export async function generateThumbnail(fileBuffer: ArrayBuffer): Promise<Blob> {
+  // Load Three.js dynamically (client-only)
+  const { THREE, GLTFLoader } = await loadThree()
+  
   return new Promise((resolve, reject) => {
     const loader = new GLTFLoader()
     
@@ -150,10 +167,10 @@ export async function generateThumbnail(fileBuffer: ArrayBuffer): Promise<Blob> 
           box.getCenter(center)
           box.getSize(size)
           
-          // Position camera to frame the model
+          // Position camera to frame the model (closer zoom)
           const maxDim = Math.max(size.x, size.y, size.z)
           const fov = camera.fov * (Math.PI / 180)
-          const cameraDistance = Math.abs(maxDim / Math.tan(fov / 2)) * 1.5
+          const cameraDistance = Math.abs(maxDim / Math.tan(fov / 2)) * 1.1
           
           camera.position.set(
             center.x + cameraDistance * 0.7,

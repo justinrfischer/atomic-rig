@@ -9,15 +9,16 @@ export default function BitLibrary() {
   const [selectedCategory, setSelectedCategory] = useState<string>('Temporary')
   const [searchQuery, setSearchQuery] = useState('')
   const [showUploadModal, setShowUploadModal] = useState(false)
-  const [userBits, setUserBits] = useState<BitDefinition[]>([])
+  const [customBits, setCustomBits] = useState<BitDefinition[]>([])
   
   const categories = ['Temporary', 'Foundation', 'Joints', 'Plating', 'Specialized', 'Details']
-  const allBits = [...getAllBits(), ...userBits]
+  // Combine built-in bits with custom bits from state
+  const allBits = [...getAllBits().filter(b => !b.isCustom), ...customBits]
   const { selectBitForPlacement, selectedBitId } = useAvatarStore()
   
   // Load user bits on mount
   useEffect(() => {
-    loadUserBitsClient().then(bits => setUserBits(bits))
+    loadUserBitsClient().then(bits => setCustomBits(bits))
   }, [])
   
   // Filter bits based on category and search
@@ -34,8 +35,8 @@ export default function BitLibrary() {
   
   const handleUploadSuccess = async () => {
     // Refresh user bits from Supabase
-    const freshUserBits = await loadUserBitsClient()
-    setUserBits(freshUserBits)
+    const freshBits = await loadUserBitsClient()
+    setCustomBits(freshBits)
   }
   
   return (
@@ -100,15 +101,17 @@ export default function BitLibrary() {
                 }`}
                 title={bit.description}
               >
-                {/* Custom badge */}
-                {bit.isCustom && (
-                  <div className="absolute top-1 right-1 bg-green-600 text-white text-[10px] px-1.5 py-0.5 rounded font-semibold">
-                    CUSTOM
-                  </div>
-                )}
-                {/* Placeholder for thumbnail - will show actual preview later */}
-                <div className="w-12 h-12 bg-gray-700 rounded mb-2 flex items-center justify-center">
-                  <span className="text-2xl">{bit.isCustom ? '🔧' : '📦'}</span>
+                {/* Thumbnail or placeholder */}
+                <div className="w-12 h-12 bg-gray-700 rounded mb-2 flex items-center justify-center overflow-hidden">
+                  {bit.thumbnailPath ? (
+                    <img 
+                      src={bit.thumbnailPath} 
+                      alt={bit.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-2xl">{bit.isCustom ? '🔧' : '📦'}</span>
+                  )}
                 </div>
                 <span className="text-xs text-gray-300 text-center line-clamp-2">{bit.name}</span>
               </div>

@@ -225,27 +225,46 @@ export default function BitUploadModal({
     }, 500)
     
     try {
-      // Create FormData
+      // Import client-side functions dynamically
+      const { analyzeModel, generateThumbnail } = await import('@/lib/bitUpload')
+      
+      // Read file as ArrayBuffer
+      const fileBuffer = await file.arrayBuffer()
+      
+      // Analyze model (client-side using Three.js)
+      setProgress(10)
+      const analysis = await analyzeModel(fileBuffer)
+      
+      // Generate thumbnail (client-side using Three.js)
+      setProgress(30)
+      const thumbnailBlob = await generateThumbnail(fileBuffer)
+      
+      // Create FormData with all data
+      setProgress(50)
       const data = new FormData()
       data.append('file', file)
+      data.append('thumbnail', thumbnailBlob, 'thumbnail.jpg')
       data.append('name', formData.name.trim())
       data.append('description', formData.description.trim())
       data.append('category', formData.category === 'Other' ? formData.customCategory.trim() : formData.category)
       data.append('tags', formData.tags)
       data.append('preferredJointTypes', formData.preferredJointTypes.join(','))
+      data.append('boundingBox', JSON.stringify(analysis.boundingBox))
+      data.append('vertexCount', analysis.vertexCount.toString())
       
-      // Simulate progress animation
+      // Animate progress while uploading
+      setProgress(60)
       const progressInterval = setInterval(() => {
         setProgress(prev => {
           if (prev >= 90) {
             clearInterval(progressInterval)
             return prev
           }
-          return prev + Math.random() * 10
+          return prev + 2
         })
       }, 200)
       
-      // Upload
+      // Upload to API
       const response = await fetch('/api/upload-bit', {
         method: 'POST',
         body: data
