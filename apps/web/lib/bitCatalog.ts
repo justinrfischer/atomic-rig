@@ -6,15 +6,20 @@
  */
 
 import { JointType } from './skeleton'
+import { supabase } from './supabase'
 
 export interface BitDefinition {
   id: string
   name: string
   modelPath: string
-  category: 'foundation' | 'joints' | 'plating' | 'specialized' | 'details'
+  category: 'foundation' | 'joints' | 'plating' | 'specialized' | 'details' | string
   attachmentType: JointType | 'any'
   description: string
-  // Future: thumbnail, tags, dimensions, etc.
+  thumbnailPath?: string
+  tags?: string[]
+  preferredJointTypes?: string[]
+  isCustom?: boolean
+  // Future: dimensions, etc.
 }
 
 /**
@@ -139,4 +144,91 @@ export function getBitsByAttachmentType(attachmentType: JointType | 'any'): BitD
  */
 export function getFoundationBits(): BitDefinition[] {
   return getBitsByCategory('foundation')
+}
+
+/**
+ * Load user-uploaded bits from Supabase
+ * This function queries the bits table and returns custom user bits
+ */
+export async function loadUserBits(): Promise<BitDefinition[]> {
+  try {
+    // Get current user ID from Clerk
+    // Note: This is a server-side function, so we use auth() from @clerk/nextjs/server
+    // For client-side usage, we'll need to pass userId or use a different approach
+    
+    // For now, we'll query without user_id filtering and rely on RLS
+    // Client components should fetch this via an API route
+    const { data, error } = await supabase
+      .from('bits')
+      .select('*')
+      .eq('is_approved', true)
+      .order('upload_date', { ascending: false })
+    
+    if (error) {
+      console.error('Error loading user bits:', error)
+      return []
+    }
+    
+    if (!data) {
+      return []
+    }
+    
+    // Transform database rows to BitDefinition format
+    return data.map(row => ({
+      id: row.id,
+      name: row.name,
+      modelPath: row.model_path,
+      category: row.category || 'details',
+      attachmentType: 'any', // Default to 'any' - could be enhanced later
+      description: row.description || '',
+      thumbnailPath: row.thumbnail_path,
+      tags: row.tags || [],
+      preferredJointTypes: row.preferred_joint_types || [],
+      isCustom: true
+    }))
+  } catch (error) {
+    console.error('Failed to load user bits:', error)
+    return []
+  }
+}
+
+/**
+ * Load user bits for client-side use
+ * This is a lightweight version that can be called from client components
+ */
+export async function loadUserBitsClient(): Promise<BitDefinition[]> {
+  try {
+    // Fetch user bits via API route (to be created if needed)
+    // For now, directly query with Supabase client (RLS will handle permissions)
+    const { data, error } = await supabase
+      .from('bits')
+      .select('*')
+      .eq('is_approved', true)
+      .order('upload_date', { ascending: false })
+    
+    if (error) {
+      console.error('Error loading user bits:', error)
+      return []
+    }
+    
+    if (!data) {
+      return []
+    }
+    
+    return data.map(row => ({
+      id: row.id,
+      name: row.name,
+      modelPath: row.model_path,
+      category: row.category || 'details',
+      attachmentType: 'any',
+      description: row.description || '',
+      thumbnailPath: row.thumbnail_path,
+      tags: row.tags || [],
+      preferredJointTypes: row.preferred_joint_types || [],
+      isCustom: true
+    }))
+  } catch (error) {
+    console.error('Failed to load user bits:', error)
+    return []
+  }
 }

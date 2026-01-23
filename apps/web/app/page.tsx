@@ -8,6 +8,7 @@ import BitLibrary from '@/components/editor/BitLibrary'
 import PropertiesPanel from '@/components/editor/PropertiesPanel'
 import Viewport from '@/components/three/Viewport'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import BitUploadModal from '@/components/editor/BitUploadModal'
 import { useAutoSave } from '@/lib/hooks/useAutoSave'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { hydrateStore } from '@/lib/avatarSerializer'
@@ -21,6 +22,8 @@ function EditorContent() {
   const [isDragging, setIsDragging] = useState(false)
   const [showDropConfirm, setShowDropConfirm] = useState(false)
   const [pendingDropFile, setPendingDropFile] = useState<File | null>(null)
+  const [showBitUploadModal, setShowBitUploadModal] = useState(false)
+  const [pendingBitFile, setPendingBitFile] = useState<File | null>(null)
   
   // Expose test helpers
   useEffect(() => {
@@ -174,19 +177,30 @@ function EditorContent() {
     setIsDragging(false)
     
     const files = Array.from(e.dataTransfer.files)
-    const file = files.find(f => f.name.endsWith('.json'))
     
-    if (!file) {
-      toast.error('No JSON file found')
+    // Check if it's a .glb file (bit upload)
+    const glbFile = files.find(f => f.name.toLowerCase().endsWith('.glb'))
+    if (glbFile) {
+      setPendingBitFile(glbFile)
+      setShowBitUploadModal(true)
       return
     }
     
-    // Check for unsaved changes
+    // Check if it's a .json file (avatar import)
+    const jsonFile = files.find(f => f.name.toLowerCase().endsWith('.json'))
+    if (!jsonFile) {
+      toast.error('Invalid file', {
+        description: 'Drop a .glb file to upload a bit or a .json file to load an avatar'
+      })
+      return
+    }
+    
+    // Check for unsaved changes before loading avatar
     if (isDirty) {
-      setPendingDropFile(file)
+      setPendingDropFile(jsonFile)
       setShowDropConfirm(true)
     } else {
-      handleFileDrop(file)
+      handleFileDrop(jsonFile)
     }
   }
   
@@ -203,6 +217,11 @@ function EditorContent() {
     setPendingDropFile(null)
   }
   
+  const handleBitUploadSuccess = () => {
+    // BitLibrary will refresh itself
+    setPendingBitFile(null)
+  }
+  
   return (
     <>
       {/* Drop Confirmation Dialog */}
@@ -217,6 +236,16 @@ function EditorContent() {
         onCancel={handleCancelDrop}
       />
       
+      {/* Bit Upload Modal */}
+      <BitUploadModal
+        open={showBitUploadModal}
+        onClose={() => {
+          setShowBitUploadModal(false)
+          setPendingBitFile(null)
+        }}
+        onSuccess={handleBitUploadSuccess}
+        preloadedFile={pendingBitFile}
+      />
       <div 
         className="w-screen h-screen flex flex-col bg-gray-950 relative"
         onDragEnter={handleDragEnter}
@@ -231,8 +260,8 @@ function EditorContent() {
               <svg className="w-16 h-16 text-blue-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
               </svg>
-              <h3 className="text-xl font-semibold text-white mb-2">Drop Avatar JSON</h3>
-              <p className="text-sm text-zinc-400">Release to load avatar</p>
+              <h3 className="text-xl font-semibold text-white mb-2">Drop File Here</h3>
+              <p className="text-sm text-zinc-400">.glb to upload bit • .json to load avatar</p>
             </div>
           </div>
         )}

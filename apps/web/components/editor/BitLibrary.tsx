@@ -1,16 +1,24 @@
 'use client'
 
-import { useState } from 'react'
-import { getAllBits, type BitDefinition } from '@/lib/bitCatalog'
+import { useState, useEffect } from 'react'
+import { getAllBits, loadUserBitsClient, type BitDefinition } from '@/lib/bitCatalog'
 import { useAvatarStore } from '@/lib/avatarStore'
+import BitUploadModal from './BitUploadModal'
 
 export default function BitLibrary() {
   const [selectedCategory, setSelectedCategory] = useState<string>('Temporary')
   const [searchQuery, setSearchQuery] = useState('')
+  const [showUploadModal, setShowUploadModal] = useState(false)
+  const [userBits, setUserBits] = useState<BitDefinition[]>([])
   
   const categories = ['Temporary', 'Foundation', 'Joints', 'Plating', 'Specialized', 'Details']
-  const allBits = getAllBits()
+  const allBits = [...getAllBits(), ...userBits]
   const { selectBitForPlacement, selectedBitId } = useAvatarStore()
+  
+  // Load user bits on mount
+  useEffect(() => {
+    loadUserBitsClient().then(bits => setUserBits(bits))
+  }, [])
   
   // Filter bits based on category and search
   const filteredBits = allBits.filter(bit => {
@@ -24,11 +32,29 @@ export default function BitLibrary() {
     selectBitForPlacement(bit.id)
   }
   
+  const handleUploadSuccess = async () => {
+    // Refresh user bits from Supabase
+    const freshUserBits = await loadUserBitsClient()
+    setUserBits(freshUserBits)
+  }
+  
   return (
     <aside className="w-64 bg-gray-900 border-r border-gray-800 flex flex-col">
       {/* Header */}
       <div className="p-4 border-b border-gray-800">
         <h2 className="text-lg font-semibold text-white mb-3">Bit Library</h2>
+        
+        {/* Upload Button */}
+        <button
+          onClick={() => setShowUploadModal(true)}
+          className="w-full mb-3 px-3 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 transition-colors flex items-center justify-center space-x-2"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Upload Custom Bit</span>
+        </button>
+        
         <input
           type="text"
           placeholder="Search bits..."
@@ -67,16 +93,22 @@ export default function BitLibrary() {
               <div
                 key={bit.id}
                 onClick={() => handleBitClick(bit)}
-                className={`aspect-square bg-gray-800 rounded border cursor-pointer transition-colors flex flex-col items-center justify-center p-2 ${
+                className={`aspect-square bg-gray-800 rounded border cursor-pointer transition-colors flex flex-col items-center justify-center p-2 relative ${
                   selectedBitId === bit.id
                     ? 'border-blue-500 bg-blue-900/20'
                     : 'border-gray-700 hover:border-blue-500'
                 }`}
                 title={bit.description}
               >
+                {/* Custom badge */}
+                {bit.isCustom && (
+                  <div className="absolute top-1 right-1 bg-green-600 text-white text-[10px] px-1.5 py-0.5 rounded font-semibold">
+                    CUSTOM
+                  </div>
+                )}
                 {/* Placeholder for thumbnail - will show actual preview later */}
                 <div className="w-12 h-12 bg-gray-700 rounded mb-2 flex items-center justify-center">
-                  <span className="text-2xl">📦</span>
+                  <span className="text-2xl">{bit.isCustom ? '🔧' : '📦'}</span>
                 </div>
                 <span className="text-xs text-gray-300 text-center line-clamp-2">{bit.name}</span>
               </div>
@@ -99,6 +131,13 @@ export default function BitLibrary() {
           </button>
         </div>
       )}
+      
+      {/* Upload Modal */}
+      <BitUploadModal
+        open={showUploadModal}
+        onClose={() => setShowUploadModal(false)}
+        onSuccess={handleUploadSuccess}
+      />
     </aside>
   )
 }
