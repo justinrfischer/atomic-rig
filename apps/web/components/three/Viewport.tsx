@@ -20,16 +20,12 @@ function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
   
   useEffect(() => {
     const handleFocus = () => {
-      console.log('Focus triggered, selectedInstanceId:', selectedInstanceId)
-      
       if (!selectedInstanceId || !orbitControlsRef.current) {
-        console.log('Early return: no selection or controls')
         return
       }
       
       const selectedBit = placedBits.find(bit => bit.id === selectedInstanceId)
       if (!selectedBit) {
-        console.log('Early return: no bit found')
         return
       }
       
@@ -43,11 +39,8 @@ function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
       })
       
       if (!targetObject) {
-        console.log('Early return: no target object found in scene')
         return
       }
-      
-      console.log('Found target object:', targetObject)
       
       // Calculate bounding box
       const box = new Box3().setFromObject(targetObject)
@@ -74,15 +67,10 @@ function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
       controls.target.copy(center)
       camera.position.copy(newPosition)
       controls.update()
-      
-      console.log('Focus complete, camera moved to:', newPosition)
     }
     
     const handleFrameAll = () => {
-      console.log('Frame all triggered')
-      
       if (!orbitControlsRef.current || placedBits.length === 0) {
-        console.log('Early return: no controls or no bits')
         return
       }
       
@@ -97,11 +85,8 @@ function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
       })
       
       if (allObjects.length === 0) {
-        console.log('Early return: no objects found')
         return
       }
-      
-      console.log('Found objects:', allObjects.length)
       
       // Calculate combined bounding box
       const box = new Box3()
@@ -133,8 +118,6 @@ function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
       controls.target.copy(center)
       camera.position.copy(newPosition)
       controls.update()
-      
-      console.log('Frame all complete, camera moved to:', newPosition)
     }
     
     // Listen for custom focus events
@@ -193,8 +176,6 @@ export default function Viewport() {
         return
       }
       
-      console.log('Key pressed:', e.key.toLowerCase())
-      
       if (e.key.toLowerCase() === 'w') {
         setTransformMode('translate')
       } else if (e.key.toLowerCase() === 'e') {
@@ -202,10 +183,8 @@ export default function Viewport() {
       } else if (e.key.toLowerCase() === 'r') {
         setTransformMode('scale')
       } else if (e.key.toLowerCase() === 'f') {
-        console.log('F key detected, calling focusOnSelected')
         focusOnSelected()
       } else if (e.key.toLowerCase() === 'a') {
-        console.log('A key detected, calling frameAll')
         frameAll()
       }
     }
