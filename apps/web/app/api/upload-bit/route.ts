@@ -10,6 +10,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { validateFile, type BitMetadata } from '@/lib/bitUpload'
 import { getSupabaseAdmin } from '@/lib/supabase'
 
+// Configure route to handle large file uploads
+export const runtime = 'nodejs'
+export const maxDuration = 60 // Max 60 seconds
+
 export async function POST(request: NextRequest) {
   try {
     // Get admin client (server-side only)
