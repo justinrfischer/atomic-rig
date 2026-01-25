@@ -193,13 +193,17 @@ export default function Viewport() {
       const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0
       const isCtrlOrCmd = isMac ? e.metaKey : e.ctrlKey
       
-      // Check redo first (Ctrl/Cmd+Shift+Z) before undo to prevent undo from catching it
-      if (isCtrlOrCmd && e.shiftKey && e.key.toLowerCase() === 'z') {
-        e.preventDefault()
-        useAvatarStore.getState().redo()
-      } else if (isCtrlOrCmd && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      // Undo: Ctrl/Cmd+Z
+      if (isCtrlOrCmd && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        console.log('[VIEWPORT] Undo shortcut triggered')
         e.preventDefault()
         useAvatarStore.getState().undo()
+      }
+      // Redo: Ctrl/Cmd+Y
+      else if (isCtrlOrCmd && e.key.toLowerCase() === 'y') {
+        console.log('[VIEWPORT] Redo shortcut triggered')
+        e.preventDefault()
+        useAvatarStore.getState().redo()
       }
     }
     

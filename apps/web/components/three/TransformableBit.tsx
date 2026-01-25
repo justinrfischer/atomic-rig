@@ -26,6 +26,8 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const updateBitRotation = useAvatarStore((state) => state.updateBitRotation)
   const updateBitScale = useAvatarStore((state) => state.updateBitScale)
   const selectInstance = useAvatarStore((state) => state.selectInstance)
+  const startTransform = useAvatarStore((state) => state.startTransform)
+  const endTransform = useAvatarStore((state) => state.endTransform)
   
   const bit = getBit(instance.bitId)
   const joint = getJoint(BipedalSkeletonV1, instance.jointId)
@@ -72,8 +74,12 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       // Disable OrbitControls during dragging by dispatching pointer events
       // TransformControls already handles this internally, but we can add extra safety
       if (event.value) {
+        // Started dragging - capture before state
+        startTransform()
         document.body.style.cursor = 'grabbing'
       } else {
+        // Stopped dragging - record history with before/after states
+        endTransform()
         document.body.style.cursor = 'default'
       }
     }
@@ -89,7 +95,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       // @ts-expect-error - TransformControls types don't include dragging-changed event
       controls.removeEventListener('dragging-changed', handleDraggingChanged)
     }
-  }, [instance.id, joint, updateBitPosition, updateBitRotation, updateBitScale, scene])
+  }, [instance.id, joint, updateBitPosition, updateBitRotation, updateBitScale, startTransform, endTransform, scene])
   
   // Handle click to select
   const handleClick = (e: ThreeEvent<PointerEvent>) => {

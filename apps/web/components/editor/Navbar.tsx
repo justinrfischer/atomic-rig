@@ -37,6 +37,9 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const canUndo = useAvatarStore((state) => state.canUndo())
   const canRedo = useAvatarStore((state) => state.canRedo())
   
+  // Debug: Log button states
+  console.log('[NAVBAR] Undo/Redo state:', { canUndo, canRedo })
+  
   const [isExporting, setIsExporting] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
   const [isSavingToCollection, setIsSavingToCollection] = useState(false)
@@ -438,7 +441,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
             onClick={redo}
             disabled={!canRedo}
             className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm disabled:opacity-30 disabled:cursor-not-allowed"
-            title="Redo (Ctrl/Cmd+Shift+Z)"
+            title="Redo (Ctrl/Cmd+Y)"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 10h-10a8 8 0 00-8 8v2m18-10l-6 6m6-6l-6-6" />

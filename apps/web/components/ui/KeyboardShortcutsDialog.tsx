@@ -40,7 +40,7 @@ const shortcuts: Shortcut[] = [
     category: "Edit Operations",
   },
   {
-    keys: ["Ctrl", "⇧", "Z"],
+    keys: ["Ctrl", "Y"],
     description: "Redo last undone action",
     category: "Edit Operations",
   },

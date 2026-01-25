@@ -81,6 +81,10 @@ interface AvatarStore {
   // History State (NEW for undo/redo)
   history: HistoryState                // Undo/redo history manager
   
+  // Transform State (NEW for batched history recording)
+  isTransforming: boolean              // Currently dragging transform controls
+  beforeTransformState: BitInstance[] | null  // State snapshot before transform started
+  
   // Actions - Placement Mode
   selectBitForPlacement: (bitId: string) => void
   cancelPlacement: () => void
@@ -112,6 +116,10 @@ interface AvatarStore {
   canUndo: () => boolean
   canRedo: () => boolean
   
+  // Actions - Transform State (NEW for batched history)
+  startTransform: () => void
+  endTransform: () => void
+  
   // Utilities
   getBitsByJoint: (jointId: string) => BitInstance[]
   clearAvatar: () => void
@@ -139,6 +147,10 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   // Initial History State
   history: createHistoryManager(),
   
+  // Initial Transform State
+  isTransforming: false,
+  beforeTransformState: null,
+  
   // Placement Mode Actions
   selectBitForPlacement: (bitId) => {
     set({ selectedBitId: bitId, selectedInstanceId: null })
@@ -152,6 +164,13 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   placeBit: (bitId, jointId) => {
     const state = get()
     const beforeState = state.placedBits
+    
+    console.log('[PLACE_BIT] Before placing:', {
+      bitId,
+      jointId,
+      currentBitsCount: beforeState.length,
+      currentBitIds: beforeState.map(b => b.id)
+    })
     
     const newInstance: BitInstance = {
       id: uuidv4(),
@@ -171,6 +190,12 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     }
     
     const afterState = [...beforeState, newInstance]
+    
+    console.log('[PLACE_BIT] After placing:', {
+      newInstanceId: newInstance.id,
+      afterBitsCount: afterState.length,
+      afterBitIds: afterState.map(b => b.id)
+    })
     
     set((state) => ({
       placedBits: afterState,
@@ -239,17 +264,10 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         : bit
     )
     
-    set((state) => ({
+    set({
       placedBits: afterState,
-      isDirty: true,  // Mark as dirty
-      history: recordAction(
-        state.history,
-        'updatePosition',
-        beforeState,
-        afterState,
-        `Updated position`
-      )
-    }))
+      isDirty: true
+    })
   },
   
   updateBitScale: (instanceId, scale) => {
@@ -261,17 +279,10 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         : bit
     )
     
-    set((state) => ({
+    set({
       placedBits: afterState,
-      isDirty: true,  // Mark as dirty
-      history: recordAction(
-        state.history,
-        'updateScale',
-        beforeState,
-        afterState,
-        `Updated scale`
-      )
-    }))
+      isDirty: true
+    })
   },
   
   updateBitRotation: (instanceId, rotation) => {
@@ -283,17 +294,10 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         : bit
     )
     
-    set((state) => ({
+    set({
       placedBits: afterState,
-      isDirty: true,  // Mark as dirty
-      history: recordAction(
-        state.history,
-        'updateRotation',
-        beforeState,
-        afterState,
-        `Updated rotation`
-      )
-    }))
+      isDirty: true
+    })
   },
   
   // Avatar Management Actions
@@ -334,7 +338,9 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       isDirty: false,
       lastSaved: null,
       createdDate: new Date().toISOString(),
-      history: createHistoryManager()  // Reset history
+      history: createHistoryManager(),  // Reset history
+      isTransforming: false,
+      beforeTransformState: null
     })
   },
   
@@ -350,7 +356,9 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       isDirty: false,
       lastSaved: avatar.lastModified,
       createdDate: avatar.createdDate,
-      history: createHistoryManager()  // Reset history on load
+      history: createHistoryManager(),  // Reset history on load
+      isTransforming: false,
+      beforeTransformState: null
     })
   },
   
@@ -370,27 +378,52 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   // History Actions
   undo: () => {
     const state = get()
+    console.log('[UNDO] Called. History state:', { 
+      undoStackSize: state.history.undoStack.length,
+      redoStackSize: state.history.redoStack.length,
+      currentBitsCount: state.placedBits.length,
+      lastHistoryEntry: state.history.undoStack[state.history.undoStack.length - 1]
+    })
     const { history: newHistory, stateToRestore } = undo(state.history)
     
     if (stateToRestore !== null) {
+      console.log('[UNDO] Restoring state:', {
+        oldBitsCount: state.placedBits.length,
+        newBitsCount: stateToRestore.length,
+        oldBitIds: state.placedBits.map(b => b.id),
+        newBitIds: stateToRestore.map(b => b.id)
+      })
       set({
         placedBits: stateToRestore,
         history: newHistory,
         isDirty: true
       })
+    } else {
+      console.log('[UNDO] Nothing to undo')
     }
   },
   
   redo: () => {
     const state = get()
+    console.log('[REDO] Called. History state:', { 
+      undoStackSize: state.history.undoStack.length,
+      redoStackSize: state.history.redoStack.length,
+      currentBitsCount: state.placedBits.length
+    })
     const { history: newHistory, stateToRestore } = redo(state.history)
     
     if (stateToRestore !== null) {
+      console.log('[REDO] Restoring state:', {
+        oldBitsCount: state.placedBits.length,
+        newBitsCount: stateToRestore.length
+      })
       set({
         placedBits: stateToRestore,
         history: newHistory,
         isDirty: true
       })
+    } else {
+      console.log('[REDO] Nothing to redo')
     }
   },
   
@@ -400,6 +433,55 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   
   canRedo: () => {
     return canRedo(get().history)
+  },
+  
+  // Transform State Actions
+  startTransform: () => {
+    const state = get()
+    console.log('[TRANSFORM] Started - capturing before state')
+    set({
+      isTransforming: true,
+      beforeTransformState: JSON.parse(JSON.stringify(state.placedBits)) // Deep clone
+    })
+  },
+  
+  endTransform: () => {
+    const state = get()
+    if (!state.isTransforming || !state.beforeTransformState) {
+      console.log('[TRANSFORM] Ended but no before state')
+      return
+    }
+    
+    const beforeState = state.beforeTransformState
+    const afterState = state.placedBits
+    
+    // Only record if state actually changed
+    const hasChanged = JSON.stringify(beforeState) !== JSON.stringify(afterState)
+    
+    console.log('[TRANSFORM] Ended:', {
+      hasChanged,
+      beforeCount: beforeState.length,
+      afterCount: afterState.length
+    })
+    
+    if (hasChanged) {
+      set((state) => ({
+        isTransforming: false,
+        beforeTransformState: null,
+        history: recordAction(
+          state.history,
+          'updatePosition', // Generic transform type
+          beforeState,
+          afterState,
+          'Transform bit'
+        )
+      }))
+    } else {
+      set({
+        isTransforming: false,
+        beforeTransformState: null
+      })
+    }
   },
   
   // Utility Actions
