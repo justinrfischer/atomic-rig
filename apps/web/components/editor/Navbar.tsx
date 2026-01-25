@@ -32,6 +32,10 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const createdDate = useAvatarStore((state) => state.createdDate)
   const markSaved = useAvatarStore((state) => state.markSaved)
   const newAvatar = useAvatarStore((state) => state.newAvatar)
+  const undo = useAvatarStore((state) => state.undo)
+  const redo = useAvatarStore((state) => state.redo)
+  const canUndo = useAvatarStore((state) => state.canUndo())
+  const canRedo = useAvatarStore((state) => state.canRedo())
   
   const [isExporting, setIsExporting] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
@@ -411,6 +415,35 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
             New
+          </button>
+          
+          {/* Divider */}
+          <div className="h-6 w-px bg-gray-700"></div>
+          
+          {/* Undo Button */}
+          <button 
+            onClick={undo}
+            disabled={!canUndo}
+            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm disabled:opacity-30 disabled:cursor-not-allowed"
+            title="Undo (Ctrl/Cmd+Z)"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+            </svg>
+            Undo
+          </button>
+          
+          {/* Redo Button */}
+          <button 
+            onClick={redo}
+            disabled={!canRedo}
+            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm disabled:opacity-30 disabled:cursor-not-allowed"
+            title="Redo (Ctrl/Cmd+Shift+Z)"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 10h-10a8 8 0 00-8 8v2m18-10l-6 6m6-6l-6-6" />
+            </svg>
+            Redo
           </button>
         </div>
       </div>

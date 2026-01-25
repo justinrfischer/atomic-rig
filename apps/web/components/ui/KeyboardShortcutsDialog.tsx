@@ -35,6 +35,46 @@ const shortcuts: Shortcut[] = [
     category: "File Operations",
   },
   {
+    keys: ["Ctrl", "Z"],
+    description: "Undo last action",
+    category: "Edit Operations",
+  },
+  {
+    keys: ["Ctrl", "⇧", "Z"],
+    description: "Redo last undone action",
+    category: "Edit Operations",
+  },
+  {
+    keys: ["W"],
+    description: "Switch to translate mode",
+    category: "Editor Controls",
+  },
+  {
+    keys: ["E"],
+    description: "Switch to rotate mode",
+    category: "Editor Controls",
+  },
+  {
+    keys: ["R"],
+    description: "Switch to scale mode",
+    category: "Editor Controls",
+  },
+  {
+    keys: ["F"],
+    description: "Focus on selected bit",
+    category: "Editor Controls",
+  },
+  {
+    keys: ["A"],
+    description: "Frame all bits in viewport",
+    category: "Editor Controls",
+  },
+  {
+    keys: ["Delete"],
+    description: "Remove selected bit",
+    category: "Editor Controls",
+  },
+  {
     keys: ["Ctrl", "B"],
     description: "Toggle quick load sidebar",
     category: "Navigation",

@@ -176,6 +176,7 @@ export default function Viewport() {
         return
       }
       
+      // Transform mode shortcuts
       if (e.key.toLowerCase() === 'w') {
         setTransformMode('translate')
       } else if (e.key.toLowerCase() === 'e') {
@@ -186,6 +187,19 @@ export default function Viewport() {
         focusOnSelected()
       } else if (e.key.toLowerCase() === 'a') {
         frameAll()
+      }
+      
+      // Undo/Redo shortcuts
+      const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0
+      const isCtrlOrCmd = isMac ? e.metaKey : e.ctrlKey
+      
+      // Check redo first (Ctrl/Cmd+Shift+Z) before undo to prevent undo from catching it
+      if (isCtrlOrCmd && e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        useAvatarStore.getState().redo()
+      } else if (isCtrlOrCmd && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        useAvatarStore.getState().undo()
       }
     }
     

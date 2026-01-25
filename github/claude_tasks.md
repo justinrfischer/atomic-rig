@@ -34,7 +34,8 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 13. ✅ Updated bit catalog with Supabase thumbnail URLs
 14. ✅ Improved BitLibrary UI (full-size thumbnails, tooltip names)
 15. ✅ Fixed delete-bit API route for Next.js 15+ async params
-16. ✅ Pushed changes to GitHub (commits: 13c3681, 1da6fc3, c5e75ec, 12a531c)
+16. ✅ **Implemented complete Undo/Redo system (Task 11)**
+17. ✅ Pushed changes to GitHub (commits: 13c3681, 1da6fc3, c5e75ec, 12a531c, 7bf51b3)
 
 **Files Created:**
 - `app/bits/page.tsx` - Custom bit library gallery
@@ -43,16 +44,19 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 - `app/api/delete-bit/[bitId]/route.ts` - Delete endpoint with auth
 - `app/test-thumbnails/page.tsx` - Thumbnail generation test page
 - `app/api/update-catalog-thumbnails/route.ts` - Catalog thumbnail upload API
+- `lib/historyManager.ts` - **Undo/redo history management system**
 
 **Files Updated:**
 - `next.config.ts` - Added 10MB body size limit
 - `app/api/upload-bit/route.ts` - Added route config (runtime, maxDuration)
-- `components/editor/Navbar.tsx` - Added "My Bits" navigation link
+- `components/editor/Navbar.tsx` - Added "My Bits" navigation link, **undo/redo buttons**
 - `components/editor/BitLibrary.tsx` - Added auth check, improved thumbnail display
 - `app/avatars/page.tsx` - Added "My Bits" button
 - `app/page.tsx` - Added auth check for drag-drop uploads
 - `lib/bitUpload.ts` - Enhanced thumbnail generation (640x480, tighter framing)
 - `lib/bitCatalog.ts` - Added Supabase thumbnail URLs for all catalog bits
+- `lib/avatarStore.ts` - **Integrated history tracking for all state-changing actions**
+- `components/three/Viewport.tsx` - **Added Ctrl/Cmd+Z/Shift+Z keyboard shortcuts**
 - `README.md` - Comprehensive setup documentation
 - `.env.example` - Complete environment variable documentation
 - `.env.local` - Added Clerk and Supabase credentials
@@ -394,6 +398,46 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 
 ## 🟢 Medium Priority (Week 3-4)
 
+### ✅ 11. Add Undo/Redo System
+**Completed:** January 24, 2026  
+**Context:** Complete undo/redo system for all avatar editing actions
+
+**Implementation Summary:**
+- ✅ Created `lib/historyManager.ts` with full history stack management
+  - Records state snapshots before/after each action
+  - Supports 50 action history (configurable)
+  - Deep clones state to prevent reference issues
+  - Provides undo/redo with proper stack management
+- ✅ Integrated history into `lib/avatarStore.ts`
+  - All state-changing actions now record history: placeBit, removeBit, updatePosition, updateRotation, updateScale, updateMaterial
+  - Added undo/redo/canUndo/canRedo methods
+  - History resets on newAvatar/loadAvatar
+- ✅ Added UI buttons to `components/editor/Navbar.tsx`
+  - Undo/Redo buttons with disabled states
+  - Visual feedback when no actions available
+  - Tooltip hints showing keyboard shortcuts
+- ✅ Added keyboard shortcuts in `components/three/Viewport.tsx`
+  - Ctrl/Cmd+Z for undo
+  - Ctrl/Cmd+Shift+Z for redo
+  - Platform detection (Mac vs Windows/Linux)
+  - Respects input focus (doesn't trigger in text fields)
+
+**Testing:**
+- All actions (place, remove, transform, material change) can be undone/redone
+- History stack properly clears redo on new action
+- Keyboard shortcuts work cross-platform
+- UI buttons show correct enabled/disabled state
+
+**Files Created:**
+- `lib/historyManager.ts`
+
+**Files Updated:**
+- `lib/avatarStore.ts`
+- `components/editor/Navbar.tsx`
+- `components/three/Viewport.tsx`
+
+---
+
 ### 8. Implement Joint Selection UI Dropdown
 **Context:** Can place bits on joints by clicking, but no dropdown selector  
 **Task:**
@@ -446,28 +490,6 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 - `lib/avatarStore.ts` (remove unique joint constraint)
 - `components/editor/PropertiesPanel.tsx` (show multiple bits list)
 - `components/three/TransformableBit.tsx` (add stacking offset)
-
-**Reference:** `github/phase1_todo.md` Backlog
-
----
-
-### 11. Add Undo/Redo System
-**Context:** No way to undo bit placement or transform changes  
-**Task:**
-- Create history stack in avatar store
-- Track actions: placeBit, removeBit, updateTransform, updateMaterial
-- Store previous state for each action
-- Implement undo/redo functions
-- Add keyboard shortcuts: Ctrl+Z (undo), Ctrl+Shift+Z (redo)
-- Add undo/redo buttons to toolbar
-- Limit history to 50 actions (configurable)
-
-**Files to Create:**
-- `lib/historyManager.ts`
-
-**Files to Update:**
-- `lib/avatarStore.ts` (integrate history)
-- `components/editor/Navbar.tsx` (add undo/redo buttons)
 
 **Reference:** `github/phase1_todo.md` Backlog
 

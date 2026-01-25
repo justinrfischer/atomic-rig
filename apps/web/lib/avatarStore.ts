@@ -7,6 +7,17 @@
 import { create } from 'zustand'
 import { v4 as uuidv4 } from 'uuid'
 import { type AvatarMetadata, createDefaultMetadata } from './avatarSchema'
+import { 
+  createHistoryManager, 
+  recordAction, 
+  undo, 
+  redo, 
+  canUndo, 
+  canRedo,
+  clearHistory,
+  type HistoryState,
+  type HistoryActionType
+} from './historyManager'
 
 /**
  * Transform - Position, rotation, and scale for a bit instance
@@ -67,6 +78,9 @@ interface AvatarStore {
   lastSaved: string | null             // ISO 8601 timestamp of last save
   createdDate: string | null           // ISO 8601 timestamp of creation
   
+  // History State (NEW for undo/redo)
+  history: HistoryState                // Undo/redo history manager
+  
   // Actions - Placement Mode
   selectBitForPlacement: (bitId: string) => void
   cancelPlacement: () => void
@@ -92,6 +106,12 @@ interface AvatarStore {
   setHoveredJoint: (jointId: string | null) => void
   setTransformMode: (mode: TransformMode) => void
   
+  // Actions - History (NEW for undo/redo)
+  undo: () => void
+  redo: () => void
+  canUndo: () => boolean
+  canRedo: () => boolean
+  
   // Utilities
   getBitsByJoint: (jointId: string) => BitInstance[]
   clearAvatar: () => void
@@ -116,6 +136,9 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   lastSaved: null,
   createdDate: new Date().toISOString(),
   
+  // Initial History State
+  history: createHistoryManager(),
+  
   // Placement Mode Actions
   selectBitForPlacement: (bitId) => {
     set({ selectedBitId: bitId, selectedInstanceId: null })
@@ -127,6 +150,9 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   
   // Bit Management Actions
   placeBit: (bitId, jointId) => {
+    const state = get()
+    const beforeState = state.placedBits
+    
     const newInstance: BitInstance = {
       id: uuidv4(),
       bitId,
@@ -144,64 +170,129 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       }
     }
     
+    const afterState = [...beforeState, newInstance]
+    
     set((state) => ({
-      placedBits: [...state.placedBits, newInstance],
+      placedBits: afterState,
       selectedBitId: null,  // Exit placement mode
       selectedInstanceId: newInstance.id,  // Select the newly placed bit
       hoveredJointId: null,
-      isDirty: true  // Mark as dirty
+      isDirty: true,  // Mark as dirty
+      history: recordAction(
+        state.history,
+        'placeBit',
+        beforeState,
+        afterState,
+        `Placed bit "${bitId}" on joint "${jointId}"`
+      )
     }))
   },
   
   removeBit: (instanceId) => {
+    const state = get()
+    const beforeState = state.placedBits
+    const afterState = beforeState.filter(bit => bit.id !== instanceId)
+    const removedBit = beforeState.find(bit => bit.id === instanceId)
+    
     set((state) => ({
-      placedBits: state.placedBits.filter(bit => bit.id !== instanceId),
+      placedBits: afterState,
       selectedInstanceId: state.selectedInstanceId === instanceId ? null : state.selectedInstanceId,
-      isDirty: true  // Mark as dirty
+      isDirty: true,  // Mark as dirty
+      history: recordAction(
+        state.history,
+        'removeBit',
+        beforeState,
+        afterState,
+        `Removed bit "${removedBit?.bitId || 'unknown'}"`
+      )
     }))
   },
   
   updateBitMaterial: (instanceId, materialId) => {
+    const state = get()
+    const beforeState = state.placedBits
+    const afterState = beforeState.map(bit =>
+      bit.id === instanceId 
+        ? { ...bit, material: { ...bit.material, materialId } }
+        : bit
+    )
+    
     set((state) => ({
-      placedBits: state.placedBits.map(bit =>
-        bit.id === instanceId 
-          ? { ...bit, material: { ...bit.material, materialId } }
-          : bit
-      ),
-      isDirty: true  // Mark as dirty
+      placedBits: afterState,
+      isDirty: true,  // Mark as dirty
+      history: recordAction(
+        state.history,
+        'updateMaterial',
+        beforeState,
+        afterState,
+        `Changed material to "${materialId}"`
+      )
     }))
   },
   
   updateBitPosition: (instanceId, position) => {
+    const state = get()
+    const beforeState = state.placedBits
+    const afterState = beforeState.map(bit =>
+      bit.id === instanceId 
+        ? { ...bit, transform: { ...bit.transform, position } }
+        : bit
+    )
+    
     set((state) => ({
-      placedBits: state.placedBits.map(bit =>
-        bit.id === instanceId 
-          ? { ...bit, transform: { ...bit.transform, position } }
-          : bit
-      ),
-      isDirty: true  // Mark as dirty
+      placedBits: afterState,
+      isDirty: true,  // Mark as dirty
+      history: recordAction(
+        state.history,
+        'updatePosition',
+        beforeState,
+        afterState,
+        `Updated position`
+      )
     }))
   },
   
   updateBitScale: (instanceId, scale) => {
+    const state = get()
+    const beforeState = state.placedBits
+    const afterState = beforeState.map(bit =>
+      bit.id === instanceId 
+        ? { ...bit, transform: { ...bit.transform, scale } }
+        : bit
+    )
+    
     set((state) => ({
-      placedBits: state.placedBits.map(bit =>
-        bit.id === instanceId 
-          ? { ...bit, transform: { ...bit.transform, scale } }
-          : bit
-      ),
-      isDirty: true  // Mark as dirty
+      placedBits: afterState,
+      isDirty: true,  // Mark as dirty
+      history: recordAction(
+        state.history,
+        'updateScale',
+        beforeState,
+        afterState,
+        `Updated scale`
+      )
     }))
   },
   
   updateBitRotation: (instanceId, rotation) => {
+    const state = get()
+    const beforeState = state.placedBits
+    const afterState = beforeState.map(bit =>
+      bit.id === instanceId 
+        ? { ...bit, transform: { ...bit.transform, rotation } }
+        : bit
+    )
+    
     set((state) => ({
-      placedBits: state.placedBits.map(bit =>
-        bit.id === instanceId 
-          ? { ...bit, transform: { ...bit.transform, rotation } }
-          : bit
-      ),
-      isDirty: true  // Mark as dirty
+      placedBits: afterState,
+      isDirty: true,  // Mark as dirty
+      history: recordAction(
+        state.history,
+        'updateRotation',
+        beforeState,
+        afterState,
+        `Updated rotation`
+      )
     }))
   },
   
@@ -242,7 +333,8 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       avatarMetadata: createDefaultMetadata(),
       isDirty: false,
       lastSaved: null,
-      createdDate: new Date().toISOString()
+      createdDate: new Date().toISOString(),
+      history: createHistoryManager()  // Reset history
     })
   },
   
@@ -257,7 +349,8 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       avatarMetadata: avatar.metadata || createDefaultMetadata(),
       isDirty: false,
       lastSaved: avatar.lastModified,
-      createdDate: avatar.createdDate
+      createdDate: avatar.createdDate,
+      history: createHistoryManager()  // Reset history on load
     })
   },
   
@@ -274,18 +367,64 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     set({ transformMode: mode })
   },
   
+  // History Actions
+  undo: () => {
+    const state = get()
+    const { history: newHistory, stateToRestore } = undo(state.history)
+    
+    if (stateToRestore !== null) {
+      set({
+        placedBits: stateToRestore,
+        history: newHistory,
+        isDirty: true
+      })
+    }
+  },
+  
+  redo: () => {
+    const state = get()
+    const { history: newHistory, stateToRestore } = redo(state.history)
+    
+    if (stateToRestore !== null) {
+      set({
+        placedBits: stateToRestore,
+        history: newHistory,
+        isDirty: true
+      })
+    }
+  },
+  
+  canUndo: () => {
+    return canUndo(get().history)
+  },
+  
+  canRedo: () => {
+    return canRedo(get().history)
+  },
+  
   // Utility Actions
   getBitsByJoint: (jointId) => {
     return get().placedBits.filter(bit => bit.jointId === jointId)
   },
   
   clearAvatar: () => {
-    set({
-      placedBits: [],
+    const state = get()
+    const beforeState = state.placedBits
+    const afterState: BitInstance[] = []
+    
+    set((state) => ({
+      placedBits: afterState,
       selectedBitId: null,
       selectedInstanceId: null,
       hoveredJointId: null,
-      isDirty: true  // Mark as dirty since we're clearing
-    })
+      isDirty: true,  // Mark as dirty since we're clearing
+      history: recordAction(
+        state.history,
+        'removeBit',
+        beforeState,
+        afterState,
+        'Cleared all bits'
+      )
+    }))
   }
 }))
