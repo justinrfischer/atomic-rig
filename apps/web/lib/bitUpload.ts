@@ -146,9 +146,9 @@ export async function generateThumbnail(fileBuffer: ArrayBuffer): Promise<Blob> 
         try {
           const scene = gltf.scene
           
-          // Create offscreen renderer
-          const width = 320
-          const height = 240
+          // Create offscreen renderer with doubled resolution
+          const width = 640  // Doubled from 320
+          const height = 480 // Doubled from 240
           const renderer = new THREE.WebGLRenderer({ 
             antialias: true, 
             alpha: true,
@@ -167,10 +167,11 @@ export async function generateThumbnail(fileBuffer: ArrayBuffer): Promise<Blob> 
           box.getCenter(center)
           box.getSize(size)
           
-          // Position camera to frame the model (closer zoom)
+          // Position camera to maximize object size (tighter framing)
+          // Calculate distance to fill ~90% of viewport
           const maxDim = Math.max(size.x, size.y, size.z)
           const fov = camera.fov * (Math.PI / 180)
-          const cameraDistance = Math.abs(maxDim / Math.tan(fov / 2)) * 1.1
+          const cameraDistance = Math.abs(maxDim / Math.tan(fov / 2)) * 0.75 // Reduced from 1.1 to 0.75 for tighter framing
           
           camera.position.set(
             center.x + cameraDistance * 0.7,
