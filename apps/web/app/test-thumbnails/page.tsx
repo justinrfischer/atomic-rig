@@ -16,12 +16,14 @@ interface ThumbnailResult {
   bitName: string
   status: 'pending' | 'success' | 'error'
   thumbnailUrl?: string
+  supabasePath?: string
   error?: string
 }
 
 export default function ThumbnailGeneratorTest() {
   const [results, setResults] = useState<ThumbnailResult[]>([])
   const [isGenerating, setIsGenerating] = useState(false)
+  const [uploadToSupabase, setUploadToSupabase] = useState(true)
   const [currentIndex, setCurrentIndex] = useState(0)
 
   const allBits = getAllBits().filter(bit => !bit.isCustom) // Only built-in bits
@@ -46,15 +48,37 @@ export default function ThumbnailGeneratorTest() {
 
         const arrayBuffer = await response.arrayBuffer()
 
-        // Generate thumbnail
+        // Generate thumbnail using the same library function as upload
         const thumbnailBlob = await generateThumbnail(arrayBuffer)
         const thumbnailUrl = URL.createObjectURL(thumbnailBlob)
+
+        let supabasePath: string | undefined
+
+        // Upload to Supabase if enabled
+        if (uploadToSupabase) {
+          const uploadFormData = new FormData()
+          uploadFormData.append('bitId', bit.id)
+          uploadFormData.append('thumbnail', thumbnailBlob, `${bit.id}.jpg`)
+
+          const uploadResponse = await fetch('/api/update-catalog-thumbnails', {
+            method: 'POST',
+            body: uploadFormData
+          })
+
+          if (uploadResponse.ok) {
+            const uploadResult = await uploadResponse.json()
+            supabasePath = uploadResult.thumbnailPath
+          } else {
+            console.error(`Failed to upload thumbnail for ${bit.id}`)
+          }
+        }
 
         newResults.push({
           bitId: bit.id,
           bitName: bit.name,
           status: 'success',
-          thumbnailUrl
+          thumbnailUrl,
+          supabasePath
         })
       } catch (error) {
         newResults.push({
@@ -100,7 +124,21 @@ export default function ThumbnailGeneratorTest() {
             <li>• Framing: 90% viewport fill (tighter framing)</li>
             <li>• Camera distance multiplier: 0.75 (closer zoom)</li>
             <li>• Total bits to generate: {allBits.length}</li>
+            <li>• Uses same generateThumbnail() function as bit upload</li>
           </ul>
+
+          <div className="mb-4">
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={uploadToSupabase}
+                onChange={(e) => setUploadToSupabase(e.target.checked)}
+                disabled={isGenerating}
+                className="w-4 h-4"
+              />
+              <span>Upload thumbnails to Supabase storage (catalog/ folder)</span>
+            </label>
+          </div>
           
           <div className="flex gap-4">
             <button
@@ -142,12 +180,25 @@ export default function ThumbnailGeneratorTest() {
                     <h3 className="font-semibold mb-2">{result.bitName}</h3>
                     <div className="flex flex-col gap-2">
                       <span className="text-xs text-green-400">✓ Generated</span>
+                      {result.supabasePath && (
+                        <span className="text-xs text-blue-400">✓ Uploaded to Supabase</span>
+                      )}
                       <button
                         onClick={() => downloadThumbnail(result.thumbnailUrl!, result.bitName)}
                         className="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1 rounded transition-colors"
                       >
                         Download
                       </button>
+                      {result.supabasePath && (
+                        <a
+                          href={result.supabasePath}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-blue-400 hover:underline"
+                        >
+                          View on Supabase ↗
+                        </a>
+                      )}
                     </div>
                   </div>
                 </>
