@@ -8,6 +8,7 @@ import Skeleton from './Skeleton'
 import TransformableBit from './TransformableBit'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { WebGLErrorBoundary } from './WebGLErrorBoundary'
+import MirrorDialog from '../ui/MirrorDialog'
 import { Box3, Vector3, Sphere } from 'three'
 
 // Helper component to handle focus action from within Canvas
@@ -138,6 +139,7 @@ export default function Viewport() {
   const [isLoading, setIsLoading] = useState(false)
   const [contextLost, setContextLost] = useState(false)
   const [contextRestoreAttempts, setContextRestoreAttempts] = useState(0)
+  const [showMirrorDialog, setShowMirrorDialog] = useState(false)
   const orbitControlsRef = useRef<OrbitControlsImpl>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const isInitializedRef = useRef(false)
@@ -204,6 +206,11 @@ export default function Viewport() {
         console.log('[VIEWPORT] Redo shortcut triggered')
         e.preventDefault()
         useAvatarStore.getState().redo()
+      }
+      // Mirror: Ctrl/Cmd+M
+      else if (isCtrlOrCmd && e.key.toLowerCase() === 'm') {
+        e.preventDefault()
+        setShowMirrorDialog(true)
       }
     }
     
@@ -395,6 +402,12 @@ export default function Viewport() {
         />
       </Canvas>
       </div>
+      
+      {/* Mirror Dialog */}
+      <MirrorDialog 
+        isOpen={showMirrorDialog} 
+        onClose={() => setShowMirrorDialog(false)} 
+      />
     </div>
   )
 }

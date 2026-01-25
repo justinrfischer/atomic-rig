@@ -36,16 +36,6 @@ export async function loadSkeletonFromGLB(url: string): Promise<SkeletonData> {
         const boneNames: string[] = []
         let rootBone: string | null = null
         
-        console.log('[SkeletonLoader] GLTF loaded, analyzing scene...')
-        console.log('[SkeletonLoader] Scene children:', gltf.scene.children)
-        
-        // Log all objects in the scene
-        let objectCount = 0
-        gltf.scene.traverse((object: any) => {
-          objectCount++
-          console.log(`[SkeletonLoader] Object ${objectCount}:`, object.type, object.name, 'isBone:', object.isBone, 'isSkinnedMesh:', object.isSkinnedMesh)
-        })
-        
         // Find skeleton - check for SkinnedMesh first (Mixamo exports)
         let foundSkeleton = false
         gltf.scene.traverse((object: any) => {
@@ -97,7 +87,6 @@ export async function loadSkeletonFromGLB(url: string): Promise<SkeletonData> {
         
         // Fallback: Look for Armature and treat all children as bones (common in exported GLBs)
         if (!foundSkeleton) {
-          console.log('[SkeletonLoader] No SkinnedMesh found, looking for Armature structure...')
           gltf.scene.traverse((object) => {
             // Look for "Armature" object or similar parent container
             if (object.name === 'Armature' || object.type === 'Object3D') {

@@ -45,6 +45,11 @@ const shortcuts: Shortcut[] = [
     category: "Edit Operations",
   },
   {
+    keys: ["Ctrl", "M"],
+    description: "Mirror bits left/right",
+    category: "Edit Operations",
+  },
+  {
     keys: ["W"],
     description: "Switch to translate mode",
     category: "Editor Controls",

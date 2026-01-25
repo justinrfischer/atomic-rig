@@ -70,10 +70,6 @@ export default function Skeleton({
   // Get bone names from skeleton data
   const boneNames = skeletonData.boneNames
   
-  console.log('[Skeleton.tsx] Rendering skeleton with', boneNames.length, 'bones')
-  console.log('[Skeleton.tsx] First 5 bones:', boneNames.slice(0, 5))
-  console.log('[Skeleton.tsx] Sample bone data:', skeletonData.bones[boneNames[0]])
-  
   // Get joint ID of selected instance
   const selectedJointId = selectedInstanceId 
     ? placedBits.find(b => b.id === selectedInstanceId)?.jointId 
@@ -115,11 +111,6 @@ export default function Skeleton({
   
   const getEmissiveIntensity = (boneId: string) => {
     return (boneId === hoveredJointId || boneId === selectedJointId) ? 1.2 : 0
-  }
-  
-  // Log GLB loading
-  if (gltf) {
-    console.log('[Skeleton.tsx] GLB loaded, scene:', gltf.scene, 'children:', gltf.scene.children.length)
   }
   
   return (

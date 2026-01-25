@@ -123,6 +123,10 @@ interface AvatarStore {
   // Utilities
   getBitsByJoint: (jointId: string) => BitInstance[]  // jointId is actually bone name
   clearAvatar: () => void
+  
+  // Actions - Mirror (NEW)
+  mirrorBit: (bitId: string, direction: 'leftToRight' | 'rightToLeft', duplicate?: boolean) => void
+  mirrorAllBits: (direction: 'leftToRight' | 'rightToLeft', duplicate?: boolean, onlyExisting?: boolean) => void
 }
 
 /**
@@ -508,5 +512,168 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         'Cleared all bits'
       )
     }))
+  },
+  
+  // Mirror Actions
+  mirrorBit: (bitId: string, direction: 'leftToRight' | 'rightToLeft', duplicate: boolean = false) => {
+    const state = get()
+    const beforeState = state.placedBits
+    
+    const bit = beforeState.find(b => b.id === bitId)
+    if (!bit) return
+    
+    const mirroredBit = mirrorBitInstance(bit, direction)
+    
+    let afterState: BitInstance[]
+    if (duplicate) {
+      // Check if a bit with the same bitId already exists on the target bone
+      const existingBitOnTargetBone = beforeState.find(
+        b => b.bitId === bit.bitId && b.jointId === mirroredBit.jointId
+      )
+      
+      if (existingBitOnTargetBone) {
+        // Update existing bit's transform
+        afterState = beforeState.map(b => 
+          b.id === existingBitOnTargetBone.id 
+            ? { ...b, transform: mirroredBit.transform }
+            : b
+        )
+      } else {
+        // Add new mirrored bit
+        afterState = [...beforeState, { ...mirroredBit, id: uuidv4() }]
+      }
+    } else {
+      // Replace original with mirrored version
+      afterState = beforeState.map(b => b.id === bitId ? mirroredBit : b)
+    }
+    
+    set((state) => ({
+      placedBits: afterState,
+      isDirty: true,
+      history: recordAction(
+        state.history,
+        'updatePosition',
+        beforeState,
+        afterState,
+        `${duplicate ? 'Duplicate & mirror' : 'Mirror'} bit ${direction === 'leftToRight' ? 'L→R' : 'R→L'}`
+      )
+    }))
+  },
+  
+  mirrorAllBits: (direction: 'leftToRight' | 'rightToLeft', duplicate: boolean = false, onlyExisting: boolean = false) => {
+    const state = get()
+    const beforeState = state.placedBits
+    
+    let afterState: BitInstance[]
+    if (duplicate) {
+      // Create a map of target bone -> existing bits
+      const targetBoneMap = new Map<string, BitInstance[]>()
+      beforeState.forEach(bit => {
+        if (!targetBoneMap.has(bit.jointId)) {
+          targetBoneMap.set(bit.jointId, [])
+        }
+        targetBoneMap.get(bit.jointId)!.push(bit)
+      })
+      
+      // Process bits to mirror (only those that have valid opposite bones)
+      const bitsToProcess = beforeState.filter(bit => {
+        const oppositeBone = swapBoneName(bit.jointId, direction)
+        // Only process if bone actually changes (has a valid opposite)
+        if (oppositeBone === bit.jointId) return false
+        // If onlyExisting is true, already filtered above
+        return true
+      })
+      
+      const updates: BitInstance[] = []
+      const newBits: BitInstance[] = []
+      
+      bitsToProcess.forEach(bit => {
+        const mirroredBit = mirrorBitInstance(bit, direction)
+        
+        // Check if a bit with the same bitId already exists on target bone
+        const existingBitsOnTarget = targetBoneMap.get(mirroredBit.jointId) || []
+        const existingMatch = existingBitsOnTarget.find(b => b.bitId === bit.bitId)
+        
+        if (existingMatch) {
+          // Update existing bit
+          updates.push({ ...existingMatch, transform: mirroredBit.transform })
+        } else {
+          // Create new bit
+          newBits.push({ ...mirroredBit, id: uuidv4() })
+        }
+      })
+      
+      // Apply updates and add new bits
+      afterState = beforeState.map(bit => {
+        const update = updates.find(u => u.id === bit.id)
+        return update || bit
+      })
+      afterState = [...afterState, ...newBits]
+    } else {
+      // Move bits to opposite side (only those with valid opposite bones)
+      const bitsToMirror = beforeState.filter(bit => {
+        const oppositeBone = swapBoneName(bit.jointId, direction)
+        // Only mirror if bone actually changes
+        return oppositeBone !== bit.jointId
+      })
+      
+      const bitsToKeep = beforeState.filter(bit => {
+        const oppositeBone = swapBoneName(bit.jointId, direction)
+        // Keep if bone doesn't change (center bones or wrong direction)
+        return oppositeBone === bit.jointId
+      })
+      
+      const mirroredBits = bitsToMirror.map(bit => mirrorBitInstance(bit, direction))
+      afterState = [...mirroredBits, ...bitsToKeep]
+    }
+    
+    set((state) => ({
+      placedBits: afterState,
+      isDirty: true,
+      history: recordAction(
+        state.history,
+        'updatePosition',
+        beforeState,
+        afterState,
+        `${duplicate ? 'Duplicate & mirror' : 'Mirror'} all bits ${direction === 'leftToRight' ? 'L→R' : 'R→L'}`
+      )
+    }))
   }
 }))
+
+/**
+ * Helper function to mirror a bit instance
+ */
+function mirrorBitInstance(bit: BitInstance, direction: 'leftToRight' | 'rightToLeft'): BitInstance {
+  const swappedBone = swapBoneName(bit.jointId, direction)
+  
+  return {
+    ...bit,
+    jointId: swappedBone,
+    transform: {
+      position: [-bit.transform.position[0], bit.transform.position[1], bit.transform.position[2]],
+      rotation: [-bit.transform.rotation[0], -bit.transform.rotation[1], -bit.transform.rotation[2]],
+      scale: [-bit.transform.scale[0], bit.transform.scale[1], bit.transform.scale[2]]
+    }
+  }
+}
+
+/**
+ * Helper function to swap Left/Right in bone names
+ */
+function swapBoneName(boneName: string, direction: 'leftToRight' | 'rightToLeft'): string {
+  if (direction === 'leftToRight') {
+    // Only swap if it's a Left bone
+    if (boneName.startsWith('Left')) {
+      return boneName.replace('Left', 'Right')
+    }
+  } else {
+    // Only swap if it's a Right bone
+    if (boneName.startsWith('Right')) {
+      return boneName.replace('Right', 'Left')
+    }
+  }
+  
+  // If no Left/Right prefix, or wrong direction, return unchanged
+  return boneName
+}
