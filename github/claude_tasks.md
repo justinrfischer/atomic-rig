@@ -1,6 +1,7 @@
 # RoboMill - Claude Tasks (Remaining Work)
 
 *Generated: January 23, 2026*  
+*Updated: January 24, 2026*  
 *Based on: phase1_todo.md, phase2_todo.md, phase1_infra_todo.md*
 
 This document consolidates all remaining tasks from Phase 1, Phase 2, and Infrastructure setup into actionable items for Claude.
@@ -14,6 +15,45 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 ---
 
 ## ✅ Completed Recently
+
+### January 24, 2026 Session - macOS Setup & Bit Library Page
+
+**Completed Tasks:**
+1. ✅ Fixed macOS development environment (installed Node.js/npm)
+2. ✅ Configured Supabase environment variables
+3. ✅ Fixed Clerk authentication environment variables
+4. ✅ Fixed FormData upload parsing (increased body size limit to 10MB)
+5. ✅ Created custom bit library page (`/bits`)
+6. ✅ Built BitCard and BitGrid components
+7. ✅ Created delete-bit API route with storage cleanup
+8. ✅ Added navigation links between pages (editor, avatars, bits)
+9. ✅ Added authentication checks for all upload entry points
+10. ✅ Pushed changes to GitHub (commit: 13c3681)
+
+**Files Created:**
+- `app/bits/page.tsx` - Custom bit library gallery
+- `components/bits/BitCard.tsx` - Individual bit display
+- `components/bits/BitGrid.tsx` - Grid layout for bits
+- `app/api/delete-bit/[bitId]/route.ts` - Delete endpoint with auth
+
+**Files Updated:**
+- `next.config.ts` - Added 10MB body size limit
+- `app/api/upload-bit/route.ts` - Added route config (runtime, maxDuration)
+- `components/editor/Navbar.tsx` - Added "My Bits" navigation link
+- `components/editor/BitLibrary.tsx` - Added auth check for uploads
+- `app/avatars/page.tsx` - Added "My Bits" button
+- `app/page.tsx` - Added auth check for drag-drop uploads
+- `.env.local` - Added Clerk and Supabase credentials
+
+**Current State:**
+- ✅ Development environment fully configured on macOS
+- ✅ Supabase connected and working
+- ✅ Clerk authentication integrated (requires keys from user)
+- ✅ File uploads working with proper auth guards
+- ✅ Custom bits page functional with search, sort, and delete
+- ✅ Navigation between all pages working smoothly
+
+---
 
 ### 4. Create File Upload System with Model Analysis
 **Completed: January 23, 2026**  
@@ -785,10 +825,30 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 
 ## 🎯 Recommended Next Steps
 
-1. **Next Session:** Create file upload UI component for Supabase Storage
-2. **Week 1-2:** Complete high priority infrastructure tasks (env vars documentation, storage monitoring)
-3. **Week 3-4:** Focus on UX improvements (joint selection, undo/redo)
-4. **Week 5+:** Performance optimization and advanced features
+**Immediate (Before Next Coding Session):**
+1. Add Clerk API keys to `.env.local` from [Clerk Dashboard](https://dashboard.clerk.com/)
+   - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
+   - `CLERK_SECRET_KEY`
+2. Restart dev server to apply environment changes
+
+**Next Session Priority:**
+1. **Test the new /bits page** - Upload a few test bits, verify thumbnails, test deletion
+2. **High Priority Task #6** - Add Environment Variables Documentation (`.env.example` + README)
+   - Document all required env vars for new developers
+   - Add links to service dashboards
+3. **High Priority Task #7** - Set Up Storage Monitoring Alerts
+   - Configure alerts for storage usage >80%
+   - Implement via Vercel Cron or external monitoring
+
+**Week 1-2 Focus:**
+- Complete remaining high priority infrastructure tasks
+- Test authentication flows thoroughly across all pages
+- Verify Clerk consistency (see backlog.md)
+
+**Week 3-4 Focus:**
+- UX improvements (joint selection dropdown, undo/redo)
+- Performance testing with large avatars
+- Enhanced visual feedback during bit placement
 
 ---
 

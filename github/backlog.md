@@ -4,6 +4,56 @@ Tasks to complete when time permits.
 
 ---
 
+## Ensure Clerk Authentication Consistency Across All Pages
+
+**Priority:** Medium  
+**Estimated Time:** 30 minutes  
+**Dependencies:** Clerk integration working
+
+### Description:
+
+Verify that all pages requiring authentication properly check user state and handle unauthenticated users consistently. Currently auth checks are added to upload flows, but other protected features may need similar guards.
+
+### Pages to Review:
+
+1. **Homepage (`/`)** - Editor page
+   - ✅ Upload bits via drag-drop (auth check added)
+   - Check if saving avatars requires auth
+   - Check if exporting requires auth
+
+2. **Avatars Page (`/avatars`)** - Gallery page
+   - Check if viewing saved avatars requires auth
+   - Check if editing/deleting avatars requires auth
+   - Consider: should guests be able to view but not modify?
+
+3. **Bits Page (`/bits`)** - Custom bits library
+   - ✅ Upload bits (auth check added)
+   - ✅ Delete bits (API route has auth)
+   - Check if viewing requires auth or show empty state for guests
+
+4. **API Routes**
+   - ✅ `/api/upload-bit` - has auth check
+   - ✅ `/api/delete-bit/[bitId]` - has auth check
+   - `/api/user-bits` - verify auth handling
+   - Other routes as needed
+
+### Consistency Checklist:
+
+- [ ] All upload/modify actions show consistent "Sign in required" message
+- [ ] Guest users see helpful messaging about what they can do vs what requires auth
+- [ ] Navigation links work for both guests and authenticated users
+- [ ] Error boundaries handle auth errors gracefully
+- [ ] Loading states while checking auth are handled smoothly
+
+### Implementation Notes:
+
+- Use `useUser()` hook from `@clerk/nextjs` consistently
+- Use same toast pattern: `toast.error('Sign in required', { description: 'Please sign in to...' })`
+- Consider showing sign-in button in toasts for better UX
+- Document which features are guest-accessible vs auth-required
+
+---
+
 ## Sentry Alert Configuration
 
 **Priority:** Medium  

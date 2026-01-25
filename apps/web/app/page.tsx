@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'next/navigation'
+import { useUser } from '@clerk/nextjs'
 import Navbar from '@/components/editor/Navbar'
 import BitLibrary from '@/components/editor/BitLibrary'
 import PropertiesPanel from '@/components/editor/PropertiesPanel'
@@ -17,6 +18,7 @@ import { loadAvatarFromCollection } from '@/lib/avatarCollection'
 
 function EditorContent() {
   const searchParams = useSearchParams()
+  const { isSignedIn } = useUser()
   const isDirty = useAvatarStore((state) => state.isDirty)
   
   const [isDragging, setIsDragging] = useState(false)
@@ -181,6 +183,12 @@ function EditorContent() {
     // Check if it's a .glb file (bit upload)
     const glbFile = files.find(f => f.name.toLowerCase().endsWith('.glb'))
     if (glbFile) {
+      if (!isSignedIn) {
+        toast.error('Sign in required', {
+          description: 'Please sign in to upload custom bits'
+        })
+        return
+      }
       setPendingBitFile(glbFile)
       setShowBitUploadModal(true)
       return

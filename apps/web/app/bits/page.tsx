@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useUser } from "@clerk/nextjs";
 import { BitGrid } from "@/components/bits/BitGrid";
 import { loadUserBitsClient, type BitDefinition } from "@/lib/bitCatalog";
 import { toast } from "sonner";
@@ -9,6 +10,7 @@ import BitUploadModal from "@/components/editor/BitUploadModal";
 
 export default function BitsPage() {
   const router = useRouter();
+  const { isSignedIn } = useUser();
   const [bits, setBits] = useState<BitDefinition[]>([]);
   const [sortBy, setSortBy] = useState<"name" | "category">("name");
   const [searchTerm, setSearchTerm] = useState("");
@@ -74,6 +76,16 @@ export default function BitsPage() {
     setShowUploadModal(false);
   };
 
+  const handleUploadClick = () => {
+    if (!isSignedIn) {
+      toast.error('Sign in required', {
+        description: 'Please sign in to upload custom bits'
+      });
+      return;
+    }
+    setShowUploadModal(true);
+  };
+
   const handleSortChange = (newSort: typeof sortBy) => {
     setSortBy(newSort);
     localStorage.setItem("robomill_bits_sort_preference", newSort);
@@ -135,7 +147,7 @@ export default function BitsPage() {
                 <h1 className="text-3xl font-bold">My Bit Library</h1>
               </div>
               <button
-                onClick={() => setShowUploadModal(true)}
+                onClick={handleUploadClick}
                 className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-colors flex items-center gap-2"
               >
                 <svg
@@ -220,7 +232,7 @@ export default function BitsPage() {
               </p>
               {!searchTerm && (
                 <button
-                  onClick={() => setShowUploadModal(true)}
+                  onClick={handleUploadClick}
                   className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-medium transition-colors flex items-center gap-2 text-lg"
                 >
                   <svg
