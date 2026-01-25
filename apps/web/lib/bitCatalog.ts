@@ -7,13 +7,14 @@
 
 import { JointType } from './skeleton'
 import { supabase } from './supabase'
+import { AttachmentType } from '@/lib/skeletonMapping'
 
 export interface BitDefinition {
   id: string
   name: string
   modelPath: string
   category: 'foundation' | 'joints' | 'plating' | 'specialized' | 'details' | string
-  attachmentType: JointType | 'any'
+  attachmentType: AttachmentType
   description: string
   thumbnailPath?: string
   tags?: string[]
@@ -55,7 +56,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
     modelPath: '/models/bits/BoomBox.glb',
     thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/boombox.jpg`,
     category: 'foundation',
-    attachmentType: 'spine',
+    attachmentType: 'torso',
     description: 'Temporary torso bit (sample model)'
   },
   
@@ -65,7 +66,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
     modelPath: '/models/bits/BarramundiFish.glb',
     thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/barramundi-fish.jpg`,
     category: 'foundation',
-    attachmentType: 'knee',
+    attachmentType: 'leg',
     description: 'Temporary leg bit (sample model)'
   },
   
@@ -75,7 +76,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
     modelPath: '/models/bits/WaterBottle.glb',
     thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/water-bottle.jpg`,
     category: 'foundation',
-    attachmentType: 'elbow',
+    attachmentType: 'arm',
     description: 'Temporary arm bit (sample model)'
   },
   
@@ -150,7 +151,7 @@ export function getBitsByCategory(category: BitDefinition['category']): BitDefin
 /**
  * Get bits by attachment type
  */
-export function getBitsByAttachmentType(attachmentType: JointType | 'any'): BitDefinition[] {
+export function getBitsByAttachmentType(attachmentType: AttachmentType): BitDefinition[] {
   return getAllBits().filter(bit => 
     bit.attachmentType === attachmentType || bit.attachmentType === 'any'
   )

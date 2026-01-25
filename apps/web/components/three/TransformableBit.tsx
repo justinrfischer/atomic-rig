@@ -6,7 +6,7 @@ import { ThreeEvent, useThree } from '@react-three/fiber'
 import { useAvatarStore, type BitInstance } from '@/lib/avatarStore'
 import { getBit } from '@/lib/bitCatalog'
 import { getMaterial } from '@/lib/materials'
-import { getJoint, BipedalSkeletonV1 } from '@/lib/skeleton'
+import { getBone } from '@/lib/skeleton'
 import BitModel from './BitModel'
 import type { Group, Vector3 } from 'three'
 import type { TransformControls as TransformControlsImpl } from 'three-stdlib'
@@ -30,17 +30,17 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const endTransform = useAvatarStore((state) => state.endTransform)
   
   const bit = getBit(instance.bitId)
-  const joint = getJoint(BipedalSkeletonV1, instance.jointId)
+  const bone = getBone(instance.jointId)
   const material = getMaterial(instance.material.materialId)
   
   const isSelected = selectedInstanceId === instance.id
   
-  // Calculate final position (joint position + custom offset)
-  const jointPos = joint?.position as Vector3 | undefined
-  const finalPosition: [number, number, number] = jointPos ? [
-    jointPos.x + instance.transform.position[0],
-    jointPos.y + instance.transform.position[1],
-    jointPos.z + instance.transform.position[2]
+  // Calculate final position (bone position + custom offset)
+  const bonePos = bone?.position as Vector3 | undefined
+  const finalPosition: [number, number, number] = bonePos ? [
+    bonePos.x + instance.transform.position[0],
+    bonePos.y + instance.transform.position[1],
+    bonePos.z + instance.transform.position[2]
   ] : instance.transform.position
   
   // Handle transform changes
@@ -50,18 +50,18 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     const controls = transformRef.current
     
     const handleChange = () => {
-      if (!groupRef.current || !joint) return
+      if (!groupRef.current || !bone) return
       
       const position = groupRef.current.position
       const rotation = groupRef.current.rotation
       const scale = groupRef.current.scale
-      const jointPos = joint.position as Vector3
+      const bonePos = bone.position as Vector3
       
-      // Calculate position offset from joint
+      // Calculate position offset from bone
       const positionOffset: [number, number, number] = [
-        position.x - jointPos.x,
-        position.y - jointPos.y,
-        position.z - jointPos.z
+        position.x - bonePos.x,
+        position.y - bonePos.y,
+        position.z - bonePos.z
       ]
       
       updateBitPosition(instance.id, positionOffset)
@@ -95,7 +95,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       // @ts-expect-error - TransformControls types don't include dragging-changed event
       controls.removeEventListener('dragging-changed', handleDraggingChanged)
     }
-  }, [instance.id, joint, updateBitPosition, updateBitRotation, updateBitScale, startTransform, endTransform, scene])
+  }, [instance.id, bone, updateBitPosition, updateBitRotation, updateBitScale, startTransform, endTransform, scene])
   
   // Handle click to select
   const handleClick = (e: ThreeEvent<PointerEvent>) => {
@@ -103,7 +103,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     selectInstance(instance.id)
   }
   
-  if (!bit || !joint) return null
+  if (!bit || !bone) return null
   
   return (
     <>

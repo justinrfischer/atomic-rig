@@ -3,7 +3,7 @@
 import { getAllMaterials, getMaterialsByCategory } from '@/lib/materials'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { getBit } from '@/lib/bitCatalog'
-import { getJoint, BipedalSkeletonV1 } from '@/lib/skeleton'
+import { getBone } from '@/lib/skeleton'
 
 export default function PropertiesPanel() {
   const { 
@@ -52,7 +52,7 @@ export default function PropertiesPanel() {
             <div className="space-y-2">
               {placedBits.map((instance) => {
                 const bit = getBit(instance.bitId)
-                const joint = getJoint(BipedalSkeletonV1, instance.jointId)
+                const joint = getBone(instance.jointId)
                 if (!bit || !joint) return null
                 
                 return (

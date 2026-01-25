@@ -15,7 +15,7 @@ import {
 } from './avatarSchema'
 import { type BitInstance } from './avatarStore'
 import { useAvatarStore } from './avatarStore'
-import { getJoint, BipedalSkeletonV1 } from './skeleton'
+import { getBone } from './skeleton'
 import { getBit } from './bitCatalog'
 
 /**
@@ -152,7 +152,7 @@ export function hydrateStore(avatar: Avatar): {
     }
     
     // Check if joint exists in skeleton
-    const joint = getJoint(BipedalSkeletonV1, bit.jointId)
+    const joint = getBone(bit.jointId)
     if (!joint) {
       invalidJoints.push(bit.jointId)
       warnings.push(`Joint "${bit.jointId}" not found in skeleton (bit will be skipped)`)
@@ -301,7 +301,7 @@ export function validateAvatarJSON(json: string): {
         missingBits.push(bit.bitId)
       }
       
-      const joint = getJoint(BipedalSkeletonV1, bit.jointId)
+      const joint = getBone(bit.jointId)
       if (!joint) {
         invalidJoints.push(bit.jointId)
       }

@@ -24,7 +24,7 @@ import {
  * Runtime format (matches schema for consistency)
  */
 export interface Transform {
-  position: [number, number, number] // X, Y, Z position (currently derived from joint, will be customizable)
+  position: [number, number, number] // X, Y, Z position (derived from bone position, customizable)
   rotation: [number, number, number] // X, Y, Z rotation in radians
   scale: [number, number, number]    // X, Y, Z scale multipliers
 }
@@ -41,7 +41,7 @@ export interface Material {
 }
 
 /**
- * BitInstance - A bit placed on the avatar at a specific joint
+ * BitInstance - A bit placed on the avatar at a specific bone
  * Runtime format (used by Zustand store)
  * 
  * Note: This now matches the schema format for easier serialization
@@ -49,7 +49,7 @@ export interface Material {
 export interface BitInstance {
   id: string              // Unique instance ID (UUID)
   bitId: string          // Reference to BitDefinition.id in catalog
-  jointId: string        // Joint this bit is attached to
+  jointId: string        // Bone name this bit is attached to (kept as 'jointId' for schema compatibility)
   transform: Transform   // Position, rotation, scale
   material: Material     // Material properties and overrides
 }
@@ -67,7 +67,7 @@ interface AvatarStore {
   placedBits: BitInstance[]           // All bits placed on the avatar
   selectedBitId: string | null        // Bit selected for placement mode (null = not in placement mode)
   selectedInstanceId: string | null   // Instance ID of currently selected placed bit in UI
-  hoveredJointId: string | null       // Joint currently hovered (for visual feedback)
+  hoveredJointId: string | null       // Bone name currently hovered (for visual feedback)
   transformMode: TransformMode        // Current transform control mode
   
   // Avatar-Level State (NEW for Phase 2)
@@ -90,7 +90,7 @@ interface AvatarStore {
   cancelPlacement: () => void
   
   // Actions - Bit Management
-  placeBit: (bitId: string, jointId: string) => void
+  placeBit: (bitId: string, jointId: string) => void  // jointId is actually bone name
   removeBit: (instanceId: string) => void
   updateBitMaterial: (instanceId: string, materialId: string) => void
   updateBitPosition: (instanceId: string, position: [number, number, number]) => void
@@ -107,7 +107,7 @@ interface AvatarStore {
   
   // Actions - Selection
   selectInstance: (instanceId: string | null) => void
-  setHoveredJoint: (jointId: string | null) => void
+  setHoveredJoint: (jointId: string | null) => void  // jointId is actually bone name
   setTransformMode: (mode: TransformMode) => void
   
   // Actions - History (NEW for undo/redo)
@@ -121,7 +121,7 @@ interface AvatarStore {
   endTransform: () => void
   
   // Utilities
-  getBitsByJoint: (jointId: string) => BitInstance[]
+  getBitsByJoint: (jointId: string) => BitInstance[]  // jointId is actually bone name
   clearAvatar: () => void
 }
 
@@ -177,7 +177,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       bitId,
       jointId,
       transform: {
-        position: [0, 0, 0],  // Will be calculated from joint position
+        position: [0, 0, 0],  // Will be calculated from bone position
         rotation: [0, 0, 0],
         scale: [1.0, 1.0, 1.0]
       },
@@ -208,7 +208,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         'placeBit',
         beforeState,
         afterState,
-        `Placed bit "${bitId}" on joint "${jointId}"`
+        `Placed bit "${bitId}" on bone "${jointId}"`
       )
     }))
   },

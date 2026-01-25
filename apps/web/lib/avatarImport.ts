@@ -7,7 +7,7 @@
 import type { Avatar } from './avatarSchema'
 import { deserializeAvatar } from './avatarSerializer'
 import { getBit } from './bitCatalog'
-import { getJoint, BipedalSkeletonV1 } from './skeleton'
+import { getBone } from './skeleton'
 
 /**
  * Validation result with detailed error information
@@ -107,7 +107,7 @@ export function validateImportedAvatar(avatar: Avatar): ValidationResult {
     }
     
     // Check if joint exists in skeleton
-    const joint = getJoint(BipedalSkeletonV1, bit.jointId)
+    const joint = getBone(bit.jointId)
     if (!joint) {
       invalidJoints.push(bit.jointId)
       warnings.push(`Joint "${bit.jointId}" not found in skeleton`)
