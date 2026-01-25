@@ -33,6 +33,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
     id: 'damaged-helmet',
     name: 'Damaged Helmet',
     modelPath: '/models/bits/DamagedHelmet.glb',
+    thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/damaged-helmet.jpg`,
     category: 'foundation',
     attachmentType: 'head',
     description: 'Temporary head bit (sample model)'
@@ -42,6 +43,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
     id: 'materials-shoe',
     name: 'Materials Shoe',
     modelPath: '/models/bits/MaterialsVariantsShoe.glb',
+    thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/materials-shoe.jpg`,
     category: 'foundation',
     attachmentType: 'foot',
     description: 'Temporary foot bit (sample model)'
@@ -51,6 +53,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
     id: 'boombox',
     name: 'BoomBox',
     modelPath: '/models/bits/BoomBox.glb',
+    thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/boombox.jpg`,
     category: 'foundation',
     attachmentType: 'spine',
     description: 'Temporary torso bit (sample model)'
@@ -60,6 +63,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
     id: 'barramundi-fish',
     name: 'Barramundi Fish',
     modelPath: '/models/bits/BarramundiFish.glb',
+    thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/barramundi-fish.jpg`,
     category: 'foundation',
     attachmentType: 'knee',
     description: 'Temporary leg bit (sample model)'
@@ -69,6 +73,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
     id: 'water-bottle',
     name: 'Water Bottle',
     modelPath: '/models/bits/WaterBottle.glb',
+    thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/water-bottle.jpg`,
     category: 'foundation',
     attachmentType: 'elbow',
     description: 'Temporary arm bit (sample model)'
@@ -79,6 +84,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
     id: 'avocado',
     name: 'Avocado',
     modelPath: '/models/bits/Avocado.glb',
+    thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/avocado.jpg`,
     category: 'details',
     attachmentType: 'any',
     description: 'Sample detail bit'
@@ -88,6 +94,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
     id: 'sunglasses',
     name: 'Sunglasses',
     modelPath: '/models/bits/SunglassesKhronos.glb',
+    thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/sunglasses.jpg`,
     category: 'details',
     attachmentType: 'head',
     description: 'Sample head accessory'
@@ -97,6 +104,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
     id: 'rigged-figure',
     name: 'Rigged Figure',
     modelPath: '/models/bits/RiggedFigure.glb',
+    thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/rigged-figure.jpg`,
     category: 'specialized',
     attachmentType: 'any',
     description: 'Sample rigged model'
@@ -106,6 +114,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
     id: 'car-paint',
     name: 'Car Paint',
     modelPath: '/models/bits/ClearCoatCarPaint.glb',
+    thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/car-paint.jpg`,
     category: 'plating',
     attachmentType: 'any',
     description: 'Sample material test'

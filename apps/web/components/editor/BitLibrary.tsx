@@ -107,26 +107,23 @@ export default function BitLibrary() {
               <div
                 key={bit.id}
                 onClick={() => handleBitClick(bit)}
-                className={`aspect-square bg-gray-800 rounded border cursor-pointer transition-colors flex flex-col items-center justify-center p-2 relative ${
+                className={`aspect-square bg-gray-800 rounded border cursor-pointer transition-colors flex items-center justify-center overflow-hidden relative ${
                   selectedBitId === bit.id
                     ? 'border-blue-500 bg-blue-900/20'
                     : 'border-gray-700 hover:border-blue-500'
                 }`}
-                title={bit.description}
+                title={bit.name}
               >
                 {/* Thumbnail or placeholder */}
-                <div className="w-12 h-12 bg-gray-700 rounded mb-2 flex items-center justify-center overflow-hidden">
-                  {bit.thumbnailPath ? (
-                    <img 
-                      src={bit.thumbnailPath} 
-                      alt={bit.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-2xl">{bit.isCustom ? '🔧' : '📦'}</span>
-                  )}
-                </div>
-                <span className="text-xs text-gray-300 text-center line-clamp-2">{bit.name}</span>
+                {bit.thumbnailPath ? (
+                  <img 
+                    src={bit.thumbnailPath} 
+                    alt={bit.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="text-4xl">{bit.isCustom ? '🔧' : '📦'}</span>
+                )}
               </div>
             ))}
           </div>

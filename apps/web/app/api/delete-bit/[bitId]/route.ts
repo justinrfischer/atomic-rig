@@ -11,7 +11,7 @@ import { getSupabaseAdmin } from '@/lib/supabase'
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { bitId: string } }
+  { params }: { params: Promise<{ bitId: string }> }
 ) {
   try {
     // Get authenticated user
@@ -24,7 +24,7 @@ export async function DELETE(
       )
     }
     
-    const { bitId } = params
+    const { bitId } = await params
     
     if (!bitId) {
       return NextResponse.json(

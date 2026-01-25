@@ -58,14 +58,15 @@ export default function BitsPage() {
         });
 
         if (!response.ok) {
-          throw new Error("Failed to delete bit");
+          const errorData = await response.json();
+          throw new Error(errorData.error || "Failed to delete bit");
         }
 
         setBits((prev) => prev.filter((b) => b.id !== bitId));
         toast.success("Bit deleted");
       } catch (error) {
         console.error("Failed to delete bit:", error);
-        toast.error("Failed to delete bit");
+        toast.error(error instanceof Error ? error.message : "Failed to delete bit");
       }
     }
   };
