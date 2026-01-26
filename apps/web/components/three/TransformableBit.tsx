@@ -53,6 +53,43 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     
     console.log(`\n=== PARENTING BIT ${instance.id} TO BONE ${instance.jointId} ===`)
     
+    // Check if this is a loaded bit (has non-zero local transform already)
+    // vs a newly placed bit (position is at bone, needs conversion)
+    const hasExistingLocalTransform = 
+      instance.transform.position.some(v => Math.abs(v) > 0.001) ||
+      instance.transform.rotation.some(v => Math.abs(v) > 0.001) ||
+      instance.transform.scale.some((v, i) => Math.abs(v - 1.0) > 0.001)
+    
+    if (hasExistingLocalTransform) {
+      console.log('Loading bit with existing local transform:', instance.transform)
+      
+      // This is a loaded bit - use stored local transforms directly
+      groupRef.current.position.set(
+        instance.transform.position[0],
+        instance.transform.position[1],
+        instance.transform.position[2]
+      )
+      groupRef.current.rotation.set(
+        instance.transform.rotation[0],
+        instance.transform.rotation[1],
+        instance.transform.rotation[2]
+      )
+      groupRef.current.scale.set(
+        instance.transform.scale[0],
+        instance.transform.scale[1],
+        instance.transform.scale[2]
+      )
+      
+      // Parent to bone
+      boneObject.add(groupRef.current)
+      setIsParented(true)
+      console.log('=== LOADED BIT PARENTING COMPLETE ===\n')
+      return
+    }
+    
+    // This is a newly placed bit - calculate world-to-local conversion
+    console.log('Calculating world-to-local for newly placed bit')
+    
     // Calculate the intended world position (bone world pos + stored offset)
     const boneWorldPos = bone.position as Vector3
     const intendedWorldX = boneWorldPos.x + instance.transform.position[0]
