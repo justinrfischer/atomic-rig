@@ -1,16 +1,103 @@
 # RoboMill - Claude Tasks (Remaining Work)
 
 *Generated: January 23, 2026*  
-*Updated: January 24, 2026*  
+*Updated: January 26, 2026*  
 *Based on: phase1_todo.md, phase2_todo.md, phase1_infra_todo.md*
 
 This document consolidates all remaining tasks from Phase 1, Phase 2, and Infrastructure setup into actionable items for Claude.
 
 ---
 
+## 🔑 KEY PRINCIPLE: Scene Graph Export Over Runtime Fixes
+
+**IMPORTANT:** All parenting, transforms, and hierarchy manipulations must be done in the Three.js scene graph, NOT as runtime visual fixes. The end goal is to export a GLB file with bits properly parented to bones in the hierarchy. Using `useFrame` to update positions or other runtime tricks won't work because the exported GLB needs the actual parent-child relationships in the scene graph.
+
+**Why this matters:**
+- Users download GLB files with their customized avatars
+- The GLB must contain bits as children of bones
+- Animation and transforms must work in the exported file
+- Runtime positioning tricks don't get exported
+
+---
+
 ## 🔴 Critical Priority (Do Next)
 
-*No critical tasks at this time. Great work!*
+### 1. Simple Animation Playback
+**Priority:** High  
+**Estimated Time:** 4-6 hours  
+**Status:** ✅ COMPLETED (January 26, 2026)
+
+**Overview:**
+Add basic animation playback to bring the skeleton to life, focusing on idle animations. Using FBX animation files from `/Users/greg/Projects/Assets/AnimPack1` (5 idle animations).
+
+**Completed Implementation:**
+- ✅ Created animation system with modular architecture
+- ✅ Copied 5 idle FBX files to public/models/animations/
+- ✅ Created lib/animationLoader.ts with FBXLoader and bone name prefix stripping
+- ✅ Created lib/animationManager.ts with full playback controls
+- ✅ Updated Skeleton.tsx to load FBX animations and initialize mixer
+- ✅ Added animation controls UI to PropertiesPanel.tsx
+- ✅ Fixed bone name mismatch (stripMixamoRigPrefix function)
+- ✅ Updated AnimationMixer to work with scene root (not just SkinnedMesh)
+
+**Testing Required:**
+- Browser verification of animation playback
+- Test all 5 idle animations
+- Verify play/pause and speed controls
+
+---
+
+### 2. Bit Parenting
+**Priority:** High  
+**Estimated Time:** 2-3 hours
+**Status:** ✅ COMPLETED (January 26, 2026)
+
+**Overview:**
+Ensure that each placed bit is properly parented under the selected bone in the scene hierarchy so they follow bone transforms during animation playback.
+
+**Completed Implementation:**
+- ✅ Added boneObjects Map to skeleton.ts to store Three.js Bone references
+- ✅ Created setBoneObjects(), getBoneObject(), clearBoneObjects() functions
+- ✅ Updated Skeleton.tsx to extract and store bone objects from GLTF
+- ✅ Modified TransformableBit.tsx to parent bits directly to bone objects using bone.add()
+- ✅ Converted bit positions from world space to local space relative to parent bone
+- ✅ Updated transform controls to work with local transforms
+- ✅ Bits now follow bone animations automatically through scene hierarchy
+
+**Testing Required:**
+- Place bits on bones and verify they follow during animation
+- Test transform controls still work correctly with parented bits
+- Verify undo/redo works with parented bits
+
+**Files Modified:**
+- `lib/skeleton.ts` - Added bone object storage system
+- `components/three/Skeleton.tsx` - Extract and store bone objects
+- `components/three/TransformableBit.tsx` - Parent bits to bones with local transforms
+
+---
+
+### 3. Remove Import/Export Buttons
+**Priority:** Medium  
+**Estimated Time:** 30 minutes
+
+**Overview:**
+Clean up the UI by removing the import/export JSON functionality buttons from the Navbar.
+
+**Implementation:**
+- Edit `components/editor/Navbar.tsx`
+- Remove export button and `handleExport()` function
+- Remove import button and `handleImport()` function  
+- Remove file input ref for import
+- Clean up related state variables (`isExporting`, `isImporting`)
+- Keep save to collection functionality
+
+**Files to Modify:**
+- `components/editor/Navbar.tsx`
+
+**Testing:**
+- Verify buttons are removed
+- Ensure save functionality still works
+- Check that no console errors appear
 
 ---
 
@@ -339,60 +426,39 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 
 ## 🟡 High Priority (Week 1-2)
 
-### 5. Test and Fix Supabase Storage CORS (If Needed)
+### ✅ 5. Test and Fix Supabase Storage CORS (If Needed)
+**Completed:** January 25, 2026  
 **Context:** CORS may be needed for direct browser uploads  
-**Task:**
-- Test file upload from UI (if it fails with CORS error, continue)
-- If CORS error occurs:
-  - Go to Supabase Dashboard → Storage → Settings
-  - Add allowed origins: `http://localhost:3000`, `https://robo-mill.vercel.app`, `https://*.vercel.app`
-  - Allowed methods: GET, POST, PUT, DELETE
-  - Allowed headers: content-type, authorization, x-client-info
-- Re-test upload
-
-**Note:** Can skip if uploads work through API route without CORS issues
-
-**Reference:** `github/phase1_infra_todo.md` Section 4
+**Status:** ✅ Uploads working fine through API route without CORS issues
 
 ---
 
-### 6. Add Environment Variables Documentation
-**Context:** Many services configured but .env.local not documented  
-**Task:**
-- Update `.env.example` with all current variables:
-  - Supabase (URL, anon key, service role key)
-  - Clerk (publishable key, secret key)
-  - Sentry (DSN, auth token)
-- Add comments explaining each variable
-- Document in README.md:
-  - How to get each API key
-  - Links to service dashboards
-  - Setup instructions for new developers
+### ✅ 6. Add Environment Variables Documentation
+**Completed:** January 25, 2026  
+**Context:** All environment variables documented  
 
-**Files to Update:**
-- `.env.example`
-- `README.md`
+**Completed Work:**
+- ✅ `.env.example` already has comprehensive documentation for all services
+  - Clerk authentication keys with setup links
+  - Supabase database and storage keys with instructions
+  - Cloudflare R2 optional storage keys
+  - Sentry error monitoring keys
+  - Application settings and feature flags
+- ✅ README.md updated with:
+  - Latest keyboard shortcuts (Undo/Redo, Mirror)
+  - Updated features list (65+ Mixamo bones, Undo/Redo, Mirror tool)
+  - Step-by-step setup instructions for each service
+  - Troubleshooting guide for common issues
+- ✅ All services have:
+  - Direct links to signup pages
+  - Dashboard navigation instructions
+  - Clear explanation of what each key does
 
-**Reference:** `github/phase1_infra_todo.md` Section 7
+**Files Updated:**
+- `README.md` - Added new keyboard shortcuts and features
+- `.env.example` - Already comprehensive (no changes needed)
 
 ---
-
-### 7. Set Up Storage Monitoring Alerts
-**Context:** Storage monitor endpoint exists but no active monitoring  
-**Task:**
-- Create cron job or monitoring script to check storage usage
-- Options:
-  - Vercel Cron Jobs (add to `vercel.json`)
-  - External monitoring (UptimeRobot hitting `/api/storage-usage`)
-- Alert when storage >80% (800MB / 1GB)
-- Send notification via email or Discord webhook
-- Update migration docs with alert instructions
-
-**Files to Create:**
-- `vercel.json` (if using Vercel Cron)
-- Or external monitoring setup doc
-
-**Reference:** `github/phase1_infra_todo.md` Section 4, Section 8
 
 ---
 
@@ -435,25 +501,6 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 - `lib/avatarStore.ts`
 - `components/editor/Navbar.tsx`
 - `components/three/Viewport.tsx`
-
----
-
-### 8. Implement Joint Selection UI Dropdown
-**Context:** Can place bits on joints by clicking, but no dropdown selector  
-**Task:**
-- Add joint dropdown in properties panel
-- List all 27 joints organized by type
-- Show joint name and type
-- Clicking joint in dropdown:
-  - Highlights joint in viewport (glow effect)
-  - Updates selected joint for next bit placement
-- Show current selected joint name in UI
-
-**Files to Update:**
-- `components/editor/PropertiesPanel.tsx`
-- `components/three/Skeleton.tsx` (add highlight support)
-
-**Reference:** `github/phase1_todo.md` Section K
 
 ---
 
@@ -710,9 +757,51 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 
 ---
 
+### 22. Set Up Storage Monitoring Alerts
+**Context:** Storage monitor endpoint exists but no active monitoring  
+**Task:**
+- Create cron job or monitoring script to check storage usage
+- Options:
+  - Vercel Cron Jobs (add to `vercel.json`)
+  - External monitoring (UptimeRobot hitting `/api/storage-usage`)
+- Alert when storage >80% (800MB / 1GB)
+- Send notification via email or Discord webhook
+- Update migration docs with alert instructions
+
+**Files to Create:**
+- `vercel.json` (if using Vercel Cron)
+- Or external monitoring setup doc
+
+**Reference:** `github/phase1_infra_todo.md` Section 4, Section 8
+
+**Status:** ⏸️ BACKLOG (Deferred)
+
+---
+
+### 23. Implement Joint Selection UI Dropdown
+**Context:** Can place bits on joints by clicking, but no dropdown selector  
+**Task:**
+- Add joint dropdown in properties panel
+- List all 27 joints organized by type
+- Show joint name and type
+- Clicking joint in dropdown:
+  - Highlights joint in viewport (glow effect)
+  - Updates selected joint for next bit placement
+- Show current selected joint name in UI
+
+**Files to Update:**
+- `components/editor/PropertiesPanel.tsx`
+- `components/three/Skeleton.tsx` (add highlight support)
+
+**Reference:** `github/phase1_todo.md` Section K
+
+**Status:** ⏸️ BACKLOG (Deferred)
+
+---
+
 ## 📝 Documentation Tasks
 
-### 22. Update Infrastructure Documentation
+### 24. Update Infrastructure Documentation
 **Task:**
 - Update `infrastructure_plan.md` with completed services
 - Update `infrastructure_costs.csv` with actual usage
@@ -726,7 +815,7 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 
 ---
 
-### 23. Create Developer Setup Guide
+### 25. Create Developer Setup Guide
 **Task:**
 - Document complete local development setup:
   - Prerequisites (Node.js version, etc.)
@@ -743,7 +832,7 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 
 ---
 
-### 24. Create User Documentation
+### 26. Create User Documentation
 **Task:**
 - Write user guide for avatar creation:
   - How to place bits
@@ -762,7 +851,7 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 
 ## 🔄 Technical Debt
 
-### 25. Fix TypeScript Any Types
+### 27. Fix TypeScript Any Types
 **Task:**
 - Search for `any` types in codebase
 - Replace with proper types
@@ -773,7 +862,7 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 
 ---
 
-### 26. Add Automated Tests
+### 28. Add Automated Tests
 **Task:**
 - Set up Playwright tests for critical flows:
   - Bit placement
@@ -792,7 +881,7 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 
 ---
 
-### 27. Implement Proper Error Boundaries
+### 29. Implement Proper Error Boundaries
 **Task:**
 - Add React Error Boundary components
 - Wrap critical sections:
@@ -849,10 +938,10 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 | Priority | Count | Estimated Hours |
 |----------|-------|-----------------|
 | Critical | 0 | 0 hours |
-| High | 4 | 10-16 hours |
-| Medium | 6 | 30-40 hours |
+| High | 3 | 8-14 hours |
+| Medium | 5 | 25-35 hours |
 | Low | 13 | 40-60 hours |
-| Backlog | 3 | 20-35 hours |
+| Backlog | 5 | 24-39 hours |
 | **Total** | **26** | **~100-150 hours** |
 
 ---
@@ -867,17 +956,13 @@ This document consolidates all remaining tasks from Phase 1, Phase 2, and Infras
 
 **Next Session Priority:**
 1. **Test the new /bits page** - Upload a few test bits, verify thumbnails, test deletion
-2. **High Priority Task #6** - Add Environment Variables Documentation (`.env.example` + README)
-   - Document all required env vars for new developers
-   - Add links to service dashboards
-3. **High Priority Task #7** - Set Up Storage Monitoring Alerts
-   - Configure alerts for storage usage >80%
-   - Implement via Vercel Cron or external monitoring
+2. **High Priority Task #9** - Add Compatible Joint Highlighting
+   - Only show glow for compatible joints when bit is selected
+   - Filter skeleton joint rendering based on selected bit
 
 **Week 1-2 Focus:**
-- Complete remaining high priority infrastructure tasks
+- Complete remaining high priority tasks (compatible joints, performance optimization)
 - Test authentication flows thoroughly across all pages
-- Verify Clerk consistency (see backlog.md)
 
 **Week 3-4 Focus:**
 - UX improvements (joint selection dropdown, undo/redo)

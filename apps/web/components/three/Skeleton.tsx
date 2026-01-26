@@ -1,11 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { initializeSkeleton, getActiveSkeleton, type SkeletonData } from '@/lib/skeleton'
+import { useEffect, useState, useRef } from 'react'
+import { initializeSkeleton, getActiveSkeleton, setBoneObjects, getBoneObject, type SkeletonData } from '@/lib/skeleton'
 import { useAvatarStore } from '@/lib/avatarStore'
-import { Vector3, Quaternion } from 'three'
-import { ThreeEvent, useLoader } from '@react-three/fiber'
+import { Vector3, Quaternion, SkinnedMesh, Object3D, Matrix4 } from 'three'
+import { ThreeEvent, useLoader, useFrame } from '@react-three/fiber'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import * as THREE from 'three'
+import * as AnimationManager from '@/lib/animationManager'
+import { loadAllAnimations } from '@/lib/animationLoader'
 
 interface SkeletonProps {
   visible?: boolean
@@ -36,6 +39,7 @@ export default function Skeleton({
   // State for loaded skeleton data
   const [skeletonData, setSkeletonData] = useState<SkeletonData | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [animationInitialized, setAnimationInitialized] = useState(false)
   
   // Load skeleton on mount
   useEffect(() => {
@@ -43,6 +47,7 @@ export default function Skeleton({
     initializeSkeleton()
       .then((data) => {
         console.log('[Skeleton.tsx] Skeleton loaded successfully:', data.boneNames.length, 'bones')
+        console.log('[Skeleton.tsx] Animations available:', data.animations.length)
         setSkeletonData(data)
         setLoadError(null)
       })
@@ -50,11 +55,158 @@ export default function Skeleton({
         console.error('[Skeleton.tsx] Failed to load skeleton:', error)
         setLoadError(error.message || 'Failed to load skeleton')
       })
+    
+    // Cleanup on unmount
+    return () => {
+      AnimationManager.dispose()
+    }
   }, [])
   
   // Load Mixamo GLB mesh - useLoader cannot be in try-catch
   // Use Suspense boundary in parent component to handle loading states
   const gltf = skeletonData ? useLoader(GLTFLoader, '/models/skeleton/mixamo_skel.glb') : null
+  
+  // Initialize animation system after GLTF is loaded
+  useEffect(() => {
+    if (!gltf || animationInitialized) return
+    
+    console.log('[Skeleton.tsx] Initializing animation system...')
+    console.log('[Skeleton.tsx] GLTF scene structure:', gltf.scene)
+    console.log('[Skeleton.tsx] GLTF scene transform:', {
+      position: gltf.scene.position,
+      rotation: gltf.scene.rotation,
+      scale: gltf.scene.scale,
+      matrixWorld: gltf.scene.matrixWorld
+    })
+    
+    // Log all children to find the actual mesh
+    console.log('[Skeleton.tsx] Scene children:')
+    let armature: THREE.Object3D | null = null
+    gltf.scene.traverse((child: any) => {
+      if (child.isMesh || child.isSkinnedMesh) {
+        console.log('  - Mesh found:', child.name, 'Type:', child.type, 'Transform:', {
+          position: `${child.position.x}, ${child.position.y}, ${child.position.z}`,
+          rotation: `${child.rotation.x}, ${child.rotation.y}, ${child.rotation.z}`,
+          scale: `${child.scale.x}, ${child.scale.y}, ${child.scale.z}`
+        })
+      }
+      if (child.type === 'Object3D' && child.children.length > 0) {
+        console.log('  - Object3D:', child.name, 'Transform:', {
+          position: `${child.position.x}, ${child.position.y}, ${child.position.z}`,
+          rotation: `${child.rotation.x}, ${child.rotation.y}, ${child.rotation.z}`,
+          scale: `${child.scale.x}, ${child.scale.y}, ${child.scale.z}`
+        })
+        // Find and fix Armature rotation
+        if (child.name === 'Armature') {
+          armature = child
+        }
+      }
+    })
+    
+    // Fix Armature orientation
+    if (armature) {
+      console.log('[Skeleton.tsx] Fixing Armature rotation from', armature.rotation.x, 'to 0')
+      armature.rotation.set(0, 0, 0)
+    }
+    
+    // Get all bone objects from the GLTF scene and match with skeletonData bone names
+    const boneObjectMap = new Map()
+    
+    // Traverse the entire scene to find all Bone objects
+    gltf.scene.traverse((object: any) => {
+      // Check if this is a bone by checking if it's in our skeletonData
+      if (skeletonData && skeletonData.bones[object.name]) {
+        console.log('[Skeleton.tsx] Found bone object:', object.name, 'Type:', object.type, 'World pos:', {
+          x: object.position.x,
+          y: object.position.y,
+          z: object.position.z
+        })
+        // Log skeletonData position for comparison
+        const skeletonBone = skeletonData.bones[object.name]
+        console.log('  - SkeletonData position:', skeletonBone.position)
+        boneObjectMap.set(object.name, object)
+      }
+      
+      // Also check for bones with mixamorig prefix
+      if (object.name && object.name.startsWith('mixamorig')) {
+        const strippedName = object.name.replace(/^mixamorig/, '')
+        if (skeletonData && skeletonData.bones[strippedName]) {
+          console.log('[Skeleton.tsx] Found mixamorig bone:', object.name, '-> stripped:', strippedName)
+          // Store both with original and stripped names
+          boneObjectMap.set(object.name, object)
+          boneObjectMap.set(strippedName, object)
+        }
+      }
+    })
+    
+    console.log(`[Skeleton.tsx] Mapped ${boneObjectMap.size} bone objects from GLTF scene`)
+    console.log('[Skeleton.tsx] Bone object keys:', Array.from(boneObjectMap.keys()).slice(0, 10))
+    
+    // Store bone objects synchronously
+    setBoneObjects(boneObjectMap)
+    
+    // Find the root object to attach animations to
+    // Since there's no SkinnedMesh, we'll use the scene root with bones
+    let animationRoot: Object3D | null = null
+    
+    // Try to find SkinnedMesh first
+    gltf.scene.traverse((object: any) => {
+      if (object.isSkinnedMesh && !animationRoot) {
+        animationRoot = object as SkinnedMesh
+        console.log('[Skeleton.tsx] Found SkinnedMesh:', object.name)
+      }
+    })
+    
+    // If no SkinnedMesh, use the scene itself or Armature
+    if (!animationRoot) {
+      gltf.scene.traverse((object: any) => {
+        if (object.name === 'Armature' && !animationRoot) {
+          animationRoot = object
+          console.log('[Skeleton.tsx] Using Armature as animation root')
+        }
+      })
+    }
+    
+    // Fallback to scene root
+    if (!animationRoot) {
+      animationRoot = gltf.scene
+      console.log('[Skeleton.tsx] Using scene root as animation root')
+    }
+    
+    // Load FBX animations asynchronously
+    loadAllAnimations()
+      .then((animations) => {
+        if (animations.length === 0) {
+          console.warn('[Skeleton.tsx] No animations loaded from FBX files')
+          return
+        }
+        
+        console.log(`[Skeleton.tsx] Loaded ${animations.length} FBX animations`)
+        
+        // Initialize animation mixer with loaded animations
+        const success = AnimationManager.initAnimationMixer(animationRoot as any, animations)
+        
+        if (success) {
+          // Auto-play first idle animation
+          const idleAnim = animations.find(a => 
+            a.name.toLowerCase().includes('idle')
+          )
+          const firstAnim = idleAnim || animations[0]
+          
+          console.log('[Skeleton.tsx] Auto-playing animation:', firstAnim.name)
+          AnimationManager.playAnimation(firstAnim.name)
+          setAnimationInitialized(true)
+        }
+      })
+      .catch((error) => {
+        console.error('[Skeleton.tsx] Failed to load FBX animations:', error)
+      })
+  }, [gltf, animationInitialized])
+  
+  // Update animation mixer every frame
+  useFrame((state, delta) => {
+    AnimationManager.updateAnimation(delta)
+  })
   
   if (!visible) return null
   
@@ -115,32 +267,26 @@ export default function Skeleton({
   
   return (
     <group name="skeleton">
-      {/* Note: GLB file only contains bone armature, no mesh geometry */}
-      {/* We render visual elements (spheres and lines) ourselves */}
+      {/* Render the actual skeleton mesh with animations */}
+      {gltf && <primitive object={gltf.scene} />}
       
-      {/* Render bone connections as lines */}
+      {/* Render bone connections as cylinders */}
       {boneNames.map((boneName: string) => {
         const bone = skeletonData.bones[boneName]
         if (!bone || !bone.parent) return null
         
-        const parentBone = skeletonData.bones[bone.parent]
-        if (!parentBone) return null
+        const parentBoneObject = getBoneObject(bone.parent)
+        const childBoneObject = getBoneObject(boneName)
+        if (!parentBoneObject || !childBoneObject) return null
         
         return (
-          <line key={`line-${boneName}`}>
-            <bufferGeometry>
-              <bufferAttribute
-                attach="attributes-position"
-                count={2}
-                array={new Float32Array([
-                  parentBone.position.x, parentBone.position.y, parentBone.position.z,
-                  bone.position.x, bone.position.y, bone.position.z
-                ])}
-                itemSize={3}
-              />
-            </bufferGeometry>
-            <lineBasicMaterial color={boneColor} linewidth={boneThickness} />
-          </line>
+          <BoneConnection
+            key={`connection-${boneName}`}
+            parentBone={parentBoneObject}
+            childBone={childBoneObject}
+            thickness={boneThickness}
+            color={boneColor}
+          />
         )
       })}
       
@@ -149,6 +295,9 @@ export default function Skeleton({
         const bone = skeletonData.bones[boneName]
         if (!bone) return null
         
+        const boneObject = getBoneObject(boneName)
+        if (!boneObject) return null
+        
         // Use half size for hand and finger bones due to density
         const isHandBone = boneName.includes('Hand') || boneName.includes('Thumb') || 
                           boneName.includes('Index') || boneName.includes('Middle') || 
@@ -156,23 +305,157 @@ export default function Skeleton({
         const sphereSize = isHandBone ? jointSize * 0.5 : jointSize
         
         return (
-          <mesh 
-            key={boneName} 
-            position={bone.position}
-            onClick={(e) => handleBoneClick(boneName, e)}
-            onPointerOver={(e) => handleBonePointerOver(boneName, e)}
-            onPointerOut={handleBonePointerOut}
+          <BoneVisualizer
+            key={boneName}
+            boneName={boneName}
+            boneObject={boneObject}
+            sphereSize={sphereSize}
+            color={getBoneColor(boneName)}
+            emissive={getBoneEmissive(boneName)}
+            emissiveIntensity={getEmissiveIntensity(boneName)}
+            onBoneClick={handleBoneClick}
+            onBonePointerOver={handleBonePointerOver}
+            onBonePointerOut={handleBonePointerOut}
             onPointerMissed={() => setHoveredJoint(null)}
-          >
-            <sphereGeometry args={[sphereSize, 16, 16]} />
-            <meshStandardMaterial 
-              color={getBoneColor(boneName)}
-              emissive={getBoneEmissive(boneName)}
-              emissiveIntensity={getEmissiveIntensity(boneName)}
-            />
-          </mesh>
+          />
         )
       })}
     </group>
+  )
+}
+
+// Component to visualize individual bones with proper parenting
+function BoneVisualizer({
+  boneName,
+  boneObject,
+  sphereSize,
+  color,
+  emissive,
+  emissiveIntensity,
+  onBoneClick,
+  onBonePointerOver,
+  onBonePointerOut,
+  onPointerMissed
+}: {
+  boneName: string
+  boneObject: Object3D
+  sphereSize: number
+  color: string
+  emissive: string
+  emissiveIntensity: number
+  onBoneClick: (boneId: string, event: ThreeEvent<MouseEvent>) => void
+  onBonePointerOver: (boneId: string, event: ThreeEvent<PointerEvent>) => void
+  onBonePointerOut: (event: ThreeEvent<PointerEvent>) => void
+  onPointerMissed: () => void
+}) {
+  const meshRef = useRef<THREE.Mesh>(null)
+  
+  useEffect(() => {
+    if (!meshRef.current || !boneObject) return
+    
+    // Parent to bone first
+    boneObject.add(meshRef.current)
+    
+    // Now set transforms in bone's local space
+    boneObject.updateMatrixWorld(true)
+    const boneWorldScale = new THREE.Vector3()
+    boneObject.getWorldScale(boneWorldScale)
+    
+    // Calculate local scale to maintain desired world scale of 1.0
+    // If bone has scale 0.01, we need local scale 100 to get world scale 1.0
+    const localScale = new THREE.Vector3(
+      1.0 / boneWorldScale.x,
+      1.0 / boneWorldScale.y,
+      1.0 / boneWorldScale.z
+    )
+    
+    // Position at bone's origin (local 0,0,0)
+    meshRef.current.position.set(0, 0, 0)
+    meshRef.current.quaternion.identity()
+    meshRef.current.scale.copy(localScale)
+    
+    return () => {
+      if (meshRef.current) {
+        meshRef.current.removeFromParent()
+      }
+    }
+  }, [boneObject])
+  
+  return (
+    <mesh 
+      ref={meshRef}
+      onClick={(e) => onBoneClick(boneName, e)}
+      onPointerOver={(e) => onBonePointerOver(boneName, e)}
+      onPointerOut={onBonePointerOut}
+      onPointerMissed={onPointerMissed}
+    >
+      <sphereGeometry args={[sphereSize, 16, 16]} />
+      <meshStandardMaterial 
+        color={color}
+        emissive={emissive}
+        emissiveIntensity={emissiveIntensity}
+      />
+    </mesh>
+  )
+}
+
+// Component to visualize bone connections with cylinders
+function BoneConnection({
+  parentBone,
+  childBone,
+  thickness,
+  color
+}: {
+  parentBone: Object3D
+  childBone: Object3D
+  thickness: number
+  color: string
+}) {
+  const meshRef = useRef<THREE.Mesh>(null)
+  
+  useEffect(() => {
+    if (!meshRef.current || !parentBone || !childBone) return
+    
+    // Parent cylinder to parent bone
+    parentBone.add(meshRef.current)
+    
+    // Calculate child bone's position in parent bone's local space
+    parentBone.updateMatrixWorld(true)
+    childBone.updateMatrixWorld(true)
+    
+    const childWorldPos = new THREE.Vector3()
+    childBone.getWorldPosition(childWorldPos)
+    
+    // Convert child's world position to parent's local space
+    const childLocalPos = parentBone.worldToLocal(childWorldPos.clone())
+    
+    // Calculate distance and direction
+    const distance = childLocalPos.length()
+    
+    // Position cylinder at midpoint between parent (0,0,0) and child
+    meshRef.current.position.copy(childLocalPos).multiplyScalar(0.5)
+    
+    // Orient cylinder to point from parent to child
+    const direction = childLocalPos.clone().normalize()
+    const up = new THREE.Vector3(0, 1, 0)
+    const quaternion = new THREE.Quaternion()
+    quaternion.setFromUnitVectors(up, direction)
+    meshRef.current.quaternion.copy(quaternion)
+    
+    // Scale cylinder to reach from parent to child
+    meshRef.current.scale.set(1, distance, 1)
+    
+    return () => {
+      if (meshRef.current) {
+        meshRef.current.removeFromParent()
+      }
+    }
+  }, [parentBone, childBone])
+  
+  return (
+    <mesh ref={meshRef}>
+      <cylinderGeometry args={[thickness * 10, thickness * 10, 1, 8]} />
+      <meshStandardMaterial color={color} />
+    </mesh>
   )
 }

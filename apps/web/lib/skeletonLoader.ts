@@ -5,7 +5,7 @@
  */
 
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { Bone, Vector3, Quaternion, Matrix4 } from 'three'
+import { Bone, Vector3, Quaternion, Matrix4, AnimationClip } from 'three'
 
 export interface SkeletonBone {
   name: string
@@ -20,6 +20,7 @@ export interface SkeletonData {
   boneNames: string[]
   rootBone: string | null
   meshUrl: string
+  animations: AnimationClip[]  // Animation clips from GLTF
 }
 
 /**
@@ -193,11 +194,16 @@ export async function loadSkeletonFromGLB(url: string): Promise<SkeletonData> {
         console.log('[SkeletonLoader] Root bone:', rootBone)
         console.log('[SkeletonLoader] All bones:', boneNames.slice(0, 10), boneNames.length > 10 ? `...and ${boneNames.length - 10} more` : '')
         
+        // Extract animations from GLTF
+        const animations = gltf.animations || []
+        console.log(`[SkeletonLoader] Found ${animations.length} animations:`, animations.map(a => a.name))
+        
         resolve({
           bones,
           boneNames,
           rootBone,
-          meshUrl: url
+          meshUrl: url,
+          animations
         })
       },
       undefined,

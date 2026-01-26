@@ -5,7 +5,7 @@
  * that can work with any rigged GLB file (Mixamo, custom, etc.)
  */
 
-import { Vector3, Quaternion } from 'three'
+import { Vector3, Quaternion, Bone as ThreeBone, Object3D } from 'three'
 import { loadSkeletonFromGLB, type SkeletonData, type SkeletonBone } from './skeletonLoader'
 
 // Re-export types
@@ -15,6 +15,12 @@ export type { SkeletonData, SkeletonBone }
  * Current active skeleton
  */
 let activeSkeleton: SkeletonData | null = null
+
+/**
+ * Map of bone names to actual Three.js Bone objects
+ * This allows bits to be parented directly to bones for animation
+ */
+let boneObjects: Map<string, ThreeBone | Object3D> = new Map()
 
 /**
  * Skeleton configuration
@@ -88,6 +94,35 @@ export function hasBone(boneName: string): boolean {
  */
 export function getJoint(_skeletonDef: any, jointId: string): SkeletonBone | null {
   return getBone(jointId)
+}
+
+/**
+ * Set bone objects from loaded GLTF scene
+ * Call this after loading the skeleton mesh to enable bone parenting
+ */
+export function setBoneObjects(bones: Map<string, ThreeBone | Object3D>) {
+  boneObjects = bones
+  console.log(`[Skeleton] Stored ${bones.size} bone object references`)
+  console.log(`[Skeleton] Sample bone names:`, Array.from(bones.keys()).slice(0, 10))
+}
+
+/**
+ * Get Three.js bone object by name
+ * Returns the actual Three.js object that can be used for parenting
+ */
+export function getBoneObject(boneName: string): ThreeBone | Object3D | null {
+  const bone = boneObjects.get(boneName)
+  if (!bone) {
+    console.warn(`[Skeleton] Bone object not found: "${boneName}". Available bones:`, Array.from(boneObjects.keys()).slice(0, 5))
+  }
+  return bone || null
+}
+
+/**
+ * Clear bone object references (cleanup)
+ */
+export function clearBoneObjects() {
+  boneObjects.clear()
 }
 
 // Export types for backward compatibility

@@ -1,9 +1,11 @@
 'use client'
 
+import { useState, useEffect } from 'react'
 import { getAllMaterials, getMaterialsByCategory } from '@/lib/materials'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { getBit } from '@/lib/bitCatalog'
 import { getBone } from '@/lib/skeleton'
+import * as AnimationManager from '@/lib/animationManager'
 
 export default function PropertiesPanel() {
   const { 
@@ -19,6 +21,25 @@ export default function PropertiesPanel() {
   const selectedInstance = placedBits.find(bit => bit.id === selectedInstanceId)
   const materials = getAllMaterials()
   
+  // Animation state
+  const [currentAnimation, setCurrentAnimation] = useState<string | null>(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [playbackSpeed, setPlaybackSpeed] = useState(1.0)
+  const [availableAnimations, setAvailableAnimations] = useState<string[]>([])
+  
+  // Update animation state on user interaction or mount
+  const refreshAnimationState = () => {
+    setAvailableAnimations(AnimationManager.getAvailableAnimations())
+    setCurrentAnimation(AnimationManager.getCurrentAnimation())
+    setIsPlaying(AnimationManager.isPlaying())
+    setPlaybackSpeed(AnimationManager.getPlaybackSpeed())
+  }
+  
+  // Initial load
+  useEffect(() => {
+    refreshAnimationState()
+  }, [])
+  
   const handleMaterialChange = (instanceId: string, materialId: string) => {
     updateBitMaterial(instanceId, materialId)
   }
@@ -29,6 +50,30 @@ export default function PropertiesPanel() {
     }
   }
   
+  const handleAnimationChange = (animName: string) => {
+    AnimationManager.playAnimation(animName)
+    refreshAnimationState()
+  }
+  
+  const handlePlayPause = () => {
+    if (isPlaying) {
+      AnimationManager.pauseAnimation()
+    } else {
+      AnimationManager.resumeAnimation()
+    }
+    refreshAnimationState()
+  }
+  
+  const handleSpeedChange = (speed: number) => {
+    AnimationManager.setPlaybackSpeed(speed)
+    setPlaybackSpeed(speed)
+  }
+  
+  // Refresh state when panel becomes visible (user might interact with it after animations load)
+  const handlePanelFocus = () => {
+    refreshAnimationState()
+  }
+  
   return (
     <aside className="w-64 bg-gray-900 border-l border-gray-800 flex flex-col">
       {/* Header */}
@@ -37,7 +82,69 @@ export default function PropertiesPanel() {
       </div>
       
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-4" onMouseEnter={handlePanelFocus}>
+        
+        {/* Animation Controls Section - Always show */}
+        <div className="mb-6 space-y-3 pb-6 border-b border-gray-800">
+          <h3 className="text-sm font-semibold text-gray-400 uppercase">Animation</h3>
+          
+          {availableAnimations.length === 0 ? (
+            <div className="text-center text-gray-500 py-2">
+              <p className="text-xs">No animations loaded</p>
+              <p className="text-xs mt-1">Skeleton has no embedded animations</p>
+            </div>
+          ) : (
+            <>
+              {/* Animation Selector */}
+              <div className="space-y-2">
+                <label className="text-xs text-gray-500">Select Animation</label>
+                <select
+                  value={currentAnimation || ''}
+                  onChange={(e) => handleAnimationChange(e.target.value)}
+                  className="w-full px-3 py-2 bg-gray-800 text-white text-sm rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
+                >
+                  {availableAnimations.map(anim => (
+                    <option key={anim} value={anim}>{anim}</option>
+                  ))}
+                </select>
+              </div>
+              
+              {/* Play/Pause Button */}
+              <button
+                onClick={handlePlayPause}
+                className={`w-full px-4 py-2 rounded font-medium text-sm transition-colors ${
+                  isPlaying 
+                    ? 'bg-blue-600 hover:bg-blue-700 text-white' 
+                    : 'bg-gray-700 hover:bg-gray-600 text-gray-200'
+                }`}
+              >
+                {isPlaying ? '⏸ Pause' : '▶ Play'}
+              </button>
+              
+              {/* Speed Control */}
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <label className="text-xs text-gray-500">Playback Speed</label>
+                  <span className="text-xs text-gray-400">{playbackSpeed.toFixed(1)}x</span>
+                </div>
+                <input
+                  type="range"
+                  min="0.5"
+                  max="2.0"
+                  step="0.1"
+                  value={playbackSpeed}
+                  onChange={(e) => handleSpeedChange(parseFloat(e.target.value))}
+                  className="w-full"
+                />
+                <div className="flex justify-between text-xs text-gray-600">
+                  <span>0.5x</span>
+                  <span>1.0x</span>
+                  <span>2.0x</span>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
         
         {/* Loaded Bits Section */}
         <div className="space-y-2">
