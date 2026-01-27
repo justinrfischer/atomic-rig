@@ -48,7 +48,7 @@ export default function EditorContent() {
           <BitLibrary />
         </aside>
 
-        <main className="flex-1 relative">
+        <main className="flex-1 relative flex overflow-hidden">
           <Viewport />
         </main>
 
