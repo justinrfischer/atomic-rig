@@ -19,10 +19,22 @@ export async function POST(request: NextRequest) {
     // Get admin client (server-side only)
     const supabaseAdmin = getSupabaseAdmin()
     
+    // Log incoming request metadata for diagnostics
+    try {
+      console.log('[upload-bit API] Request headers:', {
+        contentLength: request.headers.get('content-length'),
+        contentType: request.headers.get('content-type'),
+        origin: request.headers.get('origin')
+      })
+    } catch (e) {
+      console.warn('[upload-bit API] Failed to log request headers', e)
+    }
+
     // 1. Authenticate user
     const { userId } = await auth()
     
     if (!userId) {
+      console.warn('[upload-bit API] Authentication required (no userId)')
       return NextResponse.json(
         { success: false, error: 'Authentication required' },
         { status: 401 }
@@ -40,6 +52,16 @@ export async function POST(request: NextRequest) {
     const preferredJointTypesString = formData.get('preferredJointTypes') as string | null
     const boundingBoxString = formData.get('boundingBox') as string | null
     const vertexCountString = formData.get('vertexCount') as string | null
+
+    console.log('[upload-bit API] Parsed form data:', {
+      hasFile: !!file,
+      fileName: file ? file.name : null,
+      fileSize: file ? file.size : null,
+      hasThumbnail: !!thumbnail,
+      name,
+      category,
+      userId
+    })
     
     // 3. Validate required fields
     if (!file) {
@@ -99,16 +121,29 @@ export async function POST(request: NextRequest) {
     const thumbnailFileName = `${userId}/${timestamp}_${sanitizedFileName.replace('.glb', '.jpg')}`
     
     // 9. Upload model to Supabase Storage
-    const { data: modelData, error: modelError } = await supabaseAdmin.storage
-      .from('user-uploads')
-      .upload(modelFileName, file, {
-        contentType: 'model/gltf-binary',
-        upsert: false
-      })
-    
-    if (modelError) {
+    let modelData, modelError
+    try {
+      const res = await supabaseAdmin.storage
+        .from('user-uploads')
+        .upload(modelFileName, file as File, {
+          contentType: 'model/gltf-binary',
+          upsert: false
+        })
+      modelData = res.data
+      modelError = res.error
+      if (modelError) {
+        console.error('[upload-bit API] Supabase model upload error:', modelError)
+        // Continue to cleanup and return helpful error
+        await supabaseAdmin.storage.from('user-uploads').remove([modelFileName]).catch(() => {})
+        return NextResponse.json(
+          { success: false, error: `Failed to upload model: ${modelError.message}` },
+          { status: 500 }
+        )
+      }
+    } catch (err) {
+      console.error('[upload-bit API] Exception during model upload:', err)
       return NextResponse.json(
-        { success: false, error: `Failed to upload model: ${modelError.message}` },
+        { success: false, error: err instanceof Error ? err.message : String(err) },
         { status: 500 }
       )
     }
@@ -159,10 +194,11 @@ export async function POST(request: NextRequest) {
       .single()
     
     if (dbError) {
+      console.error('[upload-bit API] Database insert error:', dbError)
       // Cleanup: Delete uploaded files if database insert fails
-      await supabaseAdmin.storage.from('user-uploads').remove([modelFileName])
+      await supabaseAdmin.storage.from('user-uploads').remove([modelFileName]).catch(() => {})
       if (thumbnailData) {
-        await supabaseAdmin.storage.from('thumbnails').remove([thumbnailFileName])
+        await supabaseAdmin.storage.from('thumbnails').remove([thumbnailFileName]).catch(() => {})
       }
       
       return NextResponse.json(
