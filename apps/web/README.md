@@ -82,6 +82,10 @@ Edit `.env.local` and configure the following services:
 3. Copy **Publishable Key** → `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
 4. Copy **Secret Key** → `CLERK_SECRET_KEY`
 
+**Notes for deployments (Vercel)**
+- Add the publishable key to your Vercel Project Settings → Environment Variables as `CLERK_PUBLISHABLE_KEY` (set for **Production** and **Preview**). This key is required during build/time for proper prerendering.
+- The app includes a build-time guard that will render without `<ClerkProvider>` if the publishable key is missing to prevent prerender/build failures; set the env var to enable full Clerk functionality.
+
 **Supabase (Database + Storage)** - [Sign up](https://supabase.com)
 1. Create a new project
 2. Go to **Settings** → **API**
