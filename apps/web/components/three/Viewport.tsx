@@ -13,7 +13,7 @@ import { Box3, Vector3, Sphere } from 'three'
 
 // Helper component to handle focus action from within Canvas
 function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
-  orbitControlsRef: React.RefObject<OrbitControlsImpl>
+  orbitControlsRef: React.RefObject<OrbitControlsImpl | null>
   selectedInstanceId: string | null
   placedBits: any[]
 }) {
@@ -396,7 +396,7 @@ export default function Viewport() {
         
         {/* Focus Helper - handles camera focus from keyboard */}
         <FocusHelper 
-          orbitControlsRef={orbitControlsRef}
+          orbitControlsRef={orbitControlsRef as any}
           selectedInstanceId={selectedInstanceId}
           placedBits={placedBits}
         />

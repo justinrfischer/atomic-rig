@@ -29,8 +29,12 @@ export default function BitModel({
   // Load the glTF model
   const { scene } = useGLTF(bit.modelPath)
   
+  console.log('[BitModel] Loading:', { name: bit.name, modelPath: bit.modelPath, sceneLoaded: !!scene })
+  
   // Clone the scene for this instance
   const clonedScene = scene.clone()
+  
+  console.log('[BitModel] Cloned scene:', { children: clonedScene.children.length, position, scale })
   
   // Store original materials for restoration
   const originalMaterials = useRef<Map<Mesh, Material | Material[]>>(new Map())

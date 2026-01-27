@@ -184,9 +184,11 @@ RoboMill-app/
 ## Key Features
 
 - **3D Avatar Editor** - Drag, rotate, scale bits on joints
-- **Joint System** - 27 attachment points (head, torso, limbs, digits)
+- **Joint System** - 65+ Mixamo skeleton bones (full body rigging)
 - **Custom Bit Uploads** - Upload your own .glb models
 - **Material System** - 5 PBR materials (plastic, metal, glass, carbon, rubber)
+- **Undo/Redo** - Full history tracking for all editing actions (50 actions)
+- **Mirror Tool** - Duplicate or move bits across left/right axis
 - **Save/Load** - Browser localStorage + auto-save
 - **Export/Import** - JSON format for sharing
 - **Avatar Gallery** - Browse and manage saved avatars
@@ -194,12 +196,22 @@ RoboMill-app/
 
 ## Keyboard Shortcuts
 
+### Transform Controls
 - **W** - Translate mode
 - **E** - Rotate mode
 - **R** - Scale mode
+
+### View Controls
 - **F** - Focus on selected bit
 - **A** - Frame all bits
+
+### Edit Operations
+- **Ctrl/Cmd + Z** - Undo last action
+- **Ctrl/Cmd + Y** - Redo last undone action
+- **Ctrl/Cmd + M** - Mirror bits left/right
 - **Delete** - Remove selected bit
+
+### File Operations
 - **Ctrl/Cmd + S** - Export avatar JSON
 
 ## Troubleshooting

@@ -20,6 +20,7 @@ export interface BitDefinition {
   tags?: string[]
   preferredJointTypes?: string[]
   isCustom?: boolean
+  vertexCount?: number
   // Future: dimensions, etc.
 }
 
@@ -192,7 +193,7 @@ export async function loadUserBits(): Promise<BitDefinition[]> {
     }
     
     // Transform database rows to BitDefinition format
-    return data.map(row => ({
+    return data.map((row: any) => ({
       id: row.id,
       name: row.name,
       modelPath: row.model_path,
@@ -203,6 +204,7 @@ export async function loadUserBits(): Promise<BitDefinition[]> {
       tags: row.tags || [],
       preferredJointTypes: row.preferred_joint_types || [],
       isCustom: true
+      ,vertexCount: row.vertex_count
     }))
   } catch (error) {
     console.error('Failed to load user bits:', error)

@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
       : { data: null }
     
     // 12. Insert metadata into bits table
-    const { data: bitData, error: dbError } = await supabaseAdmin
+    const { data: bitData, error: dbError } = await (supabaseAdmin as any)
       .from('bits')
       .insert({
         user_id: userId,

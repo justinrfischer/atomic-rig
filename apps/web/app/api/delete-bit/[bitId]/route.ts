@@ -50,13 +50,16 @@ export async function DELETE(
         { status: 404 }
       )
     }
+    // Supabase client typing can make `data` a narrow type; treat as any here
+    // so we can safely inspect storage paths. TODO: replace with proper `Bit` type.
+    const bitAny = bit as any
     
     // Delete files from storage
     const deletePromises = []
     
     // Delete model file
-    if (bit.model_path) {
-      const modelPath = bit.model_path.split('/user-uploads/')[1]
+    if (bitAny.model_path) {
+      const modelPath = bitAny.model_path.split('/user-uploads/')[1]
       if (modelPath) {
         deletePromises.push(
           supabaseAdmin.storage.from('user-uploads').remove([modelPath])
@@ -65,8 +68,8 @@ export async function DELETE(
     }
     
     // Delete thumbnail
-    if (bit.thumbnail_path) {
-      const thumbnailPath = bit.thumbnail_path.split('/thumbnails/')[1]
+    if (bitAny.thumbnail_path) {
+      const thumbnailPath = bitAny.thumbnail_path.split('/thumbnails/')[1]
       if (thumbnailPath) {
         deletePromises.push(
           supabaseAdmin.storage.from('thumbnails').remove([thumbnailPath])

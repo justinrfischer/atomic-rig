@@ -283,7 +283,7 @@ export async function uploadToSupabase(
     
     // 6. Insert metadata into bits table
     console.log('Saving metadata to database...')
-    const { data: bitData, error: dbError } = await supabase
+    const { data: bitData, error: dbError } = await (supabase as any)
       .from('bits')
       .insert({
         user_id: userId,

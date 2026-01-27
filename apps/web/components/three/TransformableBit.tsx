@@ -182,9 +182,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       dz: worldPosAfter.z - worldPosBefore.z,
       drx: worldEulerAfter.x - worldEulerBefore.x,
       dry: worldEulerAfter.y - worldEulerBefore.y,
-      drz: worldEulerAfter.z - worldEulerBefore.x, 
-      dy: worldPosAfter.y - worldPosBefore.y, 
-      dz: worldPosAfter.z - worldPosBefore.z,
+      drz: worldEulerAfter.z - worldEulerBefore.z,
       dsx: worldScaleAfter.x - worldScaleBefore.x,
       dsy: worldScaleAfter.y - worldScaleBefore.y,
       dsz: worldScaleAfter.z - worldScaleBefore.z
@@ -316,7 +314,6 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
           showY={true}
           showZ={true}
           size={1.25}
-          scaleUniform={true}
           space="local"
         />
       )}

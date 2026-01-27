@@ -105,8 +105,11 @@ export default function Skeleton({
     
     // Fix Armature orientation
     if (armature) {
-      console.log('[Skeleton.tsx] Fixing Armature rotation from', armature.rotation.x, 'to 0')
-      armature.rotation.set(0, 0, 0)
+      const a: any = armature
+      console.log('[Skeleton.tsx] Fixing Armature rotation from', a.rotation?.x, 'to 0')
+      if (a.rotation && typeof a.rotation.set === 'function') {
+        a.rotation.set(0, 0, 0)
+      }
     }
     
     // Get all bone objects from the GLTF scene and match with skeletonData bone names

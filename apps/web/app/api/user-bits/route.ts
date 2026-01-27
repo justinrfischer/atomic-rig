@@ -25,7 +25,7 @@ export async function GET() {
     const supabaseAdmin = getSupabaseAdmin()
     
     // Query user's bits
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await (supabaseAdmin as any)
       .from('bits')
       .select('*')
       .eq('user_id', userId)
@@ -50,7 +50,7 @@ export async function GET() {
     }
     
     // Transform to BitDefinition format with signed URLs
-    const bits = await Promise.all((data || []).map(async row => {
+    const bits = await Promise.all((data || []).map(async (row: any) => {
       // Generate signed URLs for private storage (valid for 1 hour)
       const { data: modelUrl } = await supabaseAdmin.storage
         .from('user-uploads')
