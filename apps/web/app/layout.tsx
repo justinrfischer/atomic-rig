@@ -24,16 +24,29 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // If a publishable key isn't present at build time (e.g., missing env var on Vercel),
+  // avoid rendering ClerkProvider to prevent prerender-time failures.
+  const hasClerkKey = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.CLERK_PUBLISHABLE_KEY)
+
+  const inner = (
+    <html lang="en">
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      >
+        {children}
+        <Toaster position="bottom-right" theme="dark" richColors />
+      </body>
+    </html>
+  )
+
+  if (!hasClerkKey) {
+    // Render without Clerk provider during static builds where key is missing
+    return inner
+  }
+
   return (
     <ClerkProvider>
-      <html lang="en">
-        <body
-          className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-        >
-          {children}
-          <Toaster position="bottom-right" theme="dark" richColors />
-        </body>
-      </html>
+      {inner}
     </ClerkProvider>
   );
 }
