@@ -16,6 +16,15 @@ export const maxDuration = 60 // Max 60 seconds
 
 export async function POST(request: NextRequest) {
   try {
+    // Ensure service role key is available on the server
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      console.error('[upload-bit API] Missing SUPABASE_SERVICE_ROLE_KEY in environment')
+      return NextResponse.json(
+        { success: false, error: 'Server misconfiguration: SUPABASE_SERVICE_ROLE_KEY is not set' },
+        { status: 500 }
+      )
+    }
+
     // Get admin client (server-side only)
     const supabaseAdmin = getSupabaseAdmin()
     
