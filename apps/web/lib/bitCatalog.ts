@@ -5,7 +5,7 @@
  * These will be replaced with actual mechanical/industrial bits later.
  */
 
-import { JointType } from './skeleton'
+// import { JointType } from './skeleton' // Removed: not exported or used
 import { supabase } from './supabase'
 import { AttachmentType } from '@/lib/skeletonMapping'
 
