@@ -12,7 +12,8 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import BitUploadModal from '@/components/editor/BitUploadModal'
 import { useAutoSave } from '@/lib/hooks/useAutoSave'
 import { useAvatarStore } from '@/lib/avatarStore'
-import { hydrateStore } from '@/lib/avatarSerializer'
+import { hydrateStore, serializeCurrentAvatar, loadAvatarFromJSON } from '@/lib/avatarSerializer'
+import { hasBone } from '@/lib/skeleton'
 import { importAvatarJSON, validateImportedAvatar, isLikelyAvatarFile } from '@/lib/avatarImport'
 import { loadAvatarFromCollection } from '@/lib/avatarCollection'
 
@@ -38,6 +39,56 @@ export default function EditorContent() {
       console.log('Import query param:', importQuery)
     }
   }, [searchParams])
+
+  // Expose minimal test helpers for Playwright/e2e tests
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    ;(window as any).__AVATAR_TEST_HELPERS__ = {
+      placeBit: (bitId: string, jointId: string) => {
+        const store = useAvatarStore.getState()
+        store.placeBit(bitId, jointId)
+        return store.selectedInstanceId
+      },
+
+      updateBitTransforms: (instanceId: string, t: any) => {
+        const store = useAvatarStore.getState()
+        if (t.position) store.updateBitPosition(instanceId, t.position)
+        if (t.rotation) store.updateBitRotation(instanceId, t.rotation)
+        if (t.scale) store.updateBitScale(instanceId, t.scale)
+        return true
+      },
+
+      serializeCurrentAvatar: () => {
+        return serializeCurrentAvatar(true)
+      },
+
+      clearStore: () => {
+        useAvatarStore.getState().clearAvatar()
+        return true
+      },
+
+      loadAvatarFromJSON: (json: string) => {
+        return loadAvatarFromJSON(json)
+      },
+
+      getBitTransforms: (instanceId: string) => {
+        const bit = useAvatarStore.getState().placedBits.find((b) => b.id === instanceId)
+        return bit ? bit.transform : null
+      },
+      hasBone: (boneName: string) => {
+        try {
+          return hasBone(boneName)
+        } catch (e) {
+          return false
+        }
+      }
+    }
+
+    return () => {
+      try { delete (window as any).__AVATAR_TEST_HELPERS__ } catch {}
+    }
+  }, [])
 
   // Expose test helpers etc. (kept minimal)
   return (
