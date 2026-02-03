@@ -38,6 +38,9 @@ export default function EditorContent() {
   const [pendingDropFile, setPendingDropFile] = useState<File | null>(null)
   const [showBitUploadModal, setShowBitUploadModal] = useState(false)
   const [pendingBitFile, setPendingBitFile] = useState<File | null>(null)
+  
+  // Get avatarId for Viewport key to force remount on avatar change
+  const avatarId = searchParams.get('avatarId')
 
   useAutoSave()
 
@@ -208,7 +211,7 @@ export default function EditorContent() {
         )}
 
         <main className="flex-1 relative flex overflow-hidden">
-          <Viewport />
+          <Viewport key={avatarId || 'new-avatar'} />
         </main>
 
         {/* Right Sidebar - Outliner & Properties */}

@@ -41,15 +41,28 @@
 
 ## 🚧 In Progress
 - [ ] Testing & Polish
-  - [ ] Test hierarchy mode bone tree rendering
-  - [ ] Test animation playback controls
-  - [ ] Test visibility toggle (hidden bits invisible)
-  - [ ] Test viewport-to-outliner selection sync
-  - [ ] Test context menu actions (Delete, Duplicate, Hide, Lock, Mirror)
-  - [ ] Test panel collapse/expand functionality
-  - [ ] Test scroll behavior across all panels 
+  - [x] Test hierarchy mode bone tree rendering # works
+  - [x] Test animation playback controls # works
+  - [x] Test viewport-to-outliner selection sync
+  - [ ] Test context menu actions 
+    - [x] Delete # works
+    - [x] Duplicate # works
+    - [ ] Hide # moved to backlog
+    - [ ] Lock # moved to backlog
+    - [ ] Mirror # Position correct but rotation wrong - needs world space mirror then convert to local space of mirrored joint
+  - [x] Test panel collapse/expand functionality
+  - [x] Test scroll behavior across all panels 
+  - [ ] properties panel and outliner ability to vertically resize
+  - [ ] move skeleton and enviroment toggles that are over the viewport into the properties panel 
 
 ## 📋 Planned
+- [ ] Context Menu Fixes
+  - [ ] Hide/Show toggle - visibility doesn't work correctly
+  - [ ] Lock functionality - doesn't prevent editing
+  - [ ] Mirror - Position works but rotation fails due to different joint orientations
+    - Need to: Mirror orientation in world space, then transform to local space of mirrored joint
+    - Current issue: Left and right joints have different orientations, simple rotation flip doesn't work
+
 - [ ] Bit Library Improvements
   - [ ] Grid/List view toggle
   - [ ] Category filtering

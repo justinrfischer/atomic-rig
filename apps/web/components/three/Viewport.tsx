@@ -11,6 +11,7 @@ import { useAvatarStore } from '@/lib/avatarStore'
 import { WebGLErrorBoundary } from './WebGLErrorBoundary'
 import MirrorDialog from '../ui/MirrorDialog'
 import { Box3, Vector3, Sphere } from 'three'
+import { clearSplatCache } from '@/lib/splatLoader'
 
 // Helper component to handle focus action from within Canvas
 function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
@@ -136,7 +137,11 @@ function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
 
 export default function Viewport() {
   const [showSkeleton, setShowSkeleton] = useState(true)
-  const [showEnvironment, setShowEnvironment] = useState(true)
+  const [showEnvironment, setShowEnvironment] = useState(() => {
+    if (typeof window === 'undefined') return true
+    const saved = localStorage.getItem('showEnvironment')
+    return saved !== null ? saved === 'true' : true
+  })
   const [isLoading, setIsLoading] = useState(false)
   const [contextLost, setContextLost] = useState(false)
   const [contextRestoreAttempts, setContextRestoreAttempts] = useState(0)
@@ -187,6 +192,17 @@ export default function Viewport() {
   useEffect(() => {
     localStorage.setItem('splatVisible', splatVisible.toString())
   }, [splatVisible])
+  
+  useEffect(() => {
+    localStorage.setItem('showEnvironment', showEnvironment.toString())
+  }, [showEnvironment])
+  
+  // Clear splat cache on unmount to prevent rendering issues when navigating
+  useEffect(() => {
+    return () => {
+      clearSplatCache()
+    }
+  }, [])
   
   // Focus on selected object - triggers event for FocusHelper inside Canvas
   const focusOnSelected = useCallback(() => {
@@ -452,15 +468,36 @@ export default function Viewport() {
                 setSplatScale(1)
                 setSplatVisible(true)
               }}
-              className="flex-1 px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-white rounded transition-colors"
+              className="flex-1 px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-gray-300 rounded transition-colors"
             >
               Reset
             </button>
             <button
               onClick={() => setSplatRotation([0, 0, (splatRotation[2] + Math.PI) % (2 * Math.PI)])}
-              className="flex-1 px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-white rounded transition-colors"
+              className="flex-1 px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-gray-300 rounded transition-colors"
             >
               Flip 180°
+            </button>
+            <button
+              onClick={() => {
+                console.log('[Viewport] Current splat state:', {
+                  showEnvironment,
+                  splatVisible,
+                  splatPosition,
+                  splatRotation,
+                  splatScale,
+                  localStorage: {
+                    showEnvironment: localStorage.getItem('showEnvironment'),
+                    splatVisible: localStorage.getItem('splatVisible'),
+                    splatPosition: localStorage.getItem('splatPosition'),
+                    splatRotation: localStorage.getItem('splatRotation'),
+                    splatScale: localStorage.getItem('splatScale')
+                  }
+                })
+              }}
+              className="flex-1 px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-gray-300 rounded transition-colors"
+            >
+              Debug
             </button>
           </div>
         </div>
@@ -562,7 +599,12 @@ export default function Viewport() {
         
         {/* Gaussian Splat Environment */}
         {showEnvironment && splatVisible && (
-          <Suspense fallback={null}>
+          <Suspense fallback={
+            <mesh position={[0, 0, 0]}>
+              <boxGeometry args={[0.1, 0.1, 0.1]} />
+              <meshStandardMaterial color="red" />
+            </mesh>
+          }>
             <SplatMesh 
               url="/models/environment/robo_room_scene.ply"
               position={splatPosition}

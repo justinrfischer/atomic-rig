@@ -42,9 +42,7 @@ export async function initializeSkeleton(): Promise<SkeletonData> {
     return activeSkeleton
   }
   
-  console.log('[Skeleton] Loading skeleton from:', SKELETON_CONFIG.meshPath)
   activeSkeleton = await loadSkeletonFromGLB(SKELETON_CONFIG.meshPath)
-  console.log('[Skeleton] Loaded', activeSkeleton.boneNames.length, 'bones')
   
   return activeSkeleton
 }
@@ -61,7 +59,6 @@ export function getActiveSkeleton(): SkeletonData | null {
  */
 export function getBone(boneName: string): SkeletonBone | null {
   if (!activeSkeleton) {
-    console.warn('[Skeleton] Skeleton not initialized. Call initializeSkeleton() first.')
     return null
   }
   
@@ -102,8 +99,6 @@ export function getJoint(_skeletonDef: any, jointId: string): SkeletonBone | nul
  */
 export function setBoneObjects(bones: Map<string, ThreeBone | Object3D>) {
   boneObjects = bones
-  console.log(`[Skeleton] Stored ${bones.size} bone object references`)
-  console.log(`[Skeleton] Sample bone names:`, Array.from(bones.keys()).slice(0, 10))
 }
 
 /**

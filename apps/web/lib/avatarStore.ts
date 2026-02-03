@@ -6,7 +6,9 @@
 
 import { create } from 'zustand'
 import { v4 as uuidv4 } from 'uuid'
+import * as THREE from 'three'
 import { type AvatarMetadata, createDefaultMetadata } from './avatarSchema'
+import { getBone } from './skeleton'
 import { 
   createHistoryManager, 
   recordAction, 
@@ -165,6 +167,9 @@ interface AvatarStore {
   // Actions - Mirror (NEW)
   mirrorBit: (bitId: string, direction: 'leftToRight' | 'rightToLeft', duplicate?: boolean) => void
   mirrorAllBits: (direction: 'leftToRight' | 'rightToLeft', duplicate?: boolean, onlyExisting?: boolean) => void
+  
+  // Actions - Duplicate (NEW)
+  duplicateBit: (bitId: string) => void
 }
 
 /**
@@ -764,24 +769,129 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         `${duplicate ? 'Duplicate & mirror' : 'Mirror'} all bits ${direction === 'leftToRight' ? 'L→R' : 'R→L'}`
       )
     }))
+  },
+  
+  // Duplicate Action
+  duplicateBit: (bitId: string) => {
+    const state = get()
+    const beforeState = state.placedBits
+    
+    const bit = beforeState.find(b => b.id === bitId)
+    if (!bit) return
+    
+    // Create a new bit with a new ID but same properties
+    // Keep isDirty: false to preserve the exact local transforms
+    const duplicatedBit: BitInstance = {
+      ...bit,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
+      isDirty: false // Keep clean to preserve exact transform
+    }
+    
+    const afterState = [...beforeState, duplicatedBit]
+    
+    set((state) => ({
+      placedBits: afterState,
+      isDirty: true,
+      selectedInstanceId: duplicatedBit.id, // Select the new duplicate
+      history: recordAction(
+        state.history,
+        'placeBit',
+        beforeState,
+        afterState,
+        'Duplicate bit'
+      )
+    }))
   }
 }))
 
 /**
  * Helper function to mirror a bit instance
+ * 
+ * TODO: This needs to be improved to handle world-space mirroring
+ * Current issue: Left and right bones have different orientations
+ * Proper solution:
+ * 1. Get world transform of source bit (requires bone object)
+ * 2. Mirror world transform across YZ plane
+ * 3. Convert mirrored world transform to local space of target bone
+ * 
+ * For now, this does simple local transform mirroring which works for position
+ * but not for rotation when bones have different orientations
  */
 function mirrorBitInstance(bit: BitInstance, direction: 'leftToRight' | 'rightToLeft'): BitInstance {
   const swappedBone = swapBoneName(bit.jointId, direction)
+  
+  // Get bone transforms for proper world-space mirroring
+  const sourceBone = getBone(bit.jointId)
+  const targetBone = getBone(swappedBone)
+  
+  let mirroredRotation: [number, number, number] = [bit.transform.rotation[0], -bit.transform.rotation[1], bit.transform.rotation[2]]
+  
+  // If we have both bones, do proper mirroring accounting for bone orientation differences
+  if (sourceBone && targetBone) {
+    // Create quaternion for local bit rotation
+    const localQuat = new THREE.Quaternion()
+    localQuat.setFromEuler(new THREE.Euler(
+      bit.transform.rotation[0],
+      bit.transform.rotation[1],
+      bit.transform.rotation[2],
+      'XYZ'
+    ))
+    
+    // Get bone quaternions (already in world space)
+    const sourceBoneQuat = new THREE.Quaternion(
+      sourceBone.quaternion.x,
+      sourceBone.quaternion.y,
+      sourceBone.quaternion.z,
+      sourceBone.quaternion.w
+    )
+    
+    const targetBoneQuat = new THREE.Quaternion(
+      targetBone.quaternion.x,
+      targetBone.quaternion.y,
+      targetBone.quaternion.z,
+      targetBone.quaternion.w
+    )
+    
+    // Calculate world rotation of bit using matrices for proper transform composition
+    // World rotation = SourceBone * LocalBit
+    const sourceBoneMat = new THREE.Matrix4().makeRotationFromQuaternion(sourceBoneQuat)
+    const localBitMat = new THREE.Matrix4().makeRotationFromQuaternion(localQuat)
+    const worldMat = new THREE.Matrix4().multiplyMatrices(sourceBoneMat, localBitMat)
+    
+    // Mirror across YZ plane (negate X axis): scale by (-1, 1, 1)
+    // For rotation matrices: R_mirrored = Mirror * R * Mirror
+    const mirrorMat = new THREE.Matrix4().makeScale(-1, 1, 1)
+    const mirroredWorldMat = new THREE.Matrix4()
+      .multiplyMatrices(mirrorMat, worldMat)
+      .multiply(mirrorMat)
+    
+    // Extract mirrored world rotation
+    const mirroredWorldQuat = new THREE.Quaternion().setFromRotationMatrix(mirroredWorldMat)
+    
+    // Convert mirrored world rotation to target bone local space
+    // LocalMirrored = TargetBone^-1 * MirroredWorld
+    const targetBoneMat = new THREE.Matrix4().makeRotationFromQuaternion(targetBoneQuat)
+    const targetBoneMatInv = new THREE.Matrix4().copy(targetBoneMat).invert()
+    const localMirroredMat = new THREE.Matrix4()
+      .multiplyMatrices(targetBoneMatInv, mirroredWorldMat)
+    
+    // Extract local rotation
+    const localMirroredQuat = new THREE.Quaternion().setFromRotationMatrix(localMirroredMat)
+    
+    // Convert quaternion back to Euler
+    const euler = new THREE.Euler().setFromQuaternion(localMirroredQuat, 'XYZ')
+    mirroredRotation = [euler.x, euler.y, euler.z]
+  }
   
   return {
     ...bit,
     jointId: swappedBone,
     transform: {
       position: [-bit.transform.position[0], bit.transform.position[1], bit.transform.position[2]],
-      rotation: [-bit.transform.rotation[0], -bit.transform.rotation[1], -bit.transform.rotation[2]],
-      scale: [-bit.transform.scale[0], bit.transform.scale[1], bit.transform.scale[2]]
+      rotation: mirroredRotation,
+      scale: [bit.transform.scale[0], bit.transform.scale[1], bit.transform.scale[2]]
     },
-    isDirty: false  // Mirrored transforms are already in local space, no recalculation needed
+    isDirty: false  // Keep clean since we've done proper transform calculation
   }
 }
 

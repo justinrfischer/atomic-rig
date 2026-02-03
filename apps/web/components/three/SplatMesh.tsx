@@ -3,6 +3,7 @@
 import { useSplatLoader } from '@/lib/splatLoader'
 import { SplatMesh as SparkSplatMesh } from '@sparkjsdev/spark'
 import { useEffect, useRef } from 'react'
+import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 
 interface SplatMeshProps {
@@ -46,20 +47,26 @@ export default function SplatMesh({
   // Load the splat mesh
   const splatMesh = useSplatLoader(url)
   const meshRef = useRef<SparkSplatMesh | null>(null)
+  const { scene } = useThree()
 
-  console.log('[SplatMesh] Rendering:', { 
-    url, 
-    loaded: !!splatMesh, 
-    position, 
-    scale,
-    numSplats: splatMesh?.numSplats 
-  })
-
-  // Apply transform and appearance properties when mesh loads or props change
+  // Add/remove splat mesh from scene and apply transforms
   useEffect(() => {
     if (!splatMesh) return
 
     meshRef.current = splatMesh
+
+    // CRITICAL: Always remove from any parent first to ensure clean state
+    // When navigating, the cached mesh might be attached to the old (now destroyed) scene
+    if (splatMesh.parent) {
+      splatMesh.parent.remove(splatMesh)
+    }
+
+    // Force update of matrix world to ensure proper rendering after scene change
+    splatMesh.matrixAutoUpdate = true
+    splatMesh.matrixWorldNeedsUpdate = true
+
+    // Add to the current scene
+    scene.add(splatMesh)
 
     // Set position
     splatMesh.position.set(position[0], position[1], position[2])
@@ -85,31 +92,19 @@ export default function SplatMesh({
     // Set opacity
     splatMesh.opacity = opacity
 
-    console.log('[SplatMesh] Applied transforms:', {
-      position: splatMesh.position.toArray(),
-      rotation: splatMesh.rotation.toArray(),
-      scale: splatMesh.scale.toArray(),
-      opacity: splatMesh.opacity,
-      visible: splatMesh.visible
-    })
-  }, [splatMesh, position, rotation, scale, recolor, opacity, visible])
-
-  // Cleanup on unmount
-  useEffect(() => {
+    // Cleanup: remove from scene when component unmounts or mesh changes
     return () => {
-      if (meshRef.current) {
-        console.log('[SplatMesh] Cleaning up:', url)
-        // Note: We don't call dispose() here because the mesh is cached
-        // The cache manager handles disposal when clearing cache
+      if (splatMesh && scene.children.includes(splatMesh)) {
+        scene.remove(splatMesh)
       }
     }
-  }, [url])
+  }, [splatMesh, scene, position, rotation, scale, recolor, opacity, visible])
 
-  // Show nothing until loaded (Suspense boundary handles loading state)
+  // Show nothing until loaded (scene.add handles the actual rendering)
   if (!splatMesh) {
     return null
   }
 
-  // Render the splat mesh as a primitive
-  return <primitive object={splatMesh} />
+  // Return null because we're manually managing scene.add/remove above
+  return null
 }

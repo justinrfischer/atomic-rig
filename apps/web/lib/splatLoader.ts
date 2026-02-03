@@ -31,12 +31,9 @@ export function useSplatLoader(url: string): SplatMesh | null {
   useEffect(() => {
     // Check cache first
     if (splatCache.has(url)) {
-      console.log('[useSplatLoader] Loading from cache:', url)
       setSplatMesh(splatCache.get(url)!)
       return
     }
-
-    console.log('[useSplatLoader] Loading splat file:', url)
     
     let cancelled = false
     
@@ -45,12 +42,6 @@ export function useSplatLoader(url: string): SplatMesh | null {
       url,
       onLoad: (loadedMesh) => {
         if (cancelled) return
-        
-        console.log('[useSplatLoader] Splat loaded successfully:', {
-          url,
-          numSplats: loadedMesh.numSplats,
-          isInitialized: loadedMesh.isInitialized
-        })
         
         // Cache the loaded mesh
         splatCache.set(url, loadedMesh)
@@ -97,7 +88,6 @@ export async function preloadSplat(url: string): Promise<SplatMesh> {
     const mesh = new SplatMesh({
       url,
       onLoad: (loadedMesh) => {
-        console.log('[preloadSplat] Preloaded splat:', url)
         splatCache.set(url, loadedMesh)
         resolve(loadedMesh)
       }
@@ -119,12 +109,10 @@ export function clearSplatCache(url?: string): void {
     if (mesh) {
       mesh.dispose()
       splatCache.delete(url)
-      console.log('[clearSplatCache] Cleared splat:', url)
     }
   } else {
-    splatCache.forEach((mesh, key) => {
+    splatCache.forEach((mesh) => {
       mesh.dispose()
-      console.log('[clearSplatCache] Cleared splat:', key)
     })
     splatCache.clear()
   }

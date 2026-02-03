@@ -43,16 +43,13 @@ export default function Skeleton({
   
   // Load skeleton on mount
   useEffect(() => {
-    console.log('[Skeleton.tsx] Initializing skeleton...')
     initializeSkeleton()
       .then((data) => {
-        console.log('[Skeleton.tsx] Skeleton loaded successfully:', data.boneNames.length, 'bones')
-        console.log('[Skeleton.tsx] Animations available:', data.animations.length)
         setSkeletonData(data)
         setLoadError(null)
       })
       .catch((error) => {
-        console.error('[Skeleton.tsx] Failed to load skeleton:', error)
+        console.error('Failed to load skeleton:', error)
         setLoadError(error.message || 'Failed to load skeleton')
       })
     
@@ -70,17 +67,7 @@ export default function Skeleton({
   useEffect(() => {
     if (!gltf || animationInitialized) return
     
-    console.log('[Skeleton.tsx] Initializing animation system...')
-    console.log('[Skeleton.tsx] GLTF scene structure:', gltf.scene)
-    console.log('[Skeleton.tsx] GLTF scene transform:', {
-      position: gltf.scene.position,
-      rotation: gltf.scene.rotation,
-      scale: gltf.scene.scale,
-      matrixWorld: gltf.scene.matrixWorld
-    })
-    
     // Log all children to find the actual mesh
-    console.log('[Skeleton.tsx] Scene children:')
     let armature: THREE.Object3D | null = null
     gltf.scene.traverse((child: any) => {
       if (child.isMesh || child.isSkinnedMesh) {
@@ -106,7 +93,6 @@ export default function Skeleton({
     // Fix Armature orientation
     if (armature) {
       const a: any = armature
-      console.log('[Skeleton.tsx] Fixing Armature rotation from', a.rotation?.x, 'to 0')
       if (a.rotation && typeof a.rotation.set === 'function') {
         a.rotation.set(0, 0, 0)
       }
@@ -119,14 +105,6 @@ export default function Skeleton({
     gltf.scene.traverse((object: any) => {
       // Check if this is a bone by checking if it's in our skeletonData
       if (skeletonData && skeletonData.bones[object.name]) {
-        console.log('[Skeleton.tsx] Found bone object:', object.name, 'Type:', object.type, 'World pos:', {
-          x: object.position.x,
-          y: object.position.y,
-          z: object.position.z
-        })
-        // Log skeletonData position for comparison
-        const skeletonBone = skeletonData.bones[object.name]
-        console.log('  - SkeletonData position:', skeletonBone.position)
         boneObjectMap.set(object.name, object)
       }
       
@@ -134,16 +112,12 @@ export default function Skeleton({
       if (object.name && object.name.startsWith('mixamorig')) {
         const strippedName = object.name.replace(/^mixamorig/, '')
         if (skeletonData && skeletonData.bones[strippedName]) {
-          console.log('[Skeleton.tsx] Found mixamorig bone:', object.name, '-> stripped:', strippedName)
           // Store both with original and stripped names
           boneObjectMap.set(object.name, object)
           boneObjectMap.set(strippedName, object)
         }
       }
     })
-    
-    console.log(`[Skeleton.tsx] Mapped ${boneObjectMap.size} bone objects from GLTF scene`)
-    console.log('[Skeleton.tsx] Bone object keys:', Array.from(boneObjectMap.keys()).slice(0, 10))
     
     // Store bone objects synchronously
     setBoneObjects(boneObjectMap)
@@ -156,7 +130,6 @@ export default function Skeleton({
     gltf.scene.traverse((object: any) => {
       if (object.isSkinnedMesh && !animationRoot) {
         animationRoot = object as SkinnedMesh
-        console.log('[Skeleton.tsx] Found SkinnedMesh:', object.name)
       }
     })
     
@@ -165,7 +138,6 @@ export default function Skeleton({
       gltf.scene.traverse((object: any) => {
         if (object.name === 'Armature' && !animationRoot) {
           animationRoot = object
-          console.log('[Skeleton.tsx] Using Armature as animation root')
         }
       })
     }
@@ -173,18 +145,14 @@ export default function Skeleton({
     // Fallback to scene root
     if (!animationRoot) {
       animationRoot = gltf.scene
-      console.log('[Skeleton.tsx] Using scene root as animation root')
     }
     
     // Load FBX animations asynchronously
     loadAllAnimations()
       .then((animations) => {
         if (animations.length === 0) {
-          console.warn('[Skeleton.tsx] No animations loaded from FBX files')
           return
         }
-        
-        console.log(`[Skeleton.tsx] Loaded ${animations.length} FBX animations`)
         
         // Initialize animation mixer with loaded animations
         const success = AnimationManager.initAnimationMixer(animationRoot as any, animations)
@@ -196,13 +164,12 @@ export default function Skeleton({
           )
           const firstAnim = idleAnim || animations[0]
           
-          console.log('[Skeleton.tsx] Auto-playing animation:', firstAnim.name)
           AnimationManager.playAnimation(firstAnim.name)
           setAnimationInitialized(true)
         }
       })
       .catch((error) => {
-        console.error('[Skeleton.tsx] Failed to load FBX animations:', error)
+        console.error('Failed to load FBX animations:', error)
       })
   }, [gltf, animationInitialized])
   
@@ -216,7 +183,7 @@ export default function Skeleton({
   // Show loading state
   if (!skeletonData) {
     if (loadError) {
-      console.error('[Skeleton.tsx] Skeleton load error:', loadError)
+      console.error('Skeleton load error:', loadError)
       return null
     }
     return null // Loading...

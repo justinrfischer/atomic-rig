@@ -44,6 +44,7 @@ function ContextMenu({
     toggleObjectVisibility,
     toggleObjectLock,
     mirrorBit,
+    duplicateBit,
     isObjectHidden,
     isObjectLocked
   } = useAvatarStore()
@@ -57,8 +58,7 @@ function ContextMenu({
   }
   
   const handleDuplicate = () => {
-    // TODO: Implement duplicate functionality
-    console.log('Duplicate:', objectId)
+    duplicateBit(objectId)
     onClose()
   }
   
