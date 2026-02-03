@@ -52,12 +52,23 @@ export interface BitInstance {
   jointId: string        // Bone name this bit is attached to (kept as 'jointId' for schema compatibility)
   transform: Transform   // Position, rotation, scale
   material: Material     // Material properties and overrides
+  isDirty?: boolean      // Tracks if bit needs transform recalculation: true for new/modified bits, false/undefined for loaded bits
 }
 
 /**
  * Transform Mode - Type of transform operation
  */
 export type TransformMode = 'translate' | 'rotate' | 'scale'
+
+/**
+ * Outliner View Mode - Hierarchy display mode
+ */
+export type OutlinerViewMode = 'flat' | 'hierarchy'
+
+/**
+ * Scene Object Type - For outliner hierarchy
+ */
+export type SceneObjectType = 'scene' | 'avatar' | 'bone' | 'bit'
 
 /**
  * Avatar Store State
@@ -69,6 +80,19 @@ interface AvatarStore {
   selectedInstanceId: string | null   // Instance ID of currently selected placed bit in UI
   hoveredJointId: string | null       // Bone name currently hovered (for visual feedback)
   transformMode: TransformMode        // Current transform control mode
+  
+  // Outliner State (NEW for scene hierarchy)
+  outlinerViewMode: OutlinerViewMode  // Flat or grouped hierarchy view
+  hiddenObjects: Set<string>          // Set of hidden object IDs (bits/bones)
+  lockedObjects: Set<string>          // Set of locked object IDs (bits/bones)
+  selectedObjectId: string | null     // Currently selected object in outliner (can be bit, bone, or avatar)
+  selectedObjectType: SceneObjectType | null  // Type of selected object
+  
+  // Panel State
+  leftPanelCollapsed: boolean         // Left sidebar (bit library) collapsed state
+  rightOutlinerCollapsed: boolean     // Right outliner panel collapsed state
+  rightPropertiesCollapsed: boolean   // Right properties panel collapsed state
+  bottomPanelCollapsed: boolean       // Bottom animation panel collapsed state
   
   // Avatar-Level State (NEW for Phase 2)
   avatarId: string | null              // Current avatar ID (UUID)
@@ -110,6 +134,20 @@ interface AvatarStore {
   setHoveredJoint: (jointId: string | null) => void  // jointId is actually bone name
   setTransformMode: (mode: TransformMode) => void
   
+  // Actions - Outliner (NEW for scene hierarchy)
+  setOutlinerViewMode: (mode: OutlinerViewMode) => void
+  toggleObjectVisibility: (objectId: string) => void
+  toggleObjectLock: (objectId: string) => void
+  setSelectedObject: (objectId: string | null, objectType: SceneObjectType | null) => void
+  isObjectHidden: (objectId: string) => boolean
+  isObjectLocked: (objectId: string) => boolean
+  
+  // Actions - Panel Collapse
+  toggleLeftPanel: () => void
+  toggleRightOutliner: () => void
+  toggleRightProperties: () => void
+  toggleBottomPanel: () => void
+  
   // Actions - History (NEW for undo/redo)
   undo: () => void
   redo: () => void
@@ -139,6 +177,19 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   selectedInstanceId: null,
   hoveredJointId: null,
   transformMode: 'translate',
+  
+  // Initial Outliner State
+  outlinerViewMode: 'hierarchy',
+  hiddenObjects: new Set(),
+  lockedObjects: new Set(),
+  selectedObjectId: null,
+  selectedObjectType: null,
+  
+  // Initial Panel Collapse State
+  leftPanelCollapsed: false,
+  rightOutlinerCollapsed: false,
+  rightPropertiesCollapsed: false,
+  bottomPanelCollapsed: true,  // Animation panel collapsed by default
   
   // Initial Avatar-Level State
   avatarId: uuidv4(),
@@ -190,7 +241,8 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         colorTint: [1.0, 1.0, 1.0],
         roughnessOverride: null,
         emissiveIntensity: 0.0
-      }
+      },
+      isDirty: true  // Mark as dirty - needs world-to-local transform calculation
     }
     
     const afterState = [...beforeState, newInstance]
@@ -262,9 +314,20 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   updateBitPosition: (instanceId, position) => {
     const state = get()
     const beforeState = state.placedBits
+    const bit = beforeState.find(b => b.id === instanceId)
+    
+    console.log(`[avatarStore] updateBitPosition:`, {
+      instanceId: instanceId.slice(0, 8),
+      bitId: bit?.bitId,
+      jointId: bit?.jointId,
+      oldPosition: bit?.transform.position,
+      newPosition: position,
+      wasDirty: bit?.isDirty
+    })
+    
     const afterState = beforeState.map(bit =>
       bit.id === instanceId 
-        ? { ...bit, transform: { ...bit.transform, position } }
+        ? { ...bit, transform: { ...bit.transform, position }, isDirty: false } // Clear isDirty - transforms are now in local space
         : bit
     )
     
@@ -279,7 +342,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     const beforeState = state.placedBits
     const afterState = beforeState.map(bit =>
       bit.id === instanceId 
-        ? { ...bit, transform: { ...bit.transform, scale } }
+        ? { ...bit, transform: { ...bit.transform, scale }, isDirty: false } // Clear isDirty - transforms are now in local space
         : bit
     )
     
@@ -294,7 +357,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     const beforeState = state.placedBits
     const afterState = beforeState.map(bit =>
       bit.id === instanceId 
-        ? { ...bit, transform: { ...bit.transform, rotation } }
+        ? { ...bit, transform: { ...bit.transform, rotation }, isDirty: false } // Clear isDirty - transforms are now in local space
         : bit
     )
     
@@ -377,6 +440,69 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   
   setTransformMode: (mode) => {
     set({ transformMode: mode })
+  },
+  
+  // Outliner Actions
+  setOutlinerViewMode: (mode) => {
+    set({ outlinerViewMode: mode })
+  },
+  
+  toggleObjectVisibility: (objectId) => {
+    set((state) => {
+      const newHidden = new Set(state.hiddenObjects)
+      if (newHidden.has(objectId)) {
+        newHidden.delete(objectId)
+      } else {
+        newHidden.add(objectId)
+      }
+      return { hiddenObjects: newHidden }
+    })
+  },
+  
+  toggleObjectLock: (objectId) => {
+    set((state) => {
+      const newLocked = new Set(state.lockedObjects)
+      if (newLocked.has(objectId)) {
+        newLocked.delete(objectId)
+      } else {
+        newLocked.add(objectId)
+      }
+      return { lockedObjects: newLocked }
+    })
+  },
+  
+  setSelectedObject: (objectId, objectType) => {
+    set({ 
+      selectedObjectId: objectId,
+      selectedObjectType: objectType,
+      // Sync with selectedInstanceId for bits
+      selectedInstanceId: objectType === 'bit' ? objectId : null
+    })
+  },
+  
+  isObjectHidden: (objectId) => {
+    return get().hiddenObjects.has(objectId)
+  },
+  
+  isObjectLocked: (objectId) => {
+    return get().lockedObjects.has(objectId)
+  },
+  
+  // Panel Collapse Actions
+  toggleLeftPanel: () => {
+    set((state) => ({ leftPanelCollapsed: !state.leftPanelCollapsed }))
+  },
+  
+  toggleRightOutliner: () => {
+    set((state) => ({ rightOutlinerCollapsed: !state.rightOutlinerCollapsed }))
+  },
+  
+  toggleRightProperties: () => {
+    set((state) => ({ rightPropertiesCollapsed: !state.rightPropertiesCollapsed }))
+  },
+  
+  toggleBottomPanel: () => {
+    set((state) => ({ bottomPanelCollapsed: !state.bottomPanelCollapsed }))
   },
   
   // History Actions
@@ -654,7 +780,8 @@ function mirrorBitInstance(bit: BitInstance, direction: 'leftToRight' | 'rightTo
       position: [-bit.transform.position[0], bit.transform.position[1], bit.transform.position[2]],
       rotation: [-bit.transform.rotation[0], -bit.transform.rotation[1], -bit.transform.rotation[2]],
       scale: [-bit.transform.scale[0], bit.transform.scale[1], bit.transform.scale[2]]
-    }
+    },
+    isDirty: false  // Mirrored transforms are already in local space, no recalculation needed
   }
 }
 

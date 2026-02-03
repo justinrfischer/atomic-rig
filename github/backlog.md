@@ -129,3 +129,49 @@ Mark alert configuration steps as complete in `phase1_infra_todo.md`
 3. Redeploy your app to apply the changes
 
 ---
+
+## Optimize Lighting for Gaussian Splat Environment
+
+**Priority:** Low  
+**Estimated Time:** 20 minutes  
+
+### Description:
+
+Gaussian splats have baked lighting. Review and potentially reduce current directional light intensities (0.8 + 0.3) to prevent over-lighting the scene while maintaining good character illumination.
+
+### Tasks:
+
+- [ ] Test different directional light intensity values
+- [ ] Compare scene appearance with splat environment
+- [ ] Document optimal lighting settings
+- [ ] Consider separate lighting profiles for with/without splat environment
+
+---
+
+## User-Placeable Gaussian Splat Bits
+
+**Priority:** Medium  
+**Estimated Time:** 2 hours  
+
+### Description:
+
+Extend the bit system to support splat objects alongside GLB models. Allow users to upload, place, and attach splat files to bones with full transform controls.
+
+### Features:
+
+- [ ] New bit type: `type: 'splat'`
+- [ ] Splat file upload flow similar to GLB upload
+- [ ] Bone parenting support for splat bits
+- [ ] Transform controls (translate/rotate/scale)
+- [ ] Save/load splat bit placements with avatars
+- [ ] Splat thumbnail generation for bit catalog
+
+### Technical Requirements:
+
+- Extend `PlacedBit` interface to support splat type
+- Add `.ply` file validation in upload API
+- Create `SplatBit.tsx` component analogous to `BitModel.tsx`
+- Reuse existing transform and parenting systems
+- Update avatar serialization to include splat bits
+
+---

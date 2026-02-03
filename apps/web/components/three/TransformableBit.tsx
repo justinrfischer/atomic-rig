@@ -30,6 +30,8 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const selectInstance = useAvatarStore((state) => state.selectInstance)
   const startTransform = useAvatarStore((state) => state.startTransform)
   const endTransform = useAvatarStore((state) => state.endTransform)
+  const setSelectedObject = useAvatarStore((state) => state.setSelectedObject)
+  const isObjectHidden = useAvatarStore((state) => state.isObjectHidden)
   
   const bit = getBit(instance.bitId)
   const bone = getBone(instance.jointId)
@@ -37,6 +39,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const material = getMaterial(instance.material.materialId)
   
   const isSelected = selectedInstanceId === instance.id
+  const isHidden = isObjectHidden(instance.id)
   
   // Parent bit group to bone object for animation support
   useEffect(() => {
@@ -52,18 +55,18 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     }
     
     console.log(`\n=== PARENTING BIT ${instance.id} TO BONE ${instance.jointId} ===`)
+    console.log('Bit isDirty flag:', instance.isDirty)
+    console.log('Bit transform:', instance.transform)
     
-    // Check if this is a loaded bit (has non-zero local transform already)
-    // vs a newly placed bit (position is at bone, needs conversion)
-    const hasExistingLocalTransform = 
-      instance.transform.position.some(v => Math.abs(v) > 0.001) ||
-      instance.transform.rotation.some(v => Math.abs(v) > 0.001) ||
-      instance.transform.scale.some((v, i) => Math.abs(v - 1.0) > 0.001)
+    // Check if this is a clean loaded bit vs a dirty (new/modified) bit
+    // Clean bits (loaded from JSON): isDirty is false or undefined - apply transforms directly
+    // Dirty bits (newly placed or needs recalc): isDirty is true - calculate world-to-local conversion
+    const needsWorldToLocalConversion = instance.isDirty === true
     
-    if (hasExistingLocalTransform) {
-      console.log('Loading bit with existing local transform:', instance.transform)
+    if (!needsWorldToLocalConversion) {
+      console.log('Clean bit: Applying stored local transforms directly')
       
-      // This is a loaded bit - use stored local transforms directly
+      // This is a clean bit - use stored local transforms directly
       groupRef.current.position.set(
         instance.transform.position[0],
         instance.transform.position[1],
@@ -83,12 +86,12 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       // Parent to bone
       boneObject.add(groupRef.current)
       setIsParented(true)
-      console.log('=== LOADED BIT PARENTING COMPLETE ===\n')
+      console.log('=== CLEAN BIT PARENTING COMPLETE ===\n')
       return
     }
     
     // This is a newly placed bit - calculate world-to-local conversion
-    console.log('Calculating world-to-local for newly placed bit')
+    console.log('Dirty bit: Calculating world-to-local transform conversion')
     
     // Calculate the intended world position (bone world pos + stored offset)
     const boneWorldPos = bone.position as Vector3
@@ -206,6 +209,31 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     console.log(`=== PARENTING COMPLETE ===\n`)
   }, [boneObject, bone, instance.id, instance.jointId, instance.transform.position, updateBitPosition, isParented])
   
+  // Apply transform updates to already-parented bits (e.g., after loading from saved data)
+  useEffect(() => {
+    if (!groupRef.current || !isParented || instance.isDirty === true) return
+    
+    // Only update if the bit is already parented and not dirty (i.e., loaded from save)
+    // This ensures that when we reload an avatar with modified transforms, they get applied
+    console.log(`[TransformableBit] Applying transform update to parented bit ${instance.id}`)
+    
+    groupRef.current.position.set(
+      instance.transform.position[0],
+      instance.transform.position[1],
+      instance.transform.position[2]
+    )
+    groupRef.current.rotation.set(
+      instance.transform.rotation[0],
+      instance.transform.rotation[1],
+      instance.transform.rotation[2]
+    )
+    groupRef.current.scale.set(
+      instance.transform.scale[0],
+      instance.transform.scale[1],
+      instance.transform.scale[2]
+    )
+  }, [isParented, instance.transform.position, instance.transform.rotation, instance.transform.scale, instance.isDirty, instance.id])
+  
   // Handle transform changes
   useEffect(() => {
     if (!transformRef.current || !groupRef.current) return
@@ -219,7 +247,17 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       const rotation = groupRef.current.rotation
       const scale = groupRef.current.scale
       
-      // Position is already in local space relative to bone
+      // Verify parent is the bone object
+      const parentName = (groupRef.current.parent as any)?.name || 'no parent'
+      console.log(`[TransformableBit] handleChange for ${instance.id}:`, {
+        bitId: instance.bitId,
+        parent: parentName,
+        expectedParent: instance.jointId,
+        position: [position.x, position.y, position.z],
+        isLocalSpace: parentName === instance.jointId
+      })
+      
+      // Position is already in local space relative to bone (IF parented)
       const localPosition: [number, number, number] = [
         position.x,
         position.y,
@@ -263,6 +301,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const handleClick = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
     selectInstance(instance.id)
+    setSelectedObject(instance.id, 'bit') // Sync with outliner
   }
   
   if (!bit || !bone) {
@@ -288,6 +327,11 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   console.log(`  - scale: [${instance.transform.scale.join(', ')}]`)
   console.log(`  - isParented: ${isParented}`)
   console.log(`  - hasBoneObject: ${!!getBoneObject(instance.jointId)}`)
+  
+  // Don't render if hidden
+  if (isHidden) {
+    return null
+  }
   
   return (
     <>

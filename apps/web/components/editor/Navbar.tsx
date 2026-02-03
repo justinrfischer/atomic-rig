@@ -12,7 +12,7 @@ import AvatarSidebar from '@/components/editor/AvatarSidebar'
 import { exportAvatarJSON } from '@/lib/avatarExport'
 import { serializeAvatar } from '@/lib/avatarSerializer'
 import { importAvatarJSON, validateImportedAvatar } from '@/lib/avatarImport'
-import { hydrateStore } from '@/lib/avatarSerializer'
+import { hydrateStoreAsync } from '@/lib/avatarSerializer'
 import { saveAvatarToCollection } from '@/lib/avatarCollection'
 import { generateThumbnailFromViewport } from '@/lib/thumbnailGenerator'
 
@@ -222,8 +222,8 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         console.warn('Import warnings:', validation.warnings)
       }
       
-      // Load into store
-      const result = hydrateStore(avatar)
+      // Load into store (wait for skeleton)
+      const result = await hydrateStoreAsync(avatar)
       
       if (result.success) {
         toast.success('Avatar loaded successfully', {

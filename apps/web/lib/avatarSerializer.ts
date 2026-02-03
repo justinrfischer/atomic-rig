@@ -58,6 +58,14 @@ export function serializeAvatar(
     }
   }))
   
+  // Log what's being saved for debugging
+  console.log('[serializeAvatar] Saving bits:', bits.map(b => ({
+    bitId: b.bitId,
+    instanceId: b.instanceId.slice(0, 8),
+    transform: b.transform,
+    isDirty: (placedBits.find(pb => pb.id === b.instanceId) as any)?.isDirty
+  })))
+  
   // Build complete avatar object
   const avatar: Avatar = {
     version: CURRENT_VERSION,
@@ -180,6 +188,14 @@ export function hydrateStore(avatar: Avatar): {
     validBits.push(runtimeBit)
   }
   
+  // Log what's being loaded for debugging
+  console.log('[hydrateStore] Loading bits:', validBits.map(b => ({
+    bitId: b.bitId,
+    instanceId: b.id.slice(0, 8),
+    transform: b.transform,
+    isDirty: (b as any).isDirty
+  })))
+  
   // Load into store using the loadAvatar action
   const store = useAvatarStore.getState()
   store.loadAvatar({
@@ -219,6 +235,57 @@ export function serializeCurrentAvatar(prettyPrint: boolean = true): string {
   )
   
   return JSON.stringify(avatar, null, prettyPrint ? 2 : undefined)
+}
+
+/**
+ * Wait for skeleton to be initialized before proceeding
+ * Critical for avatar loading to work properly
+ */
+async function waitForSkeleton(timeout: number = 10000): Promise<void> {
+  const startTime = Date.now()
+  
+  return new Promise((resolve, reject) => {
+    const checkInterval = setInterval(() => {
+      try {
+        // Check if skeleton has essential bones
+        const bone = getBone('Head')
+        if (bone) {
+          clearInterval(checkInterval)
+          resolve()
+        } else if (Date.now() - startTime > timeout) {
+          clearInterval(checkInterval)
+          reject(new Error('Timeout waiting for skeleton to initialize'))
+        }
+      } catch (error) {
+        // Skeleton not ready yet, continue waiting
+        if (Date.now() - startTime > timeout) {
+          clearInterval(checkInterval)
+          reject(new Error('Timeout waiting for skeleton to initialize'))
+        }
+      }
+    }, 100) // Check every 100ms
+  })
+}
+
+/**
+ * Hydrate store with avatar data (async version that waits for skeleton)
+ * 
+ * Use this in UI code paths where skeleton initialization timing is uncertain.
+ * 
+ * @param avatar - Avatar to hydrate into store
+ * @returns Hydration result with warnings
+ */
+export async function hydrateStoreAsync(avatar: Avatar): Promise<{
+  success: boolean
+  warnings: string[]
+  missingBits: string[]
+  invalidJoints: string[]
+}> {
+  // Wait for skeleton to be ready
+  await waitForSkeleton()
+  
+  // Now safe to hydrate
+  return hydrateStore(avatar)
 }
 
 /**

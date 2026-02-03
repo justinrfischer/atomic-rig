@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { listAvatars, AvatarSummary, loadAvatarFromCollection } from '@/lib/avatarCollection';
 import { useAvatarStore } from '@/lib/avatarStore';
-import { hydrateStore } from '@/lib/avatarSerializer';
+import { hydrateStoreAsync } from '@/lib/avatarSerializer';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 
@@ -68,8 +68,8 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
         throw new Error('Avatar not found');
       }
 
-      // Hydrate the store with the loaded avatar
-      hydrateStore(avatar);
+      // Hydrate the store with the loaded avatar (waits for skeleton)
+      await hydrateStoreAsync(avatar);
       
       toast.success(`Loaded: ${avatar.name}`);
       onLoadComplete?.();

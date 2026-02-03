@@ -4,15 +4,18 @@ import { Suspense, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Box, List, Settings } from 'lucide-react'
 import Navbar from '@/components/editor/Navbar'
 import BitLibrary from '@/components/editor/BitLibrary'
-import PropertiesPanel from '@/components/editor/PropertiesPanel'
+import SceneOutliner from '@/components/editor/SceneOutliner'
+import PropertiesPanelNew from '@/components/editor/PropertiesPanelNew'
+import AnimationControls from '@/components/editor/AnimationControls'
 import Viewport from '@/components/three/Viewport'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import BitUploadModal from '@/components/editor/BitUploadModal'
 import { useAutoSave } from '@/lib/hooks/useAutoSave'
 import { useAvatarStore } from '@/lib/avatarStore'
-import { hydrateStore, serializeCurrentAvatar, loadAvatarFromJSON } from '@/lib/avatarSerializer'
+import { hydrateStoreAsync, serializeCurrentAvatar, loadAvatarFromJSON } from '@/lib/avatarSerializer'
 import { hasBone } from '@/lib/skeleton'
 import { importAvatarJSON, validateImportedAvatar, isLikelyAvatarFile } from '@/lib/avatarImport'
 import { loadAvatarFromCollection } from '@/lib/avatarCollection'
@@ -21,6 +24,14 @@ export default function EditorContent() {
   const searchParams = useSearchParams()
   const { isSignedIn } = useUser()
   const isDirty = useAvatarStore((state) => state.isDirty)
+  const leftPanelCollapsed = useAvatarStore((state) => state.leftPanelCollapsed)
+  const rightOutlinerCollapsed = useAvatarStore((state) => state.rightOutlinerCollapsed)
+  const rightPropertiesCollapsed = useAvatarStore((state) => state.rightPropertiesCollapsed)
+  const bottomPanelCollapsed = useAvatarStore((state) => state.bottomPanelCollapsed)
+  const toggleLeftPanel = useAvatarStore((state) => state.toggleLeftPanel)
+  const toggleRightOutliner = useAvatarStore((state) => state.toggleRightOutliner)
+  const toggleRightProperties = useAvatarStore((state) => state.toggleRightProperties)
+  const toggleBottomPanel = useAvatarStore((state) => state.toggleBottomPanel)
   
   const [isDragging, setIsDragging] = useState(false)
   const [showDropConfirm, setShowDropConfirm] = useState(false)
@@ -29,6 +40,37 @@ export default function EditorContent() {
   const [pendingBitFile, setPendingBitFile] = useState<File | null>(null)
 
   useAutoSave()
+
+  // Handle avatarId URL parameter for loading avatars
+  useEffect(() => {
+    const avatarId = searchParams.get('avatarId')
+    if (avatarId) {
+      // Load the avatar asynchronously
+      ;(async () => {
+        try {
+          const avatar = loadAvatarFromCollection(avatarId)
+          if (!avatar) {
+            toast.error('Avatar not found')
+            return
+          }
+          
+          // Wait for skeleton and hydrate
+          const result = await hydrateStoreAsync(avatar)
+          
+          if (result.success) {
+            toast.success(`Loaded: ${avatar.name}`)
+          }
+          
+          if (result.warnings.length > 0) {
+            console.warn('Avatar load warnings:', result.warnings)
+          }
+        } catch (error) {
+          console.error('Failed to load avatar from URL:', error)
+          toast.error('Failed to load avatar')
+        }
+      })()
+    }
+  }, [searchParams])
 
   useEffect(() => {
     // Any initialization that depends on client-only hooks
@@ -73,8 +115,33 @@ export default function EditorContent() {
       },
 
       getBitTransforms: (instanceId: string) => {
-        const bit = useAvatarStore.getState().placedBits.find((b) => b.id === instanceId)
+        const store = useAvatarStore.getState()
+        const bit = store.placedBits.find((b) => b.id === instanceId)
         return bit ? bit.transform : null
+      },
+
+      // Debug helper
+      getAllBitIds: () => {
+        const store = useAvatarStore.getState()
+        return store.placedBits.map(b => ({ id: b.id, bitId: b.bitId, jointId: b.jointId }))
+      },
+
+      // Helper to wait for bits to be loaded
+      waitForBitCount: (expectedCount: number, timeout: number = 5000) => {
+        const store = useAvatarStore.getState()
+        const startTime = Date.now()
+        return new Promise((resolve, reject) => {
+          const checkInterval = setInterval(() => {
+            const currentCount = store.placedBits.length
+            if (currentCount === expectedCount) {
+              clearInterval(checkInterval)
+              resolve(true)
+            } else if (Date.now() - startTime > timeout) {
+              clearInterval(checkInterval)
+              reject(new Error(`Timeout waiting for ${expectedCount} bits, found ${currentCount}`))
+            }
+          }, 50)
+        })
       },
       hasBone: (boneName: string) => {
         try {
@@ -82,7 +149,22 @@ export default function EditorContent() {
         } catch (e) {
           return false
         }
-      }
+      },
+
+      waitForSkeleton: (timeout: number = 10000) => {
+        const startTime = Date.now()
+        return new Promise((resolve, reject) => {
+          const checkInterval = setInterval(() => {
+            if (hasBone('Head')) {
+              clearInterval(checkInterval)
+              resolve(true)
+            } else if (Date.now() - startTime > timeout) {
+              clearInterval(checkInterval)
+              reject(new Error('Timeout waiting for skeleton to initialize'))
+            }
+          }, 100)
+        })
+      },
     }
 
     return () => {
@@ -92,21 +174,85 @@ export default function EditorContent() {
 
   // Expose test helpers etc. (kept minimal)
   return (
-    <>
+    <div className="h-screen w-screen flex flex-col overflow-hidden">
       <Navbar />
-      <div className="flex h-screen">
-        <aside className="w-80 bg-gray-900 p-4">
-          <BitLibrary />
-        </aside>
+      <div className="flex flex-1 overflow-hidden">
+        {/* Left Sidebar - Bit Library */}
+        {!leftPanelCollapsed ? (
+          <aside className="w-80 bg-gray-900 flex flex-col border-r border-gray-800 overflow-hidden transition-all duration-300">
+            <div className="flex items-center justify-between px-3 py-2 border-b border-gray-800">
+              <h2 className="text-sm font-medium text-gray-400">Bit Library</h2>
+              <button
+                onClick={toggleLeftPanel}
+                className="p-1 hover:bg-gray-800 rounded"
+                title="Collapse panel"
+              >
+                <ChevronLeft className="w-4 h-4 text-gray-500" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              <BitLibrary />
+            </div>
+          </aside>
+        ) : (
+          <div className="w-12 bg-gray-900 border-r border-gray-800 flex flex-col items-center pt-2 gap-2 transition-all duration-300">
+            <button
+              onClick={toggleLeftPanel}
+              className="p-2 hover:bg-gray-800 rounded flex flex-col items-center gap-1"
+              title="Bit Library"
+            >
+              <Box className="w-5 h-5 text-gray-500" />
+              <ChevronRight className="w-3 h-3 text-gray-500" />
+            </button>
+          </div>
+        )}
 
         <main className="flex-1 relative flex overflow-hidden">
           <Viewport />
         </main>
 
-        <aside className="w-80 bg-gray-900 p-4">
-          <PropertiesPanel />
-        </aside>
+        {/* Right Sidebar - Outliner & Properties */}
+        {!rightOutlinerCollapsed || !rightPropertiesCollapsed ? (
+          <div className="w-80 flex flex-col border-l border-gray-800 overflow-hidden transition-all duration-300">
+            {/* Outliner */}
+            {!rightOutlinerCollapsed ? (
+              <div className="h-1/2 overflow-hidden flex flex-col border-b border-gray-800">
+                <SceneOutliner />
+              </div>
+            ) : rightPropertiesCollapsed && (
+              <div className="flex-shrink-0 border-b border-gray-800" />
+            )}
+            
+            {/* Properties */}
+            {!rightPropertiesCollapsed ? (
+              <div className="flex-1 overflow-hidden flex flex-col">
+                <PropertiesPanelNew />
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="w-12 bg-gray-900 border-l border-gray-800 flex flex-col items-center pt-2 gap-2 transition-all duration-300">
+            <button
+              onClick={toggleRightOutliner}
+              className="p-2 hover:bg-gray-800 rounded flex flex-col items-center gap-1"
+              title="Outliner"
+            >
+              <List className="w-5 h-5 text-gray-500" />
+              <ChevronDown className="w-3 h-3 text-gray-500" />
+            </button>
+            <button
+              onClick={toggleRightProperties}
+              className="p-2 hover:bg-gray-800 rounded flex flex-col items-center gap-1"
+              title="Properties"
+            >
+              <Settings className="w-5 h-5 text-gray-500" />
+              <ChevronUp className="w-3 h-3 text-gray-500" />
+            </button>
+          </div>
+        )}
       </div>
+      
+      <AnimationControls />
 
       {/* Drop Confirmation Dialog */}
       <ConfirmDialog
@@ -129,7 +275,7 @@ export default function EditorContent() {
                   toast.error('Import failed', { description: validation.errors.join('; ') })
                   return
                 }
-                const result = hydrateStore(avatar)
+                const result = await hydrateStoreAsync(avatar)
                 if (result.success) {
                   toast.success('Avatar loaded successfully', { description: `${avatar.name} (${avatar.bits.length} bits)` })
                 }
@@ -160,6 +306,6 @@ export default function EditorContent() {
         }}
         preloadedFile={pendingBitFile}
       />
-    </>
+    </div>
   )
 }

@@ -6,6 +6,7 @@ import { OrbitControls, Grid, Environment } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import Skeleton from './Skeleton'
 import TransformableBit from './TransformableBit'
+import SplatMesh from './SplatMesh'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { WebGLErrorBoundary } from './WebGLErrorBoundary'
 import MirrorDialog from '../ui/MirrorDialog'
@@ -140,12 +141,52 @@ export default function Viewport() {
   const [contextLost, setContextLost] = useState(false)
   const [contextRestoreAttempts, setContextRestoreAttempts] = useState(0)
   const [showMirrorDialog, setShowMirrorDialog] = useState(false)
+  const [showSplatControls, setShowSplatControls] = useState(false)
   const orbitControlsRef = useRef<OrbitControlsImpl>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const isInitializedRef = useRef(false)
   const canvasKeyRef = useRef('stable-canvas-key')
   
+  // Splat environment transform state with localStorage persistence
+  const [splatPosition, setSplatPosition] = useState<[number, number, number]>(() => {
+    if (typeof window === 'undefined') return [0, 0, 0]
+    const saved = localStorage.getItem('splatPosition')
+    return saved ? JSON.parse(saved) : [0, 0, 0]
+  })
+  const [splatRotation, setSplatRotation] = useState<[number, number, number]>(() => {
+    if (typeof window === 'undefined') return [0, 0, Math.PI]
+    const saved = localStorage.getItem('splatRotation')
+    return saved ? JSON.parse(saved) : [0, 0, Math.PI] // 180° Z-axis default
+  })
+  const [splatScale, setSplatScale] = useState(() => {
+    if (typeof window === 'undefined') return 1
+    const saved = localStorage.getItem('splatScale')
+    return saved ? parseFloat(saved) : 1
+  })
+  const [splatVisible, setSplatVisible] = useState(() => {
+    if (typeof window === 'undefined') return true
+    const saved = localStorage.getItem('splatVisible')
+    return saved !== null ? saved === 'true' : true
+  })
+  
   const { placedBits, transformMode, setTransformMode, selectedInstanceId } = useAvatarStore()
+  
+  // Persist splat transforms to localStorage
+  useEffect(() => {
+    localStorage.setItem('splatPosition', JSON.stringify(splatPosition))
+  }, [splatPosition])
+  
+  useEffect(() => {
+    localStorage.setItem('splatRotation', JSON.stringify(splatRotation))
+  }, [splatRotation])
+  
+  useEffect(() => {
+    localStorage.setItem('splatScale', splatScale.toString())
+  }, [splatScale])
+  
+  useEffect(() => {
+    localStorage.setItem('splatVisible', splatVisible.toString())
+  }, [splatVisible])
   
   // Focus on selected object - triggers event for FocusHelper inside Canvas
   const focusOnSelected = useCallback(() => {
@@ -283,7 +324,147 @@ export default function Viewport() {
         >
           Environment
         </button>
+        <button
+          onClick={() => setShowSplatControls(!showSplatControls)}
+          className={`px-3 py-1.5 text-sm rounded ${
+            showSplatControls 
+              ? 'bg-blue-600 text-white' 
+              : 'bg-gray-700 text-gray-300'
+          } hover:opacity-80 transition-opacity`}
+          title="Adjust Splat Position"
+        >
+          Splat Settings
+        </button>
       </div>
+      
+      {/* Splat Transform Controls */}
+      {showSplatControls && showEnvironment && (
+        <div className="absolute top-16 right-4 z-10 bg-gray-800 rounded-lg p-4 border border-gray-700 w-72">
+          <div className="text-sm font-semibold text-white mb-3">Splat Environment</div>
+          
+          {/* Position Controls */}
+          <div className="mb-3">
+            <label className="text-xs text-gray-400 block mb-1">Position</label>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="text-xs text-gray-500">X</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={splatPosition[0]}
+                  onChange={(e) => setSplatPosition([parseFloat(e.target.value) || 0, splatPosition[1], splatPosition[2]])}
+                  className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-gray-500">Y</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={splatPosition[1]}
+                  onChange={(e) => setSplatPosition([splatPosition[0], parseFloat(e.target.value) || 0, splatPosition[2]])}
+                  className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-gray-500">Z</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={splatPosition[2]}
+                  onChange={(e) => setSplatPosition([splatPosition[0], splatPosition[1], parseFloat(e.target.value) || 0])}
+                  className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                />
+              </div>
+            </div>
+          </div>
+          
+          {/* Rotation Controls */}
+          <div className="mb-3">
+            <label className="text-xs text-gray-400 block mb-1">Rotation (radians)</label>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="text-xs text-gray-500">X</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={splatRotation[0].toFixed(2)}
+                  onChange={(e) => setSplatRotation([parseFloat(e.target.value) || 0, splatRotation[1], splatRotation[2]])}
+                  className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-gray-500">Y</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={splatRotation[1].toFixed(2)}
+                  onChange={(e) => setSplatRotation([splatRotation[0], parseFloat(e.target.value) || 0, splatRotation[2]])}
+                  className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-gray-500">Z</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={splatRotation[2].toFixed(2)}
+                  onChange={(e) => setSplatRotation([splatRotation[0], splatRotation[1], parseFloat(e.target.value) || 0])}
+                  className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                />
+              </div>
+            </div>
+          </div>
+          
+          {/* Scale Control */}
+          <div className="mb-3">
+            <label className="text-xs text-gray-400 block mb-1">Scale</label>
+            <input
+              type="number"
+              step="0.1"
+              value={splatScale}
+              onChange={(e) => setSplatScale(parseFloat(e.target.value) || 1)}
+              className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+            />
+          </div>
+          
+          {/* Visibility Toggle */}
+          <div className="mb-3">
+            <label className="text-xs text-gray-400 block mb-1">Visibility</label>
+            <button
+              onClick={() => setSplatVisible(!splatVisible)}
+              className={`w-full px-3 py-2 text-sm rounded transition-colors ${
+                splatVisible
+                  ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                  : 'bg-gray-700 hover:bg-gray-600 text-gray-300'
+              }`}
+            >
+              {splatVisible ? 'Visible' : 'Hidden'}
+            </button>
+          </div>
+          
+          {/* Quick Actions */}
+          <div className="flex gap-2 pt-2 border-t border-gray-700">
+            <button
+              onClick={() => {
+                setSplatPosition([0, 0, 0])
+                setSplatRotation([0, 0, Math.PI])
+                setSplatScale(1)
+                setSplatVisible(true)
+              }}
+              className="flex-1 px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-white rounded transition-colors"
+            >
+              Reset
+            </button>
+            <button
+              onClick={() => setSplatRotation([0, 0, (splatRotation[2] + Math.PI) % (2 * Math.PI)])}
+              className="flex-1 px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-white rounded transition-colors"
+            >
+              Flip 180°
+            </button>
+          </div>
+        </div>
+      )}
       
       {/* Transform Mode Controls */}
       <div className="absolute top-4 left-4 z-10 bg-gray-800 rounded-lg p-2 border border-gray-700">
@@ -377,6 +558,19 @@ export default function Viewport() {
             background={false}
             blur={0.5}
           />
+        )}
+        
+        {/* Gaussian Splat Environment */}
+        {showEnvironment && splatVisible && (
+          <Suspense fallback={null}>
+            <SplatMesh 
+              url="/models/environment/robo_room_scene.ply"
+              position={splatPosition}
+              rotation={splatRotation}
+              scale={splatScale}
+              visible={splatVisible}
+            />
+          </Suspense>
         )}
         
         {/* 3D Content */}
