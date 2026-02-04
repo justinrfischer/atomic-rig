@@ -58,14 +58,6 @@ export function serializeAvatar(
     }
   }))
   
-  // Log what's being saved for debugging
-  console.log('[serializeAvatar] Saving bits:', bits.map(b => ({
-    bitId: b.bitId,
-    instanceId: b.instanceId.slice(0, 8),
-    transform: b.transform,
-    isDirty: (placedBits.find(pb => pb.id === b.instanceId) as any)?.isDirty
-  })))
-  
   // Build complete avatar object
   const avatar: Avatar = {
     version: CURRENT_VERSION,
@@ -189,12 +181,6 @@ export function hydrateStore(avatar: Avatar): {
   }
   
   // Log what's being loaded for debugging
-  console.log('[hydrateStore] Loading bits:', validBits.map(b => ({
-    bitId: b.bitId,
-    instanceId: b.id.slice(0, 8),
-    transform: b.transform,
-    isDirty: (b as any).isDirty
-  })))
   
   // Load into store using the loadAvatar action
   const store = useAvatarStore.getState()

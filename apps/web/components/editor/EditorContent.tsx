@@ -168,6 +168,10 @@ export default function EditorContent() {
           }, 100)
         })
       },
+
+      getStore: () => {
+        return useAvatarStore.getState()
+      },
     }
 
     return () => {

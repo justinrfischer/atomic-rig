@@ -37,9 +37,6 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const canUndo = useAvatarStore((state) => state.canUndo())
   const canRedo = useAvatarStore((state) => state.canRedo())
   
-  // Debug: Log button states
-  console.log('[NAVBAR] Undo/Redo state:', { canUndo, canRedo })
-  
   const [isExporting, setIsExporting] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
   const [isSavingToCollection, setIsSavingToCollection] = useState(false)

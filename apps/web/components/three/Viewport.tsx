@@ -159,9 +159,9 @@ export default function Viewport() {
     return saved ? JSON.parse(saved) : [0, 0, 0]
   })
   const [splatRotation, setSplatRotation] = useState<[number, number, number]>(() => {
-    if (typeof window === 'undefined') return [0, 0, Math.PI]
+    if (typeof window === 'undefined') return [0, 0, 0]
     const saved = localStorage.getItem('splatRotation')
-    return saved ? JSON.parse(saved) : [0, 0, Math.PI] // 180° Z-axis default
+    return saved ? JSON.parse(saved) : [0, 0, 0]
   })
   const [splatScale, setSplatScale] = useState(() => {
     if (typeof window === 'undefined') return 1
