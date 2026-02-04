@@ -254,13 +254,11 @@ export default function Viewport() {
       
       // Undo: Ctrl/Cmd+Z
       if (isCtrlOrCmd && !e.shiftKey && e.key.toLowerCase() === 'z') {
-        console.log('[VIEWPORT] Undo shortcut triggered')
         e.preventDefault()
         useAvatarStore.getState().undo()
       }
       // Redo: Ctrl/Cmd+Y
       else if (isCtrlOrCmd && e.key.toLowerCase() === 'y') {
-        console.log('[VIEWPORT] Redo shortcut triggered')
         e.preventDefault()
         useAvatarStore.getState().redo()
       }

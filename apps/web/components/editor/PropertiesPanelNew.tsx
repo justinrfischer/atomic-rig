@@ -78,17 +78,42 @@ function NumberInput({
   min?: number
   max?: number
 }) {
+  const [inputValue, setInputValue] = useState(value.toFixed(3))
+  
+  // Update local state when prop changes (e.g., from undo/redo)
+  useEffect(() => {
+    setInputValue(value.toFixed(3))
+  }, [value])
+  
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setInputValue(e.target.value)
+  }
+  
+  const handleBlur = () => {
+    const numValue = parseFloat(inputValue) || 0
+    // Apply min/max constraints
+    const constrainedValue = Math.max(min ?? -Infinity, Math.min(max ?? Infinity, numValue))
+    onChange(constrainedValue)
+    setInputValue(constrainedValue.toFixed(3))
+  }
+  
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      handleBlur()
+      e.currentTarget.blur()
+    }
+  }
+  
   return (
     <div className="flex items-center justify-between">
       <label className="text-xs text-gray-500 w-8">{label}</label>
       <input
-        type="number"
-        value={value.toFixed(3)}
-        onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
+        type="text"
+        value={inputValue}
+        onChange={handleChange}
+        onBlur={handleBlur}
+        onKeyDown={handleKeyDown}
         disabled={disabled}
-        step={step}
-        min={min}
-        max={max}
         className={`flex-1 ml-2 px-2 py-1 text-sm rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none ${
           disabled ? 'opacity-50 cursor-not-allowed' : ''
         }`}
@@ -200,25 +225,37 @@ function TransformProperties({ instance }: { instance: BitInstance }) {
     const newPos: [number, number, number] = [...instance.transform.position] as [number, number, number]
     newPos[axis] = value
     updateBitPosition(instance.id, newPos)
+    // Notify TransformableBit to update THREE.js object
+    window.dispatchEvent(new CustomEvent('avatarTransformsUpdated', { 
+      detail: { instanceId: instance.id } 
+    }))
   }
   
   const handleRotationChange = (axis: number, value: number) => {
     const newRot: [number, number, number] = [...instance.transform.rotation] as [number, number, number]
     newRot[axis] = degToRad(value)
     updateBitRotation(instance.id, newRot)
+    // Notify TransformableBit to update THREE.js object
+    window.dispatchEvent(new CustomEvent('avatarTransformsUpdated', { 
+      detail: { instanceId: instance.id } 
+    }))
   }
   
   const handleScaleChange = (axis: number, value: number) => {
     const newScale: [number, number, number] = [...instance.transform.scale] as [number, number, number]
     newScale[axis] = value
     updateBitScale(instance.id, newScale)
+    // Notify TransformableBit to update THREE.js object
+    window.dispatchEvent(new CustomEvent('avatarTransformsUpdated', { 
+      detail: { instanceId: instance.id } 
+    }))
   }
   
   return (
     <PropertySection title="Transform" defaultOpen={true}>
-      {/* Location */}
+      {/* Translate */}
       <div className="space-y-2">
-        <div className="text-xs font-medium text-gray-400">Location</div>
+        <div className="text-xs font-medium text-gray-400">Translate</div>
         <NumberInput
           label="X"
           value={instance.transform.position[0]}

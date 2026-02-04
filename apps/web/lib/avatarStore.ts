@@ -225,13 +225,6 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     const state = get()
     const beforeState = state.placedBits
     
-    console.log('[PLACE_BIT] Before placing:', {
-      bitId,
-      jointId,
-      currentBitsCount: beforeState.length,
-      currentBitIds: beforeState.map(b => b.id)
-    })
-    
     const newInstance: BitInstance = {
       id: uuidv4(),
       bitId,
@@ -251,12 +244,6 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     }
     
     const afterState = [...beforeState, newInstance]
-    
-    console.log('[PLACE_BIT] After placing:', {
-      newInstanceId: newInstance.id,
-      afterBitsCount: afterState.length,
-      afterBitIds: afterState.map(b => b.id)
-    })
     
     set((state) => ({
       placedBits: afterState,
@@ -513,34 +500,27 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   // History Actions
   undo: () => {
     const state = get()
-    console.log('[UNDO] Called. History state:', { 
-      undoStackSize: state.history.undoStack.length,
-      redoStackSize: state.history.redoStack.length,
-      currentBitsCount: state.placedBits.length,
-      lastHistoryEntry: state.history.undoStack[state.history.undoStack.length - 1]
-    })
     const { history: newHistory, stateToRestore } = undo(state.history)
     
     if (stateToRestore !== null) {
-      console.log('[UNDO] Restoring state:', {
-        oldBitsCount: state.placedBits.length,
-        newBitsCount: stateToRestore.length,
-        oldBitIds: state.placedBits.map(b => b.id),
-        newBitIds: stateToRestore.map(b => b.id)
-      })
       set({
         placedBits: stateToRestore,
         history: newHistory,
         isDirty: true
       })
-    } else {
-      console.log('[UNDO] Nothing to undo')
+      // Notify all TransformableBit components to update their THREE.js objects
+      // Use queueMicrotask to let React re-render first with new state
+      queueMicrotask(() => {
+        window.dispatchEvent(new CustomEvent('avatarTransformsUpdated'))
+      })
     }
   },
   
   redo: () => {
     const state = get()
-    console.log('[REDO] Called. History state:', { 
+    const { history: newHistory, stateToRestore } = redo(state.history)
+    
+    if (stateToRestore !== null) { 
       undoStackSize: state.history.undoStack.length,
       redoStackSize: state.history.redoStack.length,
       currentBitsCount: state.placedBits.length
@@ -556,6 +536,11 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         placedBits: stateToRestore,
         history: newHistory,
         isDirty: true
+      })
+      // Notify all TransformableBit components to update their THREE.js objects
+      // Use queueMicrotask to let React re-render first with new state
+      queueMicrotask(() => {
+        window.dispatchEvent(new CustomEvent('avatarTransformsUpdated'))
       })
     } else {
       console.log('[REDO] Nothing to redo')

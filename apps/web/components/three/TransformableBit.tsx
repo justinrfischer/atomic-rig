@@ -21,6 +21,8 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const transformRef = useRef<TransformControlsImpl>(null)
   const { scene } = useThree()
   const [isParented, setIsParented] = useState(false)
+  const initialTransformsApplied = useRef(false)
+  const currentInstanceId = useRef(instance.id)
   
   const selectedInstanceId = useAvatarStore((state) => state.selectedInstanceId)
   const transformMode = useAvatarStore((state) => state.transformMode)
@@ -42,6 +44,12 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const isSelected = selectedInstanceId === instance.id
   const isHidden = isObjectHidden(instance.id)
   const isLocked = isObjectLocked(instance.id)
+  
+  // Reset flag when instance changes (new bit loaded)
+  if (currentInstanceId.current !== instance.id) {
+    currentInstanceId.current = instance.id
+    initialTransformsApplied.current = false
+  }
   
   // Update visibility when isHidden changes - traverse all children
   useEffect(() => {
@@ -67,6 +75,11 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       return
     }
     
+    console.log(`[TransformableBit ${instance.bitId}] Parenting to ${instance.jointId}:`, {
+      isDirty: instance.isDirty,
+      transform: instance.transform
+    })
+    
     // Check if this is a clean loaded bit vs a dirty (new/modified) bit
     // Clean bits (loaded from JSON): isDirty is false or undefined - apply transforms directly
     // Dirty bits (newly placed or needs recalc): isDirty is true - calculate world-to-local conversion
@@ -74,6 +87,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     
     if (!needsWorldToLocalConversion) {
       // This is a clean bit - use stored local transforms directly
+      console.log(`[TransformableBit ${instance.bitId}] Clean bit - applying stored transforms directly`)
       groupRef.current.position.set(
         instance.transform.position[0],
         instance.transform.position[1],
@@ -92,11 +106,13 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       
       // Parent to bone
       boneObject.add(groupRef.current)
+      initialTransformsApplied.current = true
       setIsParented(true)
       return
     }
     
     // This is a newly placed bit - calculate world-to-local conversion
+    console.log(`[TransformableBit ${instance.bitId}] Dirty bit - calculating world-to-local conversion`)
     
     // Calculate the intended world position (bone world pos + stored offset)
     const boneWorldPos = bone.position as Vector3
@@ -173,32 +189,50 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     updateBitRotation(instance.id, [localEuler.x, localEuler.y, localEuler.z])
     updateBitScale(instance.id, [localScale.x, localScale.y, localScale.z])
     
+    initialTransformsApplied.current = true
     setIsParented(true)
-  }, [boneObject, bone, instance.id, instance.jointId, instance.transform.position, updateBitPosition, isParented])
+  }, [boneObject, bone, instance.id, instance.jointId, updateBitPosition, updateBitRotation, updateBitScale])
   
-  // Apply transform updates to already-parented bits (e.g., after loading from saved data)
+  // Listen for external transform updates (undo/redo, property panel)
+  // This is an imperative update mechanism that avoids reactive dependency issues
   useEffect(() => {
-    if (!groupRef.current || !isParented || instance.isDirty === true) return
+    if (!groupRef.current) return
     
-    // Only update if the bit is already parented and not dirty (i.e., loaded from save)
-    // This ensures that when we reload an avatar with modified transforms, they get applied
+    const handleTransformUpdate = (event: CustomEvent<{ instanceId?: string }>) => {
+      // Only update if this instance is affected (or if no instanceId specified, update all)
+      if (event.detail?.instanceId && event.detail.instanceId !== instance.id) {
+        return
+      }
+      
+      if (!groupRef.current) return
+      
+      console.log(`[TransformableBit ${instance.bitId}] Received transform update event, applying transforms from store`)
+      
+      // Apply transforms from store to THREE.js object
+      groupRef.current.position.set(
+        instance.transform.position[0],
+        instance.transform.position[1],
+        instance.transform.position[2]
+      )
+      groupRef.current.rotation.set(
+        instance.transform.rotation[0],
+        instance.transform.rotation[1],
+        instance.transform.rotation[2]
+      )
+      groupRef.current.scale.set(
+        instance.transform.scale[0],
+        instance.transform.scale[1],
+        instance.transform.scale[2]
+      )
+    }
     
-    groupRef.current.position.set(
-      instance.transform.position[0],
-      instance.transform.position[1],
-      instance.transform.position[2]
-    )
-    groupRef.current.rotation.set(
-      instance.transform.rotation[0],
-      instance.transform.rotation[1],
-      instance.transform.rotation[2]
-    )
-    groupRef.current.scale.set(
-      instance.transform.scale[0],
-      instance.transform.scale[1],
-      instance.transform.scale[2]
-    )
-  }, [isParented, instance.transform.position, instance.transform.rotation, instance.transform.scale, instance.isDirty, instance.id])
+    // Listen for custom event
+    window.addEventListener('avatarTransformsUpdated', handleTransformUpdate as EventListener)
+    
+    return () => {
+      window.removeEventListener('avatarTransformsUpdated', handleTransformUpdate as EventListener)
+    }
+  }, [instance.id, instance.bitId, instance.transform])
   
   // Handle transform changes
   useEffect(() => {
@@ -220,9 +254,20 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
         position.z
       ]
       
+      const localRotation: [number, number, number] = [rotation.x, rotation.y, rotation.z]
+      const localScale: [number, number, number] = [scale.x, scale.y, scale.z]
+      
+      console.log(`[TransformableBit ${instance.bitId}@${instance.jointId}] handleChange:`, {
+        instanceId: instance.id.slice(0, 8),
+        position: localPosition,
+        rotation: localRotation,
+        scale: localScale,
+        currentStoreRotation: instance.transform.rotation
+      })
+      
       updateBitPosition(instance.id, localPosition)
-      updateBitRotation(instance.id, [rotation.x, rotation.y, rotation.z])
-      updateBitScale(instance.id, [scale.x, scale.y, scale.z])
+      updateBitRotation(instance.id, localRotation)
+      updateBitScale(instance.id, localScale)
     }
     
     // Handle dragging to disable OrbitControls
@@ -251,7 +296,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       // @ts-expect-error - TransformControls types don't include dragging-changed event
       controls.removeEventListener('dragging-changed', handleDraggingChanged)
     }
-  }, [instance.id, bone, updateBitPosition, updateBitRotation, updateBitScale, startTransform, endTransform])
+  }, [isSelected, instance.id, bone, updateBitPosition, updateBitRotation, updateBitScale, startTransform, endTransform])
   
   // Handle click to select
   const handleClick = (e: ThreeEvent<PointerEvent>) => {
