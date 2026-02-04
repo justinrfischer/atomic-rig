@@ -520,18 +520,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     const state = get()
     const { history: newHistory, stateToRestore } = redo(state.history)
     
-    if (stateToRestore !== null) { 
-      undoStackSize: state.history.undoStack.length,
-      redoStackSize: state.history.redoStack.length,
-      currentBitsCount: state.placedBits.length
-    })
-    const { history: newHistory, stateToRestore } = redo(state.history)
-    
     if (stateToRestore !== null) {
-      console.log('[REDO] Restoring state:', {
-        oldBitsCount: state.placedBits.length,
-        newBitsCount: stateToRestore.length
-      })
       set({
         placedBits: stateToRestore,
         history: newHistory,
@@ -542,8 +531,6 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       queueMicrotask(() => {
         window.dispatchEvent(new CustomEvent('avatarTransformsUpdated'))
       })
-    } else {
-      console.log('[REDO] Nothing to redo')
     }
   },
   
