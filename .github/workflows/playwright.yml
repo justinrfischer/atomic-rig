@@ -1,0 +1,41 @@
+name: Playwright tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: 'npm'
+
+      - name: Install dependencies
+        working-directory: RoboMill-app
+        run: npm ci
+
+      - name: Install Playwright browsers
+        working-directory: RoboMill-app
+        run: npx playwright install --with-deps
+
+      - name: Build app
+        working-directory: RoboMill-app
+        run: npm run build
+
+      - name: Run Playwright tests
+        working-directory: RoboMill-app
+        run: npx playwright test --reporter=github
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: RoboMill-app/playwright-report
