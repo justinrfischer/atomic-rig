@@ -136,12 +136,17 @@ function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
 }
 
 export default function Viewport() {
-  const [showSkeleton, setShowSkeleton] = useState(true)
-  const [showEnvironment, setShowEnvironment] = useState(() => {
-    if (typeof window === 'undefined') return true
-    const saved = localStorage.getItem('showEnvironment')
-    return saved !== null ? saved === 'true' : true
-  })
+  // Get viewport settings from global store
+  const { 
+    placedBits, 
+    transformMode, 
+    setTransformMode, 
+    selectedInstanceId,
+    showSkeleton,
+    showEnvironment,
+    showJointHandles
+  } = useAvatarStore()
+  
   const [isLoading, setIsLoading] = useState(false)
   const [contextLost, setContextLost] = useState(false)
   const [contextRestoreAttempts, setContextRestoreAttempts] = useState(0)
@@ -174,8 +179,6 @@ export default function Viewport() {
     return saved !== null ? saved === 'true' : true
   })
   
-  const { placedBits, transformMode, setTransformMode, selectedInstanceId } = useAvatarStore()
-  
   // Persist splat transforms to localStorage
   useEffect(() => {
     localStorage.setItem('splatPosition', JSON.stringify(splatPosition))
@@ -192,10 +195,6 @@ export default function Viewport() {
   useEffect(() => {
     localStorage.setItem('splatVisible', splatVisible.toString())
   }, [splatVisible])
-  
-  useEffect(() => {
-    localStorage.setItem('showEnvironment', showEnvironment.toString())
-  }, [showEnvironment])
   
   // Clear splat cache on unmount to prevent rendering issues when navigating
   useEffect(() => {
@@ -318,26 +317,6 @@ export default function Viewport() {
     <div className="flex-1 bg-gray-950 relative">
       {/* Viewport Controls */}
       <div className="absolute top-4 right-4 z-10 flex gap-2">
-        <button
-          onClick={() => setShowSkeleton(!showSkeleton)}
-          className={`px-3 py-1.5 text-sm rounded ${
-            showSkeleton 
-              ? 'bg-blue-600 text-white' 
-              : 'bg-gray-700 text-gray-300'
-          } hover:opacity-80 transition-opacity`}
-        >
-          Skeleton
-        </button>
-        <button
-          onClick={() => setShowEnvironment(!showEnvironment)}
-          className={`px-3 py-1.5 text-sm rounded ${
-            showEnvironment 
-              ? 'bg-blue-600 text-white' 
-              : 'bg-gray-700 text-gray-300'
-          } hover:opacity-80 transition-opacity`}
-        >
-          Environment
-        </button>
         <button
           onClick={() => setShowSplatControls(!showSplatControls)}
           className={`px-3 py-1.5 text-sm rounded ${
@@ -614,7 +593,11 @@ export default function Viewport() {
         )}
         
         {/* 3D Content */}
-        <Skeleton visible={showSkeleton} enablePlacement={true} />
+        <Skeleton 
+          visible={showSkeleton} 
+          enablePlacement={true} 
+          showJointHandles={showJointHandles}
+        />
         
         {/* Render Placed Bits with Transform Controls */}
         {placedBits.map((instance) => (

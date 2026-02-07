@@ -85,6 +85,9 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     // Dirty bits (newly placed or needs recalc): isDirty is true - calculate world-to-local conversion
     const needsWorldToLocalConversion = instance.isDirty === true
     
+    // Check if we have intelligent placement metadata
+    const hasIntelligentPlacement = instance.metadata?.jointWorldPosition !== undefined
+    
     if (!needsWorldToLocalConversion) {
       // This is a clean bit - use stored local transforms directly
       console.log(`[TransformableBit ${instance.bitId}] Clean bit - applying stored transforms directly`)
@@ -111,14 +114,42 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       return
     }
     
-    // This is a newly placed bit - calculate world-to-local conversion
+    // Parent to bone first
+    boneObject.add(groupRef.current)
+    
+    // If we have intelligent placement metadata, skip the old world-to-local conversion
+    // The intelligent placement useEffect will handle positioning
+    if (hasIntelligentPlacement) {
+      console.log(`[TransformableBit ${instance.bitId}] Has intelligent placement metadata - will be positioned by separate useEffect`)
+      initialTransformsApplied.current = true
+      setIsParented(true)
+      return
+    }
+    
+    // This is a newly placed bit without intelligent placement - calculate world-to-local conversion
     console.log(`[TransformableBit ${instance.bitId}] Dirty bit - calculating world-to-local conversion`)
     
+    // Get bone's actual current world position (not from skeleton data)
+    const boneWorldPos = new THREE.Vector3()
+    boneObject.getWorldPosition(boneWorldPos)
+    
+    console.log(`[TransformableBit ${instance.bitId}] Bone world position:`, {
+      x: boneWorldPos.x,
+      y: boneWorldPos.y,
+      z: boneWorldPos.z
+    })
+    console.log(`[TransformableBit ${instance.bitId}] Stored offset:`, instance.transform.position)
+    
     // Calculate the intended world position (bone world pos + stored offset)
-    const boneWorldPos = bone.position as Vector3
     const intendedWorldX = boneWorldPos.x + instance.transform.position[0]
     const intendedWorldY = boneWorldPos.y + instance.transform.position[1]
     const intendedWorldZ = boneWorldPos.z + instance.transform.position[2]
+    
+    console.log(`[TransformableBit ${instance.bitId}] Intended world position:`, {
+      x: intendedWorldX,
+      y: intendedWorldY,
+      z: intendedWorldZ
+    })
     
     // Set world transforms before parenting
     groupRef.current.position.set(intendedWorldX, intendedWorldY, intendedWorldZ)
@@ -143,8 +174,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     groupRef.current.getWorldScale(worldScaleBefore)
     const worldEulerBefore = new THREE.Euler().setFromQuaternion(worldRotBefore)
     
-    // Parent to bone - this will change the local transforms
-    boneObject.add(groupRef.current)
+    // Note: Already parented to bone earlier, no need to add again
     
     // Now convert back to get the correct local transforms that maintain world transforms
     // Build a matrix from our DESIRED world transforms
@@ -297,6 +327,166 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       controls.removeEventListener('dragging-changed', handleDraggingChanged)
     }
   }, [isSelected, instance.id, bone, updateBitPosition, updateBitRotation, updateBitScale, startTransform, endTransform])
+  
+  // Intelligent bit placement: position, rotation, and scale
+  // IMPORTANT: When this runs, the group is ALREADY parented to the bone.
+  // All position/quaternion/scale values set on groupRef are LOCAL (relative to bone).
+  // We must compute the desired world matrix mathematically, then convert to local space.
+  useEffect(() => {
+    if (!groupRef.current || !instance.isDirty || !isParented || !boneObject) return
+    
+    const metadata = instance.metadata
+    if (!metadata?.jointWorldPosition) {
+      console.log(`[TransformableBit ${instance.bitId}] No metadata for intelligent placement`)
+      return
+    }
+    
+    const jointWorldPos = new THREE.Vector3(...metadata.jointWorldPosition)
+    const avgChildPos = metadata.averageChildPosition 
+      ? new THREE.Vector3(...metadata.averageChildPosition) 
+      : null
+    
+    console.log(`[TransformableBit ${instance.bitId}] Starting intelligent placement`)
+    
+    // Wait for BitModel to fully load so we can calculate bounding box
+    setTimeout(() => {
+      if (!groupRef.current) return
+      
+      // Reset transforms to identity so bbox reflects the model's native space
+      groupRef.current.position.set(0, 0, 0)
+      groupRef.current.quaternion.identity()
+      groupRef.current.scale.set(1, 1, 1)
+      groupRef.current.updateMatrixWorld(true)
+      
+      // Step 1: Calculate bit's bounding box in model-local space
+      // We need the bbox in the bit's own coordinate system (not world space)
+      // to correctly identify which LOCAL axis is the longest.
+      // We compute this by traversing geometry and using only the local matrix
+      // (relative to the group), not the full world matrix.
+      const localBox = new THREE.Box3()
+      groupRef.current.traverse((child: THREE.Object3D) => {
+        const mesh = child as THREE.Mesh
+        if (mesh.isMesh && mesh.geometry) {
+          const geo = mesh.geometry
+          if (!geo.boundingBox) geo.computeBoundingBox()
+          if (geo.boundingBox) {
+            // Get the mesh's matrix relative to the group (our root)
+            const relativeMatrix = new THREE.Matrix4()
+            // child.matrixWorld = groupRef.matrixWorld * relativeMatrix
+            // relativeMatrix = groupRef.matrixWorldInverse * child.matrixWorld
+            const groupWorldInv = groupRef.current!.matrixWorld.clone().invert()
+            relativeMatrix.multiplyMatrices(groupWorldInv, child.matrixWorld)
+            
+            const meshBox = geo.boundingBox.clone()
+            meshBox.applyMatrix4(relativeMatrix)
+            localBox.union(meshBox)
+          }
+        }
+      })
+      
+      const size = new THREE.Vector3()
+      if (localBox.isEmpty()) {
+        // Fallback: use world-space bbox (less accurate but better than nothing)
+        const fallbackBox = new THREE.Box3().setFromObject(groupRef.current)
+        fallbackBox.getSize(size)
+      } else {
+        localBox.getSize(size)
+      }
+      
+      console.log(`[TransformableBit ${instance.bitId}] Bounding box size:`, {
+        x: size.x.toFixed(4),
+        y: size.y.toFixed(4),
+        z: size.z.toFixed(4)
+      })
+      
+      // Step 2: Find the longest axis of the bounding box
+      let longestAxisLocal = new THREE.Vector3(0, 1, 0) // Default Y-up
+      let longestLength = size.y
+      
+      if (size.x >= size.y && size.x >= size.z) {
+        longestAxisLocal = new THREE.Vector3(1, 0, 0)
+        longestLength = size.x
+      } else if (size.z >= size.y && size.z >= size.x) {
+        longestAxisLocal = new THREE.Vector3(0, 0, 1)
+        longestLength = size.z
+      }
+      
+      console.log(`[TransformableBit ${instance.bitId}] Longest axis:`, longestAxisLocal.toArray(), 'length:', longestLength.toFixed(4))
+      
+      // Step 3: Calculate desired world position (midpoint between joint and avg children)
+      let desiredWorldPos: THREE.Vector3
+      if (avgChildPos) {
+        desiredWorldPos = new THREE.Vector3().addVectors(jointWorldPos, avgChildPos).multiplyScalar(0.5)
+      } else {
+        // No children — just place at joint position
+        desiredWorldPos = jointWorldPos.clone()
+      }
+      
+      // Step 4: Calculate desired world rotation 
+      // Orient the bit's longest axis toward the average child direction
+      let desiredWorldQuat = new THREE.Quaternion() // identity
+      let scaleFactor = 1.0
+      
+      if (avgChildPos) {
+        // Direction from joint to average child in world space
+        const boneDirection = new THREE.Vector3().subVectors(avgChildPos, jointWorldPos)
+        const boneLength = boneDirection.length()
+        
+        if (boneLength > 0.0001) {
+          boneDirection.normalize()
+          
+          // Rotation that aligns the bit's longest local axis with the bone direction
+          desiredWorldQuat = new THREE.Quaternion().setFromUnitVectors(longestAxisLocal, boneDirection)
+          
+          // Step 5: Scale the longest axis to span from joint to avg child
+          if (longestLength > 0.0001) {
+            scaleFactor = boneLength / longestLength
+          }
+          
+          console.log(`[TransformableBit ${instance.bitId}] Bone direction:`, boneDirection.toArray().map(v => v.toFixed(4)))
+          console.log(`[TransformableBit ${instance.bitId}] Bone length: ${boneLength.toFixed(4)}, Scale factor: ${scaleFactor.toFixed(4)}`)
+        }
+      }
+      
+      // Step 6: Build desired world matrix from computed transforms
+      const desiredWorldScale = new THREE.Vector3(scaleFactor, scaleFactor, scaleFactor)
+      const desiredWorldMatrix = new THREE.Matrix4()
+      desiredWorldMatrix.compose(desiredWorldPos, desiredWorldQuat, desiredWorldScale)
+      
+      // Step 7: Convert desired world matrix to bone-local matrix
+      // localMatrix = boneWorldMatrixInverse * desiredWorldMatrix
+      boneObject.updateMatrixWorld(true)
+      const boneWorldMatrixInv = boneObject.matrixWorld.clone().invert()
+      
+      const localMatrix = new THREE.Matrix4()
+      localMatrix.multiplyMatrices(boneWorldMatrixInv, desiredWorldMatrix)
+      
+      // Decompose to get local transforms
+      const localPos = new THREE.Vector3()
+      const localQuat = new THREE.Quaternion()
+      const localScale = new THREE.Vector3()
+      localMatrix.decompose(localPos, localQuat, localScale)
+      
+      // Step 8: Apply local transforms to the (already-parented) group
+      groupRef.current.position.copy(localPos)
+      groupRef.current.quaternion.copy(localQuat)
+      groupRef.current.scale.copy(localScale)
+      groupRef.current.updateMatrixWorld(true)
+      
+      // Store in state so transforms persist
+      const localEuler = new THREE.Euler().setFromQuaternion(localQuat)
+      updateBitPosition(instance.id, [localPos.x, localPos.y, localPos.z])
+      updateBitRotation(instance.id, [localEuler.x, localEuler.y, localEuler.z])
+      updateBitScale(instance.id, [localScale.x, localScale.y, localScale.z])
+      
+      console.log(`[TransformableBit ${instance.bitId}] Intelligent placement complete:`, {
+        desiredWorldPos: desiredWorldPos.toArray().map(v => v.toFixed(4)),
+        localPosition: [localPos.x, localPos.y, localPos.z].map(v => v.toFixed(4)),
+        localRotation: [localEuler.x, localEuler.y, localEuler.z].map(v => v.toFixed(4)),
+        localScale: [localScale.x, localScale.y, localScale.z].map(v => v.toFixed(4))
+      })
+    }, 150) // Wait for bit model to load
+  }, [isParented, instance.isDirty, instance.id, instance.bitId, instance.metadata, boneObject, updateBitPosition, updateBitRotation, updateBitScale])
   
   // Handle click to select
   const handleClick = (e: ThreeEvent<PointerEvent>) => {

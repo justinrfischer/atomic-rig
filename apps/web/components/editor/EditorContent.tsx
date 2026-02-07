@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState, useRef } from 'react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
@@ -12,6 +12,7 @@ import PropertiesPanelNew from '@/components/editor/PropertiesPanelNew'
 import AnimationControls from '@/components/editor/AnimationControls'
 import Viewport from '@/components/three/Viewport'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { ResizeHandle } from '@/components/ui/ResizeHandle'
 import BitUploadModal from '@/components/editor/BitUploadModal'
 import { useAutoSave } from '@/lib/hooks/useAutoSave'
 import { useAvatarStore } from '@/lib/avatarStore'
@@ -28,16 +29,21 @@ export default function EditorContent() {
   const rightOutlinerCollapsed = useAvatarStore((state) => state.rightOutlinerCollapsed)
   const rightPropertiesCollapsed = useAvatarStore((state) => state.rightPropertiesCollapsed)
   const bottomPanelCollapsed = useAvatarStore((state) => state.bottomPanelCollapsed)
+  const rightPanelSplitRatio = useAvatarStore((state) => state.rightPanelSplitRatio)
   const toggleLeftPanel = useAvatarStore((state) => state.toggleLeftPanel)
   const toggleRightOutliner = useAvatarStore((state) => state.toggleRightOutliner)
   const toggleRightProperties = useAvatarStore((state) => state.toggleRightProperties)
   const toggleBottomPanel = useAvatarStore((state) => state.toggleBottomPanel)
+  const setRightPanelSplitRatio = useAvatarStore((state) => state.setRightPanelSplitRatio)
   
   const [isDragging, setIsDragging] = useState(false)
   const [showDropConfirm, setShowDropConfirm] = useState(false)
   const [pendingDropFile, setPendingDropFile] = useState<File | null>(null)
   const [showBitUploadModal, setShowBitUploadModal] = useState(false)
   const [pendingBitFile, setPendingBitFile] = useState<File | null>(null)
+  
+  // Ref for right panel container to calculate resize
+  const rightPanelRef = useRef<HTMLDivElement>(null)
   
   // Get avatarId for Viewport key to force remount on avatar change
   const avatarId = searchParams.get('avatarId')
@@ -220,22 +226,49 @@ export default function EditorContent() {
 
         {/* Right Sidebar - Outliner & Properties */}
         {!rightOutlinerCollapsed || !rightPropertiesCollapsed ? (
-          <div className="w-80 flex flex-col border-l border-gray-800 overflow-hidden transition-all duration-300">
+          <div ref={rightPanelRef} className="w-80 flex flex-col border-l border-gray-800 overflow-hidden transition-all duration-300">
             {/* Outliner */}
-            {!rightOutlinerCollapsed ? (
-              <div className="h-1/2 overflow-hidden flex flex-col border-b border-gray-800">
+            {!rightOutlinerCollapsed && !rightPropertiesCollapsed ? (
+              <>
+                <div 
+                  className="overflow-hidden flex flex-col border-b border-gray-800"
+                  style={{ height: `${rightPanelSplitRatio * 100}%` }}
+                >
+                  <SceneOutliner />
+                </div>
+                
+                {/* Resize Handle */}
+                <ResizeHandle
+                  direction="vertical"
+                  onResize={(delta) => {
+                    if (rightPanelRef.current) {
+                      const containerHeight = rightPanelRef.current.clientHeight
+                      const currentPixels = rightPanelSplitRatio * containerHeight
+                      const newPixels = currentPixels + delta
+                      const newRatio = newPixels / containerHeight
+                      setRightPanelSplitRatio(newRatio)
+                    }
+                  }}
+                  className="bg-gray-700"
+                />
+                
+                {/* Properties */}
+                <div 
+                  className="overflow-hidden flex flex-col"
+                  style={{ height: `${(1 - rightPanelSplitRatio) * 100}%` }}
+                >
+                  <PropertiesPanelNew />
+                </div>
+              </>
+            ) : !rightOutlinerCollapsed ? (
+              <div className="flex-1 overflow-hidden flex flex-col">
                 <SceneOutliner />
               </div>
-            ) : rightPropertiesCollapsed && (
-              <div className="flex-shrink-0 border-b border-gray-800" />
-            )}
-            
-            {/* Properties */}
-            {!rightPropertiesCollapsed ? (
+            ) : (
               <div className="flex-1 overflow-hidden flex flex-col">
                 <PropertiesPanelNew />
               </div>
-            ) : null}
+            )}
           </div>
         ) : (
           <div className="w-12 bg-gray-900 border-l border-gray-800 flex flex-col items-center pt-2 gap-2 transition-all duration-300">

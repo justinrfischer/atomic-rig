@@ -54,12 +54,14 @@
   - [x] Test scroll behavior across all panels 
   - [ ] properties panel and outliner ability to vertically resize
   - [ ] move skeleton and enviroment toggles that are over the viewport into the properties panel 
+  - [ ] add an option when adding a bit to a joint to scale to fit, if the bit is really large scale it to the parent to child bone length
+  - [ ] add better thumbnails, higher quality, objects fill the frame, alpha channel 
 
 ## 📋 Planned
 - [ ] Context Menu Fixes
   - [ ] Hide/Show toggle - visibility doesn't work correctly
   - [ ] Lock functionality - doesn't prevent editing
-  - [ ] Mirror - Position works but rotation fails due to different joint orientations
+  - [x] Mirror - Position works but rotation fails due to different joint orientations
     - Need to: Mirror orientation in world space, then transform to local space of mirrored joint
     - Current issue: Left and right joints have different orientations, simple rotation flip doesn't work
 

@@ -17,6 +17,7 @@ interface SkeletonProps {
   jointColor?: string
   boneColor?: string
   enablePlacement?: boolean
+  showJointHandles?: boolean
 }
 
 export default function Skeleton({
@@ -25,7 +26,8 @@ export default function Skeleton({
   boneThickness = 0.015,
   jointColor = '#00ff88',
   boneColor = '#888888',
-  enablePlacement = true
+  enablePlacement = true,
+  showJointHandles = true
 }: SkeletonProps) {
   const { 
     selectedBitId, 
@@ -261,7 +263,7 @@ export default function Skeleton({
       })}
       
       {/* Render selection spheres at each bone position */}
-      {boneNames.map((boneName: string) => {
+      {showJointHandles && boneNames.map((boneName: string) => {
         const bone = skeletonData.bones[boneName]
         if (!bone) return null
         

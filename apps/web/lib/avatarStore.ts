@@ -8,7 +8,7 @@ import { create } from 'zustand'
 import { v4 as uuidv4 } from 'uuid'
 import * as THREE from 'three'
 import { type AvatarMetadata, createDefaultMetadata } from './avatarSchema'
-import { getBone } from './skeleton'
+import { getBone, getBoneObject } from './skeleton'
 import { 
   createHistoryManager, 
   recordAction, 
@@ -55,6 +55,10 @@ export interface BitInstance {
   transform: Transform   // Position, rotation, scale
   material: Material     // Material properties and overrides
   isDirty?: boolean      // Tracks if bit needs transform recalculation: true for new/modified bits, false/undefined for loaded bits
+  metadata?: {           // Optional metadata for auto-positioning
+    jointWorldPosition?: [number, number, number]  // World position of the joint this bit is attached to
+    averageChildPosition?: [number, number, number] | null  // Average world position of child joints
+  }
 }
 
 /**
@@ -95,6 +99,12 @@ interface AvatarStore {
   rightOutlinerCollapsed: boolean     // Right outliner panel collapsed state
   rightPropertiesCollapsed: boolean   // Right properties panel collapsed state
   bottomPanelCollapsed: boolean       // Bottom animation panel collapsed state
+  rightPanelSplitRatio: number        // Split ratio between outliner (top) and properties (bottom), 0-1
+  
+  // Viewport Settings
+  showSkeleton: boolean               // Show/hide skeleton in viewport
+  showEnvironment: boolean            // Show/hide environment (splat) in viewport
+  showJointHandles: boolean           // Show/hide joint selection handles
   
   // Avatar-Level State (NEW for Phase 2)
   avatarId: string | null              // Current avatar ID (UUID)
@@ -149,6 +159,12 @@ interface AvatarStore {
   toggleRightOutliner: () => void
   toggleRightProperties: () => void
   toggleBottomPanel: () => void
+  setRightPanelSplitRatio: (ratio: number) => void
+  
+  // Actions - Viewport Settings
+  toggleSkeleton: () => void
+  toggleEnvironment: () => void
+  toggleJointHandles: () => void
   
   // Actions - History (NEW for undo/redo)
   undo: () => void
@@ -195,6 +211,14 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   rightOutlinerCollapsed: false,
   rightPropertiesCollapsed: false,
   bottomPanelCollapsed: true,  // Animation panel collapsed by default
+  rightPanelSplitRatio: 0.5,   // 50/50 split by default
+  
+  // Initial Viewport Settings
+  showSkeleton: true,
+  showEnvironment: typeof window !== 'undefined' 
+    ? localStorage.getItem('showEnvironment') === 'true' 
+    : true,
+  showJointHandles: true,
   
   // Initial Avatar-Level State
   avatarId: uuidv4(),
@@ -225,12 +249,66 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     const state = get()
     const beforeState = state.placedBits
     
+    // Get bone data for intelligent placement
+    const bone = getBone(jointId)
+    const boneObj = getBoneObject(jointId)
+    
+    // Use live Three.js bone world positions (not static skeleton data)
+    // This ensures accuracy even if the skeleton has been transformed
+    let jointWorldPosition: [number, number, number] = [0, 0, 0]
+    let averageChildPosition: [number, number, number] | null = null
+    
+    if (boneObj && bone && bone.children.length > 0) {
+      // Get joint's actual world position from Three.js object
+      const jointPos = new THREE.Vector3()
+      boneObj.updateMatrixWorld(true)
+      boneObj.getWorldPosition(jointPos)
+      jointWorldPosition = [jointPos.x, jointPos.y, jointPos.z]
+      
+      // Get all child bone world positions from live Three.js objects
+      const childPositions: THREE.Vector3[] = []
+      
+      bone.children.forEach(childName => {
+        const childBoneObj = getBoneObject(childName)
+        if (childBoneObj) {
+          const childWorldPos = new THREE.Vector3()
+          childBoneObj.getWorldPosition(childWorldPos)
+          childPositions.push(childWorldPos)
+        }
+      })
+      
+      if (childPositions.length > 0) {
+        // Calculate average of all children positions
+        const avgChild = new THREE.Vector3()
+        childPositions.forEach(pos => avgChild.add(pos))
+        avgChild.divideScalar(childPositions.length)
+        
+        averageChildPosition = [avgChild.x, avgChild.y, avgChild.z]
+        
+        console.log(`[placeBit] Joint ${jointId}:`, {
+          jointPos: { x: jointPos.x, y: jointPos.y, z: jointPos.z },
+          avgChildPos: averageChildPosition
+        })
+      }
+    } else if (boneObj) {
+      // No children - get world position from live object
+      const jointPos = new THREE.Vector3()
+      boneObj.updateMatrixWorld(true)
+      boneObj.getWorldPosition(jointPos)
+      jointWorldPosition = [jointPos.x, jointPos.y, jointPos.z]
+    } else if (bone) {
+      // Fallback to static skeleton data
+      jointWorldPosition = [bone.position.x, bone.position.y, bone.position.z]
+    }
+    
     const newInstance: BitInstance = {
       id: uuidv4(),
       bitId,
       jointId,
       transform: {
-        position: [0, 0, 0],  // Will be calculated from bone position
+        // Position as offset from bone (will be converted to world in TransformableBit)
+        // For now, use [0,0,0] and store target in metadata
+        position: [0, 0, 0],
         rotation: [0, 0, 0],
         scale: [1.0, 1.0, 1.0]
       },
@@ -240,7 +318,12 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         roughnessOverride: null,
         emissiveIntensity: 0.0
       },
-      isDirty: true  // Mark as dirty - needs world-to-local transform calculation
+      isDirty: true,
+      // Store calculated data for TransformableBit to use after bit loads
+      metadata: {
+        jointWorldPosition: jointWorldPosition,
+        averageChildPosition: averageChildPosition
+      }
     }
     
     const afterState = [...beforeState, newInstance]
@@ -495,6 +578,31 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   
   toggleBottomPanel: () => {
     set((state) => ({ bottomPanelCollapsed: !state.bottomPanelCollapsed }))
+  },
+  
+  setRightPanelSplitRatio: (ratio: number) => {
+    // Clamp between 0.2 and 0.8 to prevent panels from becoming too small
+    const clampedRatio = Math.max(0.2, Math.min(0.8, ratio))
+    set({ rightPanelSplitRatio: clampedRatio })
+  },
+  
+  // Viewport Settings Actions
+  toggleSkeleton: () => {
+    set((state) => ({ showSkeleton: !state.showSkeleton }))
+  },
+  
+  toggleEnvironment: () => {
+    set((state) => {
+      const newValue = !state.showEnvironment
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('showEnvironment', newValue.toString())
+      }
+      return { showEnvironment: newValue }
+    })
+  },
+  
+  toggleJointHandles: () => {
+    set((state) => ({ showJointHandles: !state.showJointHandles }))
   },
   
   // History Actions

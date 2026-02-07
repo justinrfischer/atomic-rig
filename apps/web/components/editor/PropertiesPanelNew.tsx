@@ -558,7 +558,19 @@ function BitActions({ instance }: { instance: BitInstance }) {
  * Avatar Properties Component
  */
 function AvatarProperties() {
-  const { avatarName, setAvatarName, avatarMetadata, setAvatarMetadata, placedBits } = useAvatarStore()
+  const { 
+    avatarName, 
+    setAvatarName, 
+    avatarMetadata, 
+    setAvatarMetadata, 
+    placedBits,
+    showSkeleton,
+    showEnvironment,
+    showJointHandles,
+    toggleSkeleton,
+    toggleEnvironment,
+    toggleJointHandles
+  } = useAvatarStore()
   
   return (
     <div className="space-y-0">
@@ -602,6 +614,43 @@ function AvatarProperties() {
         </div>
       </PropertySection>
       
+      <PropertySection title="Viewport Settings" defaultOpen={true}>
+        <div className="space-y-3">
+          {/* Skeleton Toggle */}
+          <label className="flex items-center justify-between cursor-pointer">
+            <span className="text-xs text-gray-400">Show Skeleton</span>
+            <input
+              type="checkbox"
+              checked={showSkeleton}
+              onChange={() => toggleSkeleton()}
+              className="w-4 h-4 rounded bg-gray-800 border-gray-700 text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
+            />
+          </label>
+          
+          {/* Environment Toggle */}
+          <label className="flex items-center justify-between cursor-pointer">
+            <span className="text-xs text-gray-400">Show Environment</span>
+            <input
+              type="checkbox"
+              checked={showEnvironment}
+              onChange={() => toggleEnvironment()}
+              className="w-4 h-4 rounded bg-gray-800 border-gray-700 text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
+            />
+          </label>
+          
+          {/* Joint Handles Toggle */}
+          <label className="flex items-center justify-between cursor-pointer">
+            <span className="text-xs text-gray-400">Show Joint Handles</span>
+            <input
+              type="checkbox"
+              checked={showJointHandles}
+              onChange={() => toggleJointHandles()}
+              className="w-4 h-4 rounded bg-gray-800 border-gray-700 text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
+            />
+          </label>
+        </div>
+      </PropertySection>
+      
       <PropertySection title="Statistics" defaultOpen={false}>
         <div className="space-y-2 text-xs">
           <div className="flex justify-between text-gray-400">
@@ -626,7 +675,17 @@ function AvatarProperties() {
  * Main Properties Panel Component
  */
 export default function PropertiesPanelNew() {
-  const { selectedInstanceId, placedBits, toggleRightProperties } = useAvatarStore()
+  const { 
+    selectedInstanceId, 
+    placedBits, 
+    toggleRightProperties,
+    showSkeleton,
+    showEnvironment,
+    showJointHandles,
+    toggleSkeleton,
+    toggleEnvironment,
+    toggleJointHandles
+  } = useAvatarStore()
   const selectedInstance = placedBits.find(bit => bit.id === selectedInstanceId)
   
   return (
