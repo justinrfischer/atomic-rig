@@ -148,6 +148,36 @@ Gaussian splats have baked lighting. Review and potentially reduce current direc
 
 ---
 
+## Custom Profile Image Upload (Supabase Storage)
+
+**Priority:** Low  
+**Estimated Time:** 1-2 hours  
+**Dependencies:** User profile page, Supabase storage
+
+### Description:
+
+Replace the Clerk-provided profile image with a custom user-uploaded profile image stored in Supabase storage. Currently the profile page uses Clerk's built-in `user.imageUrl` which is managed through Clerk's `<UserProfile>` modal. This backlog item would add a dedicated upload flow within the RoboMill profile page itself.
+
+### Tasks:
+
+- [ ] Create `profile-images` bucket in Supabase storage with RLS policies
+- [ ] Add API route `POST /api/profile-image` for image upload (resize to 256x256, webp conversion)
+- [ ] Add API route `DELETE /api/profile-image` for image removal
+- [ ] Add `profile_image_url` column to users table (or a new `user_profiles` table)
+- [ ] Build click-to-upload UI on the profile page avatar circle (file picker + crop modal)
+- [ ] Display custom image with fallback to Clerk's `user.imageUrl`
+- [ ] Add image size validation (max 2MB) and format validation (jpg/png/webp)
+- [ ] Handle image deletion (revert to Clerk default)
+
+### Technical Notes:
+
+- Use `sharp` or browser-side canvas for resize/crop
+- Store as `{userId}/profile.webp` in Supabase storage bucket
+- RLS policy: users can only read/write their own profile image
+- Consider adding a simple crop/circular-preview UI before upload
+
+---
+
 ## User-Placeable Gaussian Splat Bits
 
 **Priority:** Medium  

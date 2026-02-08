@@ -371,28 +371,6 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         <h1 className="text-xl font-bold text-white">RoboMill</h1>
         
         <div className="flex items-center gap-3">
-          {/* My Avatars Link */}
-          <Link 
-            href="/avatars"
-            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-            </svg>
-            My Avatars
-          </Link>
-
-          {/* My Bits Link */}
-          <Link 
-            href="/bits"
-            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-            </svg>
-            My Bits
-          </Link>
-          
           {/* Quick Load Sidebar Toggle */}
           <button
             onClick={() => setShowSidebar(prev => !prev)}
@@ -569,6 +547,20 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </button>
+        
+        {/* My Profile Link (Signed In Only) */}
+        <SignedIn>
+          <Link 
+            href="/profile"
+            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm px-3 py-1 rounded hover:bg-gray-800"
+            title="My Profile"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+            My Profile
+          </Link>
+        </SignedIn>
         
         {/* Clerk Authentication */}
         <div className="ml-2 border-l border-gray-700 pl-2">

@@ -89,7 +89,7 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
 
   const handleSeeAllClick = () => {
     onClose();
-    router.push('/avatars');
+    router.push('/profile');
   };
 
   if (!isOpen) return null;
