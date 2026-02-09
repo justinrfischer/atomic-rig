@@ -1,0 +1,17 @@
+# Modal.com SAM 3D Service - Requirements
+# These are installed in the Modal container image, not locally.
+# Listed here for documentation purposes.
+
+torch==2.1.0
+torchvision==0.16.0
+numpy<2
+trimesh
+Pillow
+supabase
+httpx
+rembg
+onnxruntime
+pygltflib
+scipy
+scikit-image
+segment-anything @ git+https://github.com/facebookresearch/segment-anything.git

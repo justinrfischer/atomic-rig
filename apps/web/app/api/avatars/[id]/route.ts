@@ -43,7 +43,7 @@ export async function PUT(
     const { id } = await params
     
     if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'Human, your login session expired. This typically happens after the browser has been open for a while. Refresh and try again.' }, { status: 401 })
     }
 
     const body = await request.json()
@@ -85,7 +85,7 @@ export async function DELETE(
     const { id } = await params
     
     if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'Human, your login session expired. This typically happens after the browser has been open for a while. Refresh and try again.' }, { status: 401 })
     }
 
     const { error } = await supabase

@@ -4,13 +4,14 @@ import { Suspense, useEffect, useState, useRef } from 'react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Box, List, Settings } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Box, List, Settings, Sparkles } from 'lucide-react'
 import Navbar from '@/components/editor/Navbar'
 import BitLibrary from '@/components/editor/BitLibrary'
 import SceneOutliner from '@/components/editor/SceneOutliner'
 import PropertiesPanelNew from '@/components/editor/PropertiesPanelNew'
 import AnimationControls from '@/components/editor/AnimationControls'
 import Viewport from '@/components/three/Viewport'
+import ImageTo3DPanel from '@/components/editor/ImageTo3DPanel'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ResizeHandle } from '@/components/ui/ResizeHandle'
 import BitUploadModal from '@/components/editor/BitUploadModal'
@@ -41,6 +42,7 @@ export default function EditorContent() {
   const [pendingDropFile, setPendingDropFile] = useState<File | null>(null)
   const [showBitUploadModal, setShowBitUploadModal] = useState(false)
   const [pendingBitFile, setPendingBitFile] = useState<File | null>(null)
+  const [showGeneratePanel, setShowGeneratePanel] = useState(false)
   
   // Ref for right panel container to calculate resize
   const rightPanelRef = useRef<HTMLDivElement>(null)
@@ -225,49 +227,75 @@ export default function EditorContent() {
         </main>
 
         {/* Right Sidebar - Outliner & Properties */}
-        {!rightOutlinerCollapsed || !rightPropertiesCollapsed ? (
+        {!rightOutlinerCollapsed || !rightPropertiesCollapsed || showGeneratePanel ? (
           <div ref={rightPanelRef} className="w-80 flex flex-col border-l border-gray-800 overflow-hidden transition-all duration-300">
-            {/* Outliner */}
-            {!rightOutlinerCollapsed && !rightPropertiesCollapsed ? (
-              <>
-                <div 
-                  className="overflow-hidden flex flex-col border-b border-gray-800"
-                  style={{ height: `${rightPanelSplitRatio * 100}%` }}
-                >
-                  <SceneOutliner />
-                </div>
-                
-                {/* Resize Handle */}
-                <ResizeHandle
-                  direction="vertical"
-                  onResize={(delta) => {
-                    if (rightPanelRef.current) {
-                      const containerHeight = rightPanelRef.current.clientHeight
-                      const currentPixels = rightPanelSplitRatio * containerHeight
-                      const newPixels = currentPixels + delta
-                      const newRatio = newPixels / containerHeight
-                      setRightPanelSplitRatio(newRatio)
-                    }
-                  }}
-                  className="bg-gray-700"
-                />
-                
-                {/* Properties */}
-                <div 
-                  className="overflow-hidden flex flex-col"
-                  style={{ height: `${(1 - rightPanelSplitRatio) * 100}%` }}
-                >
-                  <PropertiesPanelNew />
-                </div>
-              </>
-            ) : !rightOutlinerCollapsed ? (
+            {/* Generate Panel Toggle */}
+            <div className="flex items-center justify-center border-b border-gray-800 px-2 py-1">
+              <button
+                onClick={() => setShowGeneratePanel(!showGeneratePanel)}
+                className={`flex items-center gap-1.5 px-3 py-1 text-xs rounded-md transition-colors ${
+                  showGeneratePanel
+                    ? 'bg-purple-600/20 text-purple-400'
+                    : 'text-gray-500 hover:bg-gray-800 hover:text-gray-400'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Image to 3D
+              </button>
+            </div>
+
+            {showGeneratePanel ? (
+              /* Show the Image-to-3D panel */
               <div className="flex-1 overflow-hidden flex flex-col">
-                <SceneOutliner />
+                <ImageTo3DPanel
+                  onToggle={() => setShowGeneratePanel(false)}
+                />
               </div>
             ) : (
-              <div className="flex-1 overflow-hidden flex flex-col">
-                <PropertiesPanelNew />
-              </div>
+              /* Original Outliner & Properties layout */
+              <>
+                {!rightOutlinerCollapsed && !rightPropertiesCollapsed ? (
+                  <>
+                    <div 
+                      className="overflow-hidden flex flex-col border-b border-gray-800"
+                      style={{ height: `${rightPanelSplitRatio * 100}%` }}
+                    >
+                      <SceneOutliner />
+                    </div>
+                    
+                    {/* Resize Handle */}
+                    <ResizeHandle
+                      direction="vertical"
+                      onResize={(delta) => {
+                        if (rightPanelRef.current) {
+                          const containerHeight = rightPanelRef.current.clientHeight
+                          const currentPixels = rightPanelSplitRatio * containerHeight
+                          const newPixels = currentPixels + delta
+                          const newRatio = newPixels / containerHeight
+                          setRightPanelSplitRatio(newRatio)
+                        }
+                      }}
+                      className="bg-gray-700"
+                    />
+                    
+                    {/* Properties */}
+                    <div 
+                      className="overflow-hidden flex flex-col"
+                      style={{ height: `${(1 - rightPanelSplitRatio) * 100}%` }}
+                    >
+                      <PropertiesPanelNew />
+                    </div>
+                  </>
+                ) : !rightOutlinerCollapsed ? (
+                  <div className="flex-1 overflow-hidden flex flex-col">
+                    <SceneOutliner />
+                  </div>
+                ) : (
+                  <div className="flex-1 overflow-hidden flex flex-col">
+                    <PropertiesPanelNew />
+                  </div>
+                )}
+              </>
             )}
           </div>
         ) : (
@@ -287,6 +315,18 @@ export default function EditorContent() {
             >
               <Settings className="w-5 h-5 text-gray-500" />
               <ChevronUp className="w-3 h-3 text-gray-500" />
+            </button>
+            <button
+              onClick={() => {
+                // Expand the right sidebar so the panel can render
+                if (rightOutlinerCollapsed) toggleRightOutliner()
+                setShowGeneratePanel(true)
+              }}
+              className="p-2 hover:bg-gray-800 rounded flex flex-col items-center gap-1"
+              title="Image to 3D"
+            >
+              <Sparkles className="w-5 h-5 text-purple-500" />
+              <ChevronDown className="w-3 h-3 text-gray-500" />
             </button>
           </div>
         )}

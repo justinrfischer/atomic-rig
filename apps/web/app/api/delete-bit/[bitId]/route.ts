@@ -19,7 +19,7 @@ export async function DELETE(
     
     if (!userId) {
       return NextResponse.json(
-        { success: false, error: 'Authentication required' },
+        { success: false, error: 'Human, your login session expired. This typically happens after the browser has been open for a while. Refresh and try again.' },
         { status: 401 }
       )
     }

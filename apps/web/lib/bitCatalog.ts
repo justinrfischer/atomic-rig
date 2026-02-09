@@ -21,6 +21,8 @@ export interface BitDefinition {
   preferredJointTypes?: string[]
   isCustom?: boolean
   vertexCount?: number
+  source?: 'uploaded' | 'marketplace' | 'generated'
+  generationJobId?: string
   // Future: dimensions, etc.
 }
 
@@ -203,8 +205,10 @@ export async function loadUserBits(): Promise<BitDefinition[]> {
       thumbnailPath: row.thumbnail_path,
       tags: row.tags || [],
       preferredJointTypes: row.preferred_joint_types || [],
-      isCustom: true
-      ,vertexCount: row.vertex_count
+      isCustom: true,
+      vertexCount: row.vertex_count,
+      source: row.source || 'uploaded',
+      generationJobId: row.generation_job_id,
     }))
   } catch (error) {
     console.error('Failed to load user bits:', error)

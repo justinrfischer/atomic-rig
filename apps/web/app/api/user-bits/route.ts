@@ -49,25 +49,54 @@ export async function GET() {
       )
     }
     
+    // Helper: extract bucket and relative path from a stored path value.
+    // Handles full URLs (legacy) and "bucket:path" or plain relative paths.
+    const resolveStoragePath = (raw: string, defaultBucket: string): { bucket: string; path: string } => {
+      // Full Supabase public URL — extract bucket and relative path
+      const publicMatch = raw.match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)/)
+      if (publicMatch) return { bucket: publicMatch[1], path: publicMatch[2] }
+
+      // "bucket:relative/path" format
+      if (raw.includes(':') && !raw.startsWith('http')) {
+        const [bucket, ...rest] = raw.split(':')
+        return { bucket, path: rest.join(':') }
+      }
+
+      // Legacy split approach for older rows
+      for (const bucket of [defaultBucket, 'user-uploads', 'generated-models', 'thumbnails']) {
+        const marker = `/${bucket}/`
+        const idx = raw.indexOf(marker)
+        if (idx >= 0) return { bucket, path: raw.substring(idx + marker.length) }
+      }
+
+      // Plain relative path — use default bucket
+      return { bucket: defaultBucket, path: raw }
+    }
+
     // Transform to BitDefinition format with signed URLs
     const bits = await Promise.all((data || []).map(async (row: any) => {
-      // Generate signed URLs for private storage (valid for 1 hour)
-      const { data: modelUrl } = await supabaseAdmin.storage
-        .from('user-uploads')
-        .createSignedUrl(row.model_path.split('/user-uploads/')[1], 3600)
-      
-      let thumbnailUrl = null
+      let modelSignedUrl: string | null = null
+      if (row.model_path) {
+        const { bucket, path } = resolveStoragePath(row.model_path, 'user-uploads')
+        const { data: modelUrl } = await supabaseAdmin.storage
+          .from(bucket)
+          .createSignedUrl(path, 3600)
+        modelSignedUrl = modelUrl?.signedUrl || null
+      }
+
+      let thumbnailUrl: string | null = null
       if (row.thumbnail_path) {
+        const { bucket, path } = resolveStoragePath(row.thumbnail_path, 'thumbnails')
         const { data: thumbUrl } = await supabaseAdmin.storage
-          .from('thumbnails')
-          .createSignedUrl(row.thumbnail_path.split('/thumbnails/')[1], 3600)
+          .from(bucket)
+          .createSignedUrl(path, 3600)
         thumbnailUrl = thumbUrl?.signedUrl || null
       }
-      
+
       return {
         id: row.id,
         name: row.name,
-        modelPath: modelUrl?.signedUrl || row.model_path,
+        modelPath: modelSignedUrl || row.model_path,
         category: row.category || 'details',
         attachmentType: 'any',
         description: row.description || '',

@@ -4,12 +4,14 @@ import { supabase } from './supabase'
 export const BUCKETS = {
   PUBLIC_BITS: 'public-bits',
   USER_UPLOADS: 'user-uploads',
-  THUMBNAILS: 'thumbnails'
+  THUMBNAILS: 'thumbnails',
+  GENERATED_MODELS: 'generated-models'
 } as const
 
 // Storage limits
 export const STORAGE_LIMITS = {
   MAX_FILE_SIZE: 50 * 1024 * 1024, // 50MB per file
+  MAX_IMAGE_UPLOAD_SIZE: 10 * 1024 * 1024, // 10MB for image-to-3D uploads
   ALLOWED_MODEL_TYPES: ['.glb', '.gltf'],
   ALLOWED_IMAGE_TYPES: ['.jpg', '.jpeg', '.png', '.webp'],
   WARNING_THRESHOLD: 800 * 1024 * 1024, // 800MB - 80% of free tier
