@@ -9,9 +9,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { getCreditPack, type CreditPackId } from '@/lib/creditManager'
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2026-01-28.clover',
-})
+function getStripe() {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error('STRIPE_SECRET_KEY is not set')
+  }
+  return new Stripe(process.env.STRIPE_SECRET_KEY, {
+    apiVersion: '2026-01-28.clover',
+  })
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -39,6 +44,9 @@ export async function POST(request: NextRequest) {
         { status: 404 }
       )
     }
+
+    // Initialize Stripe at runtime
+    const stripe = getStripe()
 
     // Create Stripe Checkout session
     const session = await stripe.checkout.sessions.create({
