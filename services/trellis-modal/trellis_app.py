@@ -52,21 +52,22 @@ sam3d_image = (
         "scipy",
         "scikit-image",
     )
-    # TripoSR dependencies
+    # TripoSR dependencies (manually specified to avoid torchmcubes)
     .pip_install(
         "einops",
         "omegaconf==2.3.0",
         "transformers==4.35.0",
         "xatlas==0.0.9",
+        "huggingface-hub",
     )
     # TripoSR uses torchmcubes for marching cubes, but it requires CUDA toolkit to compile.
     # Instead, we monkey-patch TripoSR's isosurface module to use scikit-image's
     # marching_cubes (already installed), which works on CPU and produces identical results.
     # The heavy GPU work (NeRF inference) still runs on CUDA; only mesh extraction is CPU.
-    # Clone TripoSR repo and pre-download model weights (~1.3 GB)
+    # Clone TripoSR repo WITHOUT installing its requirements (requirements.txt has torchmcubes)
     .run_commands(
         "git clone https://github.com/VAST-AI-Research/TripoSR.git /triposr",
-        # Pre-download weights via huggingface_hub (avoids importing tsr which needs torchmcubes)
+        # Pre-download weights to avoid cold-start latency
         "python -c \"from huggingface_hub import hf_hub_download; hf_hub_download(repo_id='stabilityai/TripoSR', filename='config.yaml'); hf_hub_download(repo_id='stabilityai/TripoSR', filename='model.ckpt')\"",
     )
     .env({"PYTHONPATH": "/triposr"})
