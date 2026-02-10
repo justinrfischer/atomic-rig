@@ -189,9 +189,12 @@ function DragDropPlacement() {
       const current = getPlaybackSpeed()
       savedSpeedRef.current = current
       transitionRef.current = { from: current, to: 0.1, elapsed: 0 }
+      console.log(`[DragDrop] Slowing animation: ${current} → 0.1 over ${DRAG_DROP_TRANSITION_DURATION}s`)
     } else {
       if (savedSpeedRef.current !== null) {
-        transitionRef.current = { from: getPlaybackSpeed(), to: savedSpeedRef.current, elapsed: 0 }
+        const current = getPlaybackSpeed()
+        transitionRef.current = { from: current, to: savedSpeedRef.current, elapsed: 0 }
+        console.log(`[DragDrop] Restoring animation: ${current} → ${savedSpeedRef.current} over ${DRAG_DROP_TRANSITION_DURATION}s`)
         savedSpeedRef.current = null
       }
     }

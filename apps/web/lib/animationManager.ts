@@ -179,8 +179,6 @@ export function setPlaybackSpeed(speed: number): void {
   if (state.currentAction) {
     state.currentAction.timeScale = clampedSpeed
   }
-
-  console.log(`[AnimationManager] Playback speed set to: ${clampedSpeed}x`)
 }
 
 /**
