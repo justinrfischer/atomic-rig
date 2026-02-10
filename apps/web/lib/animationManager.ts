@@ -171,8 +171,8 @@ export function updateAnimation(delta: number): void {
  * @param speed - Playback speed multiplier (0.5 = half speed, 2.0 = double speed)
  */
 export function setPlaybackSpeed(speed: number): void {
-  // Clamp speed to reasonable range
-  const clampedSpeed = Math.max(0.1, Math.min(3.0, speed))
+  // Clamp speed to reasonable range (0 = fully stopped)
+  const clampedSpeed = Math.max(0, Math.min(3.0, speed))
   state.playbackSpeed = clampedSpeed
 
   // Update current action if playing

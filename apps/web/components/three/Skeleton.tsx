@@ -35,7 +35,9 @@ export default function Skeleton({
     hoveredJointId, 
     setHoveredJoint,
     selectedInstanceId,
-    placedBits
+    placedBits,
+    isDraggingBit,
+    dragHoveredBone
   } = useAvatarStore()
   
   // State for loaded skeleton data
@@ -221,12 +223,16 @@ export default function Skeleton({
   }
   
   const getBoneColor = (boneId: string) => {
+    if (isDraggingBit && boneId === dragHoveredBone) return '#00FF00' // Green drop target
+    if (isDraggingBit) return '#44AAFF' // Blue: available target
     if (boneId === hoveredJointId) return '#FFD700' // Golden hover color
     if (boneId === selectedJointId) return '#FFA500' // Orange for selected bit's joint
     return jointColor // Default green
   }
   
   const getBoneEmissive = (boneId: string) => {
+    if (isDraggingBit && boneId === dragHoveredBone) return '#00FF00'
+    if (isDraggingBit) return '#44AAFF'
     if (boneId === hoveredJointId || boneId === selectedJointId) {
       return boneId === hoveredJointId ? '#FFD700' : '#FFA500'
     }
@@ -234,6 +240,8 @@ export default function Skeleton({
   }
   
   const getEmissiveIntensity = (boneId: string) => {
+    if (isDraggingBit && boneId === dragHoveredBone) return 2.0
+    if (isDraggingBit) return 0.6
     return (boneId === hoveredJointId || boneId === selectedJointId) ? 1.2 : 0
   }
   
@@ -263,7 +271,7 @@ export default function Skeleton({
       })}
       
       {/* Render selection spheres at each bone position */}
-      {showJointHandles && boneNames.map((boneName: string) => {
+      {(showJointHandles || isDraggingBit) && boneNames.map((boneName: string) => {
         const bone = skeletonData.bones[boneName]
         if (!bone) return null
         
