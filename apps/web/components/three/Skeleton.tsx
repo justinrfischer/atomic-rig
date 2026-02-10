@@ -387,9 +387,9 @@ function BoneVisualizer({
     const target = targetScale
     const diff = target - current
     
-    // Spring physics: stiffness + damping for jiggle effect
-    const stiffness = 24.0
-    const damping = 8.0
+    // Spring physics: settles in ~0.2s with slight overshoot
+    const stiffness = 300.0
+    const damping = 26.0
     
     velocityRef.current += diff * stiffness * delta
     velocityRef.current *= Math.max(0, 1 - damping * delta)
