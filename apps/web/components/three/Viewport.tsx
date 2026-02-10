@@ -176,18 +176,26 @@ function findBoneAtPosition(
 // Helper component to handle drag-and-drop placement from BitLibrary onto the 3D viewport
 function DragDropPlacement() {
   const { scene, camera, gl } = useThree()
-  const { isDraggingBit, placeBit, setDragHoveredBone, stopDraggingBit } = useAvatarStore()
+  const { placeBit, setDragHoveredBone, stopDraggingBit } = useAvatarStore()
   const savedSpeedRef = useRef<number>(1.0)
+  const isDraggingRef = useRef(false)
   
-  // Stop animation instantly on drag start, resume on release
+  // Listen for drag start/stop to control animation speed imperatively (not via useEffect)
   useEffect(() => {
-    if (isDraggingBit) {
-      savedSpeedRef.current = getPlaybackSpeed()
-      setPlaybackSpeed(0) // Fully stop
-    } else {
-      setPlaybackSpeed(savedSpeedRef.current)
-    }
-  }, [isDraggingBit])
+    const unsub = useAvatarStore.subscribe((state, prevState) => {
+      if (state.isDraggingBit && !prevState.isDraggingBit) {
+        // Drag started — save speed and stop immediately
+        savedSpeedRef.current = getPlaybackSpeed()
+        setPlaybackSpeed(0)
+        isDraggingRef.current = true
+      } else if (!state.isDraggingBit && prevState.isDraggingBit) {
+        // Drag ended — restore speed immediately
+        setPlaybackSpeed(savedSpeedRef.current)
+        isDraggingRef.current = false
+      }
+    })
+    return unsub
+  }, [])
   
   useEffect(() => {
     // Attach directly to the <canvas> element — the wrapper div doesn't
@@ -224,6 +232,11 @@ function DragDropPlacement() {
       if (!bitId) return
       
       const boneName = findBoneAtPosition(e.clientX, e.clientY, gl, camera, scene)
+      
+      // Restore animation speed IMMEDIATELY before any state changes
+      // that could trigger expensive re-renders (placeBit mounts TransformableBit + loads GLB)
+      setPlaybackSpeed(savedSpeedRef.current)
+      isDraggingRef.current = false
       setDragHoveredBone(null)
       stopDraggingBit()
       
