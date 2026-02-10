@@ -10,8 +10,9 @@ import SplatMesh from './SplatMesh'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { WebGLErrorBoundary } from './WebGLErrorBoundary'
 import MirrorDialog from '../ui/MirrorDialog'
-import { Box3, Vector3, Sphere } from 'three'
+import { Box3, Vector3, Sphere, Raycaster, Vector2 } from 'three'
 import { clearSplatCache } from '@/lib/splatLoader'
+import { toast } from 'sonner'
 
 // Helper component to handle focus action from within Canvas
 function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
@@ -131,6 +132,68 @@ function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
       window.removeEventListener('triggerFrameAll', handleFrameAll)
     }
   }, [scene, camera, selectedInstanceId, placedBits, orbitControlsRef])
+  
+  return null
+}
+
+// Helper component to handle drag-and-drop placement from BitLibrary onto the 3D viewport
+function DragDropPlacement({ canvasRef }: { canvasRef: React.RefObject<HTMLDivElement | null> }) {
+  const { scene, camera, gl } = useThree()
+  const { placeBit } = useAvatarStore()
+  
+  useEffect(() => {
+    const container = canvasRef.current
+    if (!container) return
+    
+    const handleDragOver = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('application/robomill-bit')) {
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+      }
+    }
+    
+    const handleDrop = (e: DragEvent) => {
+      e.preventDefault()
+      const bitId = e.dataTransfer?.getData('application/robomill-bit')
+      if (!bitId) return
+      
+      // Convert drop position to normalized device coordinates
+      const rect = gl.domElement.getBoundingClientRect()
+      const mouse = new Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      )
+      
+      // Raycast into the scene to find joint handle spheres
+      const raycaster = new Raycaster()
+      raycaster.setFromCamera(mouse, camera)
+      const intersects = raycaster.intersectObjects(scene.children, true)
+      
+      // Find first hit that belongs to the skeleton joint handles
+      for (const hit of intersects) {
+        let obj = hit.object
+        // Walk up the parent chain to find a bone name
+        while (obj) {
+          if (obj.type === 'Bone' || obj.constructor.name === 'Bone') {
+            placeBit(bitId, obj.name)
+            return
+          }
+          obj = obj.parent as any
+        }
+      }
+      
+      // If no bone was hit, show a hint
+      toast.info('Drop on a joint handle to place the bit')
+    }
+    
+    container.addEventListener('dragover', handleDragOver)
+    container.addEventListener('drop', handleDrop)
+    
+    return () => {
+      container.removeEventListener('dragover', handleDragOver)
+      container.removeEventListener('drop', handleDrop)
+    }
+  }, [scene, camera, gl, placeBit, canvasRef])
   
   return null
 }
@@ -610,6 +673,9 @@ export default function Viewport() {
         
         {/* Controls */}
         <OrbitControls ref={orbitControlsRef} makeDefault />
+        
+        {/* Drag-drop from BitLibrary onto viewport */}
+        <DragDropPlacement canvasRef={canvasRef} />
         
         {/* Focus Helper - handles camera focus from keyboard */}
         <FocusHelper 
