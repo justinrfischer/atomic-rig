@@ -13,7 +13,6 @@ import MirrorDialog from '../ui/MirrorDialog'
 import { Box3, Vector3, Sphere, Raycaster, Vector2 } from 'three'
 import { clearSplatCache } from '@/lib/splatLoader'
 import { toast } from 'sonner'
-import { setPlaybackSpeed, getPlaybackSpeed } from '@/lib/animationManager'
 
 // Helper component to handle focus action from within Canvas
 function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
@@ -176,20 +175,7 @@ function findBoneAtPosition(
 // Helper component to handle drag-and-drop placement from BitLibrary onto the 3D viewport
 function DragDropPlacement() {
   const { scene, camera, gl } = useThree()
-  const { isDraggingBit, placeBit, setDragHoveredBone, stopDraggingBit } = useAvatarStore()
-  const savedSpeedRef = useRef<number>(1.0)
-  
-  // Instantly change playback speed when drag state changes
-  useEffect(() => {
-    if (isDraggingBit) {
-      savedSpeedRef.current = getPlaybackSpeed()
-      setPlaybackSpeed(0.1)
-      console.log('[DragDrop] Slowed to 0.1')
-    } else {
-      setPlaybackSpeed(savedSpeedRef.current)
-      console.log(`[DragDrop] Restored to ${savedSpeedRef.current}`)
-    }
-  }, [isDraggingBit])
+  const { placeBit, setDragHoveredBone, stopDraggingBit } = useAvatarStore()
   
   useEffect(() => {
     // Attach directly to the <canvas> element — the wrapper div doesn't

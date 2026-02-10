@@ -35,9 +35,7 @@ export default function Skeleton({
     hoveredJointId, 
     setHoveredJoint,
     selectedInstanceId,
-    placedBits,
-    isDraggingBit,
-    dragHoveredBone
+    placedBits
   } = useAvatarStore()
   
   // State for loaded skeleton data
@@ -223,31 +221,21 @@ export default function Skeleton({
   }
   
   const getBoneColor = (boneId: string) => {
-    // Drag-and-drop highlighting takes priority
-    if (isDraggingBit && boneId === dragHoveredBone) return '#00FF00' // Bright green drop target
-    if (isDraggingBit) return '#44AAFF' // Light blue: all bones are potential targets
     if (boneId === hoveredJointId) return '#FFD700' // Golden hover color
     if (boneId === selectedJointId) return '#FFA500' // Orange for selected bit's joint
     return jointColor // Default green
   }
   
   const getBoneEmissive = (boneId: string) => {
-    if (isDraggingBit && boneId === dragHoveredBone) return '#00FF00'
-    if (isDraggingBit) return '#44AAFF'
     if (boneId === hoveredJointId || boneId === selectedJointId) {
-      return boneId === hoveredJointId ? '#FFD700' : '#FFA500' // Golden/orange emissive
+      return boneId === hoveredJointId ? '#FFD700' : '#FFA500'
     }
     return '#000000'
   }
   
   const getEmissiveIntensity = (boneId: string) => {
-    if (isDraggingBit && boneId === dragHoveredBone) return 2.0
-    if (isDraggingBit) return 0.6
     return (boneId === hoveredJointId || boneId === selectedJointId) ? 1.2 : 0
   }
-  
-  // Show joint handles when dragging even if normally hidden
-  const shouldShowHandles = showJointHandles || isDraggingBit
   
   return (
     <group name="skeleton">
@@ -275,7 +263,7 @@ export default function Skeleton({
       })}
       
       {/* Render selection spheres at each bone position */}
-      {shouldShowHandles && boneNames.map((boneName: string) => {
+      {showJointHandles && boneNames.map((boneName: string) => {
         const bone = skeletonData.bones[boneName]
         if (!bone) return null
         
@@ -287,11 +275,6 @@ export default function Skeleton({
                           boneName.includes('Index') || boneName.includes('Middle') || 
                           boneName.includes('Ring') || boneName.includes('Pinky')
         const baseSize = isHandBone ? jointSize * 0.5 : jointSize
-        // Calculate target scale multiplier for spring animation
-        let targetScale = 1.0
-        if (isDraggingBit) {
-          targetScale = boneName === dragHoveredBone ? 3.0 : 1.8
-        }
         
         return (
           <BoneVisualizer
@@ -299,7 +282,6 @@ export default function Skeleton({
             boneName={boneName}
             boneObject={boneObject}
             baseSize={baseSize}
-            targetScale={targetScale}
             color={getBoneColor(boneName)}
             emissive={getBoneEmissive(boneName)}
             emissiveIntensity={getEmissiveIntensity(boneName)}
@@ -319,7 +301,6 @@ function BoneVisualizer({
   boneName,
   boneObject,
   baseSize,
-  targetScale,
   color,
   emissive,
   emissiveIntensity,
@@ -331,7 +312,6 @@ function BoneVisualizer({
   boneName: string
   boneObject: Object3D
   baseSize: number
-  targetScale: number  // 1.0 normal, 1.8 during drag, 3.0 when hovered drop target
   color: string
   emissive: string
   emissiveIntensity: number
@@ -341,7 +321,6 @@ function BoneVisualizer({
   onPointerMissed: () => void
 }) {
   const meshRef = useRef<THREE.Mesh>(null)
-  const baseScaleRef = useRef(new THREE.Vector3(1, 1, 1))
   
   useEffect(() => {
     if (!meshRef.current || !boneObject) return
@@ -368,7 +347,6 @@ function BoneVisualizer({
     meshRef.current.position.set(0, 0, 0)
     meshRef.current.quaternion.identity()
     meshRef.current.scale.copy(localScale)
-    baseScaleRef.current.copy(localScale)
     
     return () => {
       if (meshRef.current) {
@@ -376,16 +354,6 @@ function BoneVisualizer({
       }
     }
   }, [boneObject, boneName])
-  
-  // Snap scale instantly to target
-  useFrame(() => {
-    if (!meshRef.current) return
-    meshRef.current.scale.set(
-      baseScaleRef.current.x * targetScale,
-      baseScaleRef.current.y * targetScale,
-      baseScaleRef.current.z * targetScale
-    )
-  })
   
   return (
     <mesh 
