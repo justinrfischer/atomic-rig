@@ -344,6 +344,8 @@ function BoneVisualizer({
   const meshRef = useRef<THREE.Mesh>(null)
   const baseScaleRef = useRef(new THREE.Vector3(1, 1, 1))
   const currentAnimScale = useRef(1.0)
+  const scaleTransition = useRef<{ from: number; to: number; elapsed: number } | null>(null)
+  const prevTargetScale = useRef(targetScale)
   
   useEffect(() => {
     if (!meshRef.current || !boneObject) return
@@ -379,22 +381,22 @@ function BoneVisualizer({
     }
   }, [boneObject, boneName])
   
-  // Animate scale: exponential lerp settling in DRAG_DROP_TRANSITION_DURATION
+  // Animate scale: linear interpolation completing in exactly DRAG_DROP_TRANSITION_DURATION
   useFrame((_, delta) => {
     if (!meshRef.current) return
     
-    const current = currentAnimScale.current
-    const target = targetScale
-    const diff = target - current
+    // Detect target change and start a new transition
+    if (targetScale !== prevTargetScale.current) {
+      scaleTransition.current = { from: currentAnimScale.current, to: targetScale, elapsed: 0 }
+      prevTargetScale.current = targetScale
+    }
     
-    if (Math.abs(diff) < 0.001) {
-      currentAnimScale.current = target
-    } else {
-      // Exponential decay that reaches ~95% of target in DRAG_DROP_TRANSITION_DURATION
-      // rate = -ln(0.05) / duration  ≈ 3 / duration
-      const rate = 3.0 / DRAG_DROP_TRANSITION_DURATION
-      const t = 1 - Math.exp(-rate * delta)
-      currentAnimScale.current += diff * t
+    const tr = scaleTransition.current
+    if (tr) {
+      tr.elapsed += delta
+      const progress = Math.min(1, tr.elapsed / DRAG_DROP_TRANSITION_DURATION)
+      currentAnimScale.current = tr.from + (tr.to - tr.from) * progress
+      if (progress >= 1) scaleTransition.current = null
     }
     
     // Apply animated scale on top of base scale (which compensates for bone world scale)

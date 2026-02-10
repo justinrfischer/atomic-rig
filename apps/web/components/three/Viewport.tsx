@@ -181,35 +181,30 @@ function DragDropPlacement() {
   const { scene, camera, gl } = useThree()
   const { isDraggingBit, placeBit, setDragHoveredBone } = useAvatarStore()
   const savedSpeedRef = useRef<number | null>(null)
-  const targetSpeedRef = useRef<number | null>(null)
+  const transitionRef = useRef<{ from: number; to: number; elapsed: number } | null>(null)
   
-  // When drag state changes, record the target speed to lerp toward
+  // When drag state changes, start a timed transition
   useEffect(() => {
     if (isDraggingBit) {
-      savedSpeedRef.current = getPlaybackSpeed()
-      targetSpeedRef.current = 0.1 // slow to near-stop
+      const current = getPlaybackSpeed()
+      savedSpeedRef.current = current
+      transitionRef.current = { from: current, to: 0.1, elapsed: 0 }
     } else {
       if (savedSpeedRef.current !== null) {
-        targetSpeedRef.current = savedSpeedRef.current // restore
+        transitionRef.current = { from: getPlaybackSpeed(), to: savedSpeedRef.current, elapsed: 0 }
         savedSpeedRef.current = null
       }
     }
   }, [isDraggingBit])
   
-  // Smoothly lerp playback speed over DRAG_DROP_TRANSITION_DURATION
+  // Linear interpolation over exactly DRAG_DROP_TRANSITION_DURATION
   useFrame((_, delta) => {
-    if (targetSpeedRef.current === null) return
-    const current = getPlaybackSpeed()
-    const target = targetSpeedRef.current
-    const diff = Math.abs(target - current)
-    if (diff < 0.01) {
-      setPlaybackSpeed(target)
-      if (!isDraggingBit) targetSpeedRef.current = null // done restoring
-      return
-    }
-    // Lerp: move fraction per frame based on transition duration
-    const t = Math.min(1, delta / DRAG_DROP_TRANSITION_DURATION)
-    setPlaybackSpeed(current + (target - current) * t)
+    const tr = transitionRef.current
+    if (!tr) return
+    tr.elapsed += delta
+    const progress = Math.min(1, tr.elapsed / DRAG_DROP_TRANSITION_DURATION)
+    setPlaybackSpeed(tr.from + (tr.to - tr.from) * progress)
+    if (progress >= 1) transitionRef.current = null
   })
   
   useEffect(() => {
