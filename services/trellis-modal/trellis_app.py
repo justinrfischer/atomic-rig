@@ -152,6 +152,42 @@ def upload_to_supabase_storage(
     return f"{supabase_url}/storage/v1/object/public/{bucket}/{path}"
 
 
+def smooth_mesh(mesh, iterations: int = 2):
+    """Apply Laplacian smoothing to the mesh for cleaner topology."""
+    import trimesh
+    
+    if iterations <= 0 or not hasattr(mesh, 'vertices'):
+        return mesh
+    
+    print(f"Applying Laplacian smoothing ({iterations} iterations)...")
+    
+    try:
+        # Laplacian smoothing: move each vertex towards the average of its neighbors
+        for _ in range(iterations):
+            # Get vertex adjacency (each vertex's neighbors)
+            # trimesh computes this internally
+            vertex_adjacency = mesh.vertex_neighbors
+            
+            new_vertices = mesh.vertices.copy()
+            for i, neighbors in enumerate(vertex_adjacency):
+                if len(neighbors) > 0:
+                    # Average position of neighbors
+                    neighbor_positions = mesh.vertices[neighbors]
+                    avg_position = neighbor_positions.mean(axis=0)
+                    # Blend current position with average (0.5 = moderate smoothing)
+                    new_vertices[i] = 0.5 * mesh.vertices[i] + 0.5 * avg_position
+            
+            mesh.vertices = new_vertices
+        
+        # Recompute normals after smoothing
+        mesh.fix_normals()
+        print(f"Smoothing complete")
+        return mesh
+    except Exception as e:
+        print(f"Smoothing failed: {e}, returning original mesh")
+        return mesh
+
+
 def decimate_mesh(mesh, target_faces: int = 50000):
     """Decimate a trimesh mesh to a target face count using quadric decimation."""
     import trimesh
@@ -284,18 +320,24 @@ def generate_thumbnail(mesh, size: tuple = (256, 256)) -> bytes:
 
 QUALITY_PRESETS = {
     "fast": {
-        "mc_resolution": 128,
-        "target_faces": 30000,
+        "mc_resolution": 192,      # Higher resolution for cleaner base topology
+        "mc_threshold": 25.0,       # Isosurface density threshold
+        "target_faces": 10000,      # Lower target for better performance
+        "smoothing_iterations": 1,  # Light smoothing
         "texture_size": 512,
     },
     "balanced": {
         "mc_resolution": 256,
-        "target_faces": 50000,
+        "mc_threshold": 25.0,
+        "target_faces": 25000,      # More reasonable polycount
+        "smoothing_iterations": 2,  # Moderate smoothing
         "texture_size": 1024,
     },
     "high": {
-        "mc_resolution": 512,
-        "target_faces": 100000,
+        "mc_resolution": 384,       # High detail extraction
+        "mc_threshold": 25.0,
+        "target_faces": 50000,      # High detail retention
+        "smoothing_iterations": 3,  # More smoothing for clean result
         "texture_size": 2048,
     },
 }
@@ -488,13 +530,18 @@ def generate_3d_model(
         update_job_status(supabase_url, supabase_key, job_id, "processing", progress=65)
 
         # Extract mesh via marching cubes
-        print("Extracting mesh...")
+        print(f"Extracting mesh (mc_resolution={preset['mc_resolution']}, threshold={preset['mc_threshold']})...")
         meshes = model.extract_mesh(
             scene_codes,
             has_vertex_color=True,
             resolution=preset["mc_resolution"],
+            threshold=preset["mc_threshold"],
         )
         mesh = meshes[0]  # Single image → single mesh
+
+        # Apply Laplacian smoothing before decimation
+        print(f"Smoothing mesh ({preset['smoothing_iterations']} iterations)...")
+        mesh = smooth_mesh(mesh, preset["smoothing_iterations"])
 
         update_job_status(supabase_url, supabase_key, job_id, "processing", progress=70)
 
