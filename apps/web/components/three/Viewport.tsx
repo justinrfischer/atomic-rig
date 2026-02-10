@@ -174,7 +174,7 @@ function findBoneAtPosition(
 }
 
 // Helper component to handle drag-and-drop placement from BitLibrary onto the 3D viewport
-function DragDropPlacement({ canvasRef }: { canvasRef: React.RefObject<HTMLDivElement | null> }) {
+function DragDropPlacement() {
   const { scene, camera, gl } = useThree()
   const { isDraggingBit, placeBit, setDragHoveredBone, stopDraggingBit } = useAvatarStore()
   const savedSpeedRef = useRef<number | null>(null)
@@ -198,8 +198,10 @@ function DragDropPlacement({ canvasRef }: { canvasRef: React.RefObject<HTMLDivEl
   }, [isDraggingBit])
   
   useEffect(() => {
-    const container = canvasRef.current
-    if (!container) return
+    // Attach directly to the <canvas> element — the wrapper div doesn't
+    // reliably receive drag events because the Canvas element sits on top.
+    const canvas = gl.domElement
+    if (!canvas) return
     
     const handleDragEnter = (e: DragEvent) => {
       if (!e.dataTransfer?.types.includes('application/robomill-bit')) return
@@ -217,8 +219,9 @@ function DragDropPlacement({ canvasRef }: { canvasRef: React.RefObject<HTMLDivEl
     }
     
     const handleDragLeave = (e: DragEvent) => {
-      // Only act when truly leaving the container (not entering a child)
-      if (container.contains(e.relatedTarget as Node)) return
+      // Only act when truly leaving the canvas
+      const related = e.relatedTarget as Node | null
+      if (related && canvas.contains(related)) return
       setDragHoveredBone(null)
     }
     
@@ -240,18 +243,18 @@ function DragDropPlacement({ canvasRef }: { canvasRef: React.RefObject<HTMLDivEl
       }
     }
     
-    container.addEventListener('dragenter', handleDragEnter)
-    container.addEventListener('dragover', handleDragOver)
-    container.addEventListener('dragleave', handleDragLeave)
-    container.addEventListener('drop', handleDrop)
+    canvas.addEventListener('dragenter', handleDragEnter)
+    canvas.addEventListener('dragover', handleDragOver)
+    canvas.addEventListener('dragleave', handleDragLeave)
+    canvas.addEventListener('drop', handleDrop)
     
     return () => {
-      container.removeEventListener('dragenter', handleDragEnter)
-      container.removeEventListener('dragover', handleDragOver)
-      container.removeEventListener('dragleave', handleDragLeave)
-      container.removeEventListener('drop', handleDrop)
+      canvas.removeEventListener('dragenter', handleDragEnter)
+      canvas.removeEventListener('dragover', handleDragOver)
+      canvas.removeEventListener('dragleave', handleDragLeave)
+      canvas.removeEventListener('drop', handleDrop)
     }
-  }, [scene, camera, gl, placeBit, setDragHoveredBone, stopDraggingBit, canvasRef])
+  }, [scene, camera, gl, placeBit, setDragHoveredBone, stopDraggingBit])
   
   return null
 }
@@ -733,7 +736,7 @@ export default function Viewport() {
         <OrbitControls ref={orbitControlsRef} makeDefault />
         
         {/* Drag-drop from BitLibrary onto viewport */}
-        <DragDropPlacement canvasRef={canvasRef} />
+        <DragDropPlacement />
         
         {/* Focus Helper - handles camera focus from keyboard */}
         <FocusHelper 
