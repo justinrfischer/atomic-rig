@@ -9,7 +9,6 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as THREE from 'three'
 import * as AnimationManager from '@/lib/animationManager'
 import { loadAllAnimations } from '@/lib/animationLoader'
-import { DRAG_DROP_TRANSITION_DURATION } from './Viewport'
 
 interface SkeletonProps {
   visible?: boolean
@@ -343,9 +342,6 @@ function BoneVisualizer({
 }) {
   const meshRef = useRef<THREE.Mesh>(null)
   const baseScaleRef = useRef(new THREE.Vector3(1, 1, 1))
-  const currentAnimScale = useRef(1.0)
-  const scaleTransition = useRef<{ from: number; to: number; elapsed: number } | null>(null)
-  const prevTargetScale = useRef(targetScale)
   
   useEffect(() => {
     if (!meshRef.current || !boneObject) return
@@ -381,30 +377,13 @@ function BoneVisualizer({
     }
   }, [boneObject, boneName])
   
-  // Animate scale: linear interpolation completing in exactly DRAG_DROP_TRANSITION_DURATION
-  useFrame((_, delta) => {
+  // Snap scale instantly to target
+  useFrame(() => {
     if (!meshRef.current) return
-    
-    // Detect target change and start a new transition
-    if (targetScale !== prevTargetScale.current) {
-      scaleTransition.current = { from: currentAnimScale.current, to: targetScale, elapsed: 0 }
-      prevTargetScale.current = targetScale
-    }
-    
-    const tr = scaleTransition.current
-    if (tr) {
-      tr.elapsed += delta
-      const progress = Math.min(1, tr.elapsed / DRAG_DROP_TRANSITION_DURATION)
-      currentAnimScale.current = tr.from + (tr.to - tr.from) * progress
-      if (progress >= 1) scaleTransition.current = null
-    }
-    
-    // Apply animated scale on top of base scale (which compensates for bone world scale)
-    const s = currentAnimScale.current
     meshRef.current.scale.set(
-      baseScaleRef.current.x * s,
-      baseScaleRef.current.y * s,
-      baseScaleRef.current.z * s
+      baseScaleRef.current.x * targetScale,
+      baseScaleRef.current.y * targetScale,
+      baseScaleRef.current.z * targetScale
     )
   })
   

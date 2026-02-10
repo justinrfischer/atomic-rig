@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect, Suspense, useMemo, useCallback } from 'react'
-import { Canvas, useThree, useFrame } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, Grid, Environment } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import Skeleton from './Skeleton'
@@ -14,9 +14,6 @@ import { Box3, Vector3, Sphere, Raycaster, Vector2 } from 'three'
 import { clearSplatCache } from '@/lib/splatLoader'
 import { toast } from 'sonner'
 import { setPlaybackSpeed, getPlaybackSpeed } from '@/lib/animationManager'
-
-/** Duration (seconds) for all drag-drop visual transitions: animation slowdown, sphere scaling, etc. */
-export const DRAG_DROP_TRANSITION_DURATION = 0.2
 
 // Helper component to handle focus action from within Canvas
 function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
@@ -180,35 +177,19 @@ function findBoneAtPosition(
 function DragDropPlacement() {
   const { scene, camera, gl } = useThree()
   const { isDraggingBit, placeBit, setDragHoveredBone, stopDraggingBit } = useAvatarStore()
-  const savedSpeedRef = useRef<number | null>(null)
-  const transitionRef = useRef<{ from: number; to: number; elapsed: number } | null>(null)
+  const savedSpeedRef = useRef<number>(1.0)
   
-  // When drag state changes, start a timed transition
+  // Instantly change playback speed when drag state changes
   useEffect(() => {
     if (isDraggingBit) {
-      const current = getPlaybackSpeed()
-      savedSpeedRef.current = current
-      transitionRef.current = { from: current, to: 0.1, elapsed: 0 }
-      console.log(`[DragDrop] Slowing animation: ${current} → 0.1 over ${DRAG_DROP_TRANSITION_DURATION}s`)
+      savedSpeedRef.current = getPlaybackSpeed()
+      setPlaybackSpeed(0.1)
+      console.log('[DragDrop] Slowed to 0.1')
     } else {
-      if (savedSpeedRef.current !== null) {
-        const current = getPlaybackSpeed()
-        transitionRef.current = { from: current, to: savedSpeedRef.current, elapsed: 0 }
-        console.log(`[DragDrop] Restoring animation: ${current} → ${savedSpeedRef.current} over ${DRAG_DROP_TRANSITION_DURATION}s`)
-        savedSpeedRef.current = null
-      }
+      setPlaybackSpeed(savedSpeedRef.current)
+      console.log(`[DragDrop] Restored to ${savedSpeedRef.current}`)
     }
   }, [isDraggingBit])
-  
-  // Linear interpolation over exactly DRAG_DROP_TRANSITION_DURATION
-  useFrame((_, delta) => {
-    const tr = transitionRef.current
-    if (!tr) return
-    tr.elapsed += delta
-    const progress = Math.min(1, tr.elapsed / DRAG_DROP_TRANSITION_DURATION)
-    setPlaybackSpeed(tr.from + (tr.to - tr.from) * progress)
-    if (progress >= 1) transitionRef.current = null
-  })
   
   useEffect(() => {
     // Attach directly to the <canvas> element — the wrapper div doesn't
