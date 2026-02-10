@@ -89,6 +89,15 @@ export async function POST(request: NextRequest) {
 
     if (bitError) {
       console.error('[save-bit API] DB error:', bitError)
+      
+      // Handle duplicate name error
+      if ((bitError as any).code === '23505') {
+        return NextResponse.json(
+          { success: false, error: `A bit named "${name}" already exists in your library. Please choose a different name.` },
+          { status: 409 }
+        )
+      }
+      
       return NextResponse.json(
         { success: false, error: 'Failed to save bit' },
         { status: 500 }
