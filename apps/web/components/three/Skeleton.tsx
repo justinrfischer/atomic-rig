@@ -35,9 +35,7 @@ export default function Skeleton({
     hoveredJointId, 
     setHoveredJoint,
     selectedInstanceId,
-    placedBits,
-    isDraggingBit,
-    dragHoveredBone
+    placedBits
   } = useAvatarStore()
   
   // State for loaded skeleton data
@@ -223,16 +221,12 @@ export default function Skeleton({
   }
   
   const getBoneColor = (boneId: string) => {
-    if (isDraggingBit && boneId === dragHoveredBone) return '#00FF00' // Green drop target
-    if (isDraggingBit) return '#44AAFF' // Blue: available target
     if (boneId === hoveredJointId) return '#FFD700' // Golden hover color
     if (boneId === selectedJointId) return '#FFA500' // Orange for selected bit's joint
     return jointColor // Default green
   }
   
   const getBoneEmissive = (boneId: string) => {
-    if (isDraggingBit && boneId === dragHoveredBone) return '#00FF00'
-    if (isDraggingBit) return '#44AAFF'
     if (boneId === hoveredJointId || boneId === selectedJointId) {
       return boneId === hoveredJointId ? '#FFD700' : '#FFA500'
     }
@@ -240,8 +234,6 @@ export default function Skeleton({
   }
   
   const getEmissiveIntensity = (boneId: string) => {
-    if (isDraggingBit && boneId === dragHoveredBone) return 2.0
-    if (isDraggingBit) return 0.6
     return (boneId === hoveredJointId || boneId === selectedJointId) ? 1.2 : 0
   }
   
@@ -271,7 +263,7 @@ export default function Skeleton({
       })}
       
       {/* Render selection spheres at each bone position */}
-      {(showJointHandles || isDraggingBit) && boneNames.map((boneName: string) => {
+      {showJointHandles && boneNames.map((boneName: string) => {
         const bone = skeletonData.bones[boneName]
         if (!bone) return null
         
@@ -290,6 +282,7 @@ export default function Skeleton({
             boneName={boneName}
             boneObject={boneObject}
             baseSize={baseSize}
+            defaultColor={jointColor}
             color={getBoneColor(boneName)}
             emissive={getBoneEmissive(boneName)}
             emissiveIntensity={getEmissiveIntensity(boneName)}
@@ -309,6 +302,7 @@ function BoneVisualizer({
   boneName,
   boneObject,
   baseSize,
+  defaultColor,
   color,
   emissive,
   emissiveIntensity,
@@ -320,6 +314,7 @@ function BoneVisualizer({
   boneName: string
   boneObject: Object3D
   baseSize: number
+  defaultColor: string
   color: string
   emissive: string
   emissiveIntensity: number
@@ -329,6 +324,7 @@ function BoneVisualizer({
   onPointerMissed: () => void
 }) {
   const meshRef = useRef<THREE.Mesh>(null)
+  const matRef = useRef<THREE.MeshStandardMaterial>(null)
   
   useEffect(() => {
     if (!meshRef.current || !boneObject) return
@@ -363,6 +359,37 @@ function BoneVisualizer({
     }
   }, [boneObject, boneName])
   
+  // Imperative drag highlighting — updates Three.js material directly, NO React re-render
+  useEffect(() => {
+    const unsub = useAvatarStore.subscribe((state, prev) => {
+      const mat = matRef.current
+      if (!mat) return
+      
+      // Only act when drag state actually changed
+      const dragChanged = state.isDraggingBit !== prev.isDraggingBit
+      const hoverChanged = state.dragHoveredBone !== prev.dragHoveredBone
+      if (!dragChanged && !hoverChanged) return
+      
+      if (state.isDraggingBit) {
+        if (state.dragHoveredBone === boneName) {
+          mat.color.set('#00FF00')
+          mat.emissive.set('#00FF00')
+          mat.emissiveIntensity = 2.0
+        } else {
+          mat.color.set('#44AAFF')
+          mat.emissive.set('#44AAFF')
+          mat.emissiveIntensity = 0.6
+        }
+      } else {
+        // Drag ended — restore to default (React-managed) color
+        mat.color.set(defaultColor)
+        mat.emissive.set('#000000')
+        mat.emissiveIntensity = 0
+      }
+    })
+    return unsub
+  }, [boneName, defaultColor])
+  
   return (
     <mesh 
       ref={meshRef}
@@ -373,6 +400,7 @@ function BoneVisualizer({
     >
       <sphereGeometry args={[baseSize, 16, 16]} />
       <meshStandardMaterial 
+        ref={matRef}
         color={color}
         emissive={emissive}
         emissiveIntensity={emissiveIntensity}
