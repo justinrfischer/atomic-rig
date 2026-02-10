@@ -17,7 +17,7 @@ export default function BitLibrary() {
   const categories = ['Temporary', 'Foundation', 'Joints', 'Plating', 'Specialized', 'Details']
   // Combine built-in bits with custom bits from state
   const allBits = [...getAllBits().filter(b => !b.isCustom), ...customBits]
-  const { selectBitForPlacement, selectedBitId } = useAvatarStore()
+  const { selectBitForPlacement, selectedBitId, startDraggingBit, stopDraggingBit } = useAvatarStore()
   
   // Load user bits on mount
   useEffect(() => {
@@ -111,13 +111,31 @@ export default function BitLibrary() {
                 onDragStart={(e) => {
                   e.dataTransfer.setData('application/robomill-bit', bit.id)
                   e.dataTransfer.effectAllowed = 'copy'
+                  // Create a small drag image (40x40)
+                  const dragEl = document.createElement('div')
+                  dragEl.style.cssText = 'width:40px;height:40px;border-radius:6px;background:#1e40af;display:flex;align-items:center;justify-content:center;color:white;font-size:20px;position:fixed;left:-100px;top:-100px;pointer-events:none;'
+                  if (bit.thumbnailPath) {
+                    const img = document.createElement('img')
+                    img.src = bit.thumbnailPath
+                    img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:6px;'
+                    dragEl.appendChild(img)
+                  } else {
+                    dragEl.textContent = bit.isCustom ? '🔧' : '📦'
+                  }
+                  document.body.appendChild(dragEl)
+                  e.dataTransfer.setDragImage(dragEl, 20, 20)
+                  requestAnimationFrame(() => document.body.removeChild(dragEl))
+                  startDraggingBit(bit.id)
+                }}
+                onDragEnd={() => {
+                  stopDraggingBit()
                 }}
                 className={`aspect-square bg-gray-800 rounded border cursor-grab active:cursor-grabbing transition-colors flex items-center justify-center overflow-hidden relative ${
                   selectedBitId === bit.id
                     ? 'border-blue-500 bg-blue-900/20'
                     : 'border-gray-700 hover:border-blue-500'
                 }`}
-                title={`${bit.name} — drag onto a bone in the Outliner to place`}
+                title={`${bit.name} — drag onto the skeleton to place`}
               >
                 {/* Thumbnail or placeholder */}
                 {bit.thumbnailPath ? (

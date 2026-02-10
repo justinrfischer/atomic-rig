@@ -13,6 +13,7 @@ import MirrorDialog from '../ui/MirrorDialog'
 import { Box3, Vector3, Sphere, Raycaster, Vector2 } from 'three'
 import { clearSplatCache } from '@/lib/splatLoader'
 import { toast } from 'sonner'
+import { setPlaybackSpeed, getPlaybackSpeed } from '@/lib/animationManager'
 
 // Helper component to handle focus action from within Canvas
 function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
@@ -136,64 +137,117 @@ function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
   return null
 }
 
+// Helper: raycast from mouse coordinates to find a Bone in the skeleton
+function findBoneAtPosition(
+  clientX: number, clientY: number,
+  gl: { domElement: HTMLCanvasElement },
+  camera: any,
+  scene: any
+): string | null {
+  const rect = gl.domElement.getBoundingClientRect()
+  const mouse = new Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  )
+  const raycaster = new Raycaster()
+  raycaster.setFromCamera(mouse, camera)
+  const intersects = raycaster.intersectObjects(scene.children, true)
+  
+  for (const hit of intersects) {
+    let obj = hit.object
+    while (obj) {
+      if (obj.type === 'Bone' || obj.constructor.name === 'Bone') {
+        return obj.name
+      }
+      obj = obj.parent as any
+    }
+  }
+  return null
+}
+
 // Helper component to handle drag-and-drop placement from BitLibrary onto the 3D viewport
 function DragDropPlacement({ canvasRef }: { canvasRef: React.RefObject<HTMLDivElement | null> }) {
   const { scene, camera, gl } = useThree()
-  const { placeBit } = useAvatarStore()
+  const { placeBit, setDragHoveredBone, stopDraggingBit } = useAvatarStore()
+  const savedSpeedRef = useRef<number | null>(null)
   
   useEffect(() => {
     const container = canvasRef.current
     if (!container) return
     
+    let dragActive = false
+    let slowdownTimer: ReturnType<typeof setTimeout> | null = null
+    
+    const handleDragEnter = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('application/robomill-bit')) return
+      e.preventDefault()
+      if (!dragActive) {
+        dragActive = true
+        // Save current playback speed and gradually slow to near-stop
+        savedSpeedRef.current = getPlaybackSpeed()
+        setPlaybackSpeed(0.1)
+      }
+    }
+    
     const handleDragOver = (e: DragEvent) => {
-      if (e.dataTransfer?.types.includes('application/robomill-bit')) {
-        e.preventDefault()
-        e.dataTransfer.dropEffect = 'copy'
+      if (!e.dataTransfer?.types.includes('application/robomill-bit')) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'copy'
+      
+      // Continuous raycast to highlight hovered bone
+      const boneName = findBoneAtPosition(e.clientX, e.clientY, gl, camera, scene)
+      setDragHoveredBone(boneName)
+    }
+    
+    const handleDragLeave = (e: DragEvent) => {
+      // Only act when truly leaving the container (not entering a child)
+      if (container.contains(e.relatedTarget as Node)) return
+      dragActive = false
+      setDragHoveredBone(null)
+      // Restore animation speed
+      if (savedSpeedRef.current !== null) {
+        setPlaybackSpeed(savedSpeedRef.current)
+        savedSpeedRef.current = null
       }
     }
     
     const handleDrop = (e: DragEvent) => {
       e.preventDefault()
+      dragActive = false
       const bitId = e.dataTransfer?.getData('application/robomill-bit')
-      if (!bitId) return
       
-      // Convert drop position to normalized device coordinates
-      const rect = gl.domElement.getBoundingClientRect()
-      const mouse = new Vector2(
-        ((e.clientX - rect.left) / rect.width) * 2 - 1,
-        -((e.clientY - rect.top) / rect.height) * 2 + 1
-      )
-      
-      // Raycast into the scene to find joint handle spheres
-      const raycaster = new Raycaster()
-      raycaster.setFromCamera(mouse, camera)
-      const intersects = raycaster.intersectObjects(scene.children, true)
-      
-      // Find first hit that belongs to the skeleton joint handles
-      for (const hit of intersects) {
-        let obj = hit.object
-        // Walk up the parent chain to find a bone name
-        while (obj) {
-          if (obj.type === 'Bone' || obj.constructor.name === 'Bone') {
-            placeBit(bitId, obj.name)
-            return
-          }
-          obj = obj.parent as any
-        }
+      // Restore animation speed
+      if (savedSpeedRef.current !== null) {
+        setPlaybackSpeed(savedSpeedRef.current)
+        savedSpeedRef.current = null
       }
       
-      // If no bone was hit, show a hint
-      toast.info('Drop on a joint handle to place the bit')
+      if (!bitId) return
+      
+      const boneName = findBoneAtPosition(e.clientX, e.clientY, gl, camera, scene)
+      setDragHoveredBone(null)
+      stopDraggingBit()
+      
+      if (boneName) {
+        placeBit(bitId, boneName)
+      } else {
+        toast.info('Drop on a joint to place the bit', { duration: 2000 })
+      }
     }
     
+    container.addEventListener('dragenter', handleDragEnter)
     container.addEventListener('dragover', handleDragOver)
+    container.addEventListener('dragleave', handleDragLeave)
     container.addEventListener('drop', handleDrop)
     
     return () => {
+      container.removeEventListener('dragenter', handleDragEnter)
       container.removeEventListener('dragover', handleDragOver)
+      container.removeEventListener('dragleave', handleDragLeave)
       container.removeEventListener('drop', handleDrop)
+      if (slowdownTimer) clearTimeout(slowdownTimer)
     }
-  }, [scene, camera, gl, placeBit, canvasRef])
+  }, [scene, camera, gl, placeBit, setDragHoveredBone, stopDraggingBit, canvasRef])
   
   return null
 }

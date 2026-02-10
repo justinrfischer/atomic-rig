@@ -87,6 +87,11 @@ interface AvatarStore {
   hoveredJointId: string | null       // Bone name currently hovered (for visual feedback)
   transformMode: TransformMode        // Current transform control mode
   
+  // Drag-and-drop State
+  isDraggingBit: boolean               // Whether a bit is being dragged from the library
+  draggingBitId: string | null         // ID of the bit being dragged
+  dragHoveredBone: string | null       // Bone currently hovered during drag
+  
   // Outliner State (NEW for scene hierarchy)
   outlinerViewMode: OutlinerViewMode  // Flat or grouped hierarchy view
   hiddenObjects: Set<string>          // Set of hidden object IDs (bits/bones)
@@ -166,6 +171,11 @@ interface AvatarStore {
   toggleEnvironment: () => void
   toggleJointHandles: () => void
   
+  // Actions - Drag-and-Drop
+  startDraggingBit: (bitId: string) => void
+  stopDraggingBit: () => void
+  setDragHoveredBone: (boneName: string | null) => void
+  
   // Actions - History (NEW for undo/redo)
   undo: () => void
   redo: () => void
@@ -198,6 +208,11 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   selectedInstanceId: null,
   hoveredJointId: null,
   transformMode: 'translate',
+  
+  // Drag-and-drop State
+  isDraggingBit: false,
+  draggingBitId: null,
+  dragHoveredBone: null,
   
   // Initial Outliner State
   outlinerViewMode: 'hierarchy',
@@ -603,8 +618,17 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   
   toggleJointHandles: () => {
     set((state) => ({ showJointHandles: !state.showJointHandles }))
+  },  
+  // Drag-and-drop actions
+  startDraggingBit: (bitId) => {
+    set({ isDraggingBit: true, draggingBitId: bitId, dragHoveredBone: null })
   },
-  
+  stopDraggingBit: () => {
+    set({ isDraggingBit: false, draggingBitId: null, dragHoveredBone: null })
+  },
+  setDragHoveredBone: (boneName) => {
+    set({ dragHoveredBone: boneName })
+  },  
   // History Actions
   undo: () => {
     const state = get()
