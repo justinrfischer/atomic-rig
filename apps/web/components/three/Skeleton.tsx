@@ -286,10 +286,11 @@ export default function Skeleton({
         const isHandBone = boneName.includes('Hand') || boneName.includes('Thumb') || 
                           boneName.includes('Index') || boneName.includes('Middle') || 
                           boneName.includes('Ring') || boneName.includes('Pinky')
-        let sphereSize = isHandBone ? jointSize * 0.5 : jointSize
-        // Enlarge spheres during drag for easier targeting
+        const baseSize = isHandBone ? jointSize * 0.5 : jointSize
+        // Calculate target scale multiplier for spring animation
+        let targetScale = 1.0
         if (isDraggingBit) {
-          sphereSize = boneName === dragHoveredBone ? sphereSize * 3.0 : sphereSize * 1.8
+          targetScale = boneName === dragHoveredBone ? 3.0 : 1.8
         }
         
         return (
@@ -297,7 +298,8 @@ export default function Skeleton({
             key={boneName}
             boneName={boneName}
             boneObject={boneObject}
-            sphereSize={sphereSize}
+            baseSize={baseSize}
+            targetScale={targetScale}
             color={getBoneColor(boneName)}
             emissive={getBoneEmissive(boneName)}
             emissiveIntensity={getEmissiveIntensity(boneName)}
@@ -316,7 +318,8 @@ export default function Skeleton({
 function BoneVisualizer({
   boneName,
   boneObject,
-  sphereSize,
+  baseSize,
+  targetScale,
   color,
   emissive,
   emissiveIntensity,
@@ -327,7 +330,8 @@ function BoneVisualizer({
 }: {
   boneName: string
   boneObject: Object3D
-  sphereSize: number
+  baseSize: number
+  targetScale: number  // 1.0 normal, 1.8 during drag, 3.0 when hovered drop target
   color: string
   emissive: string
   emissiveIntensity: number
@@ -337,6 +341,9 @@ function BoneVisualizer({
   onPointerMissed: () => void
 }) {
   const meshRef = useRef<THREE.Mesh>(null)
+  const baseScaleRef = useRef(new THREE.Vector3(1, 1, 1))
+  const currentAnimScale = useRef(1.0)
+  const velocityRef = useRef(0)
   
   useEffect(() => {
     if (!meshRef.current || !boneObject) return
@@ -344,13 +351,15 @@ function BoneVisualizer({
     // Parent to bone first
     boneObject.add(meshRef.current)
     
+    // Tag mesh with userData so raycaster can identify bone handles
+    meshRef.current.userData = { isBoneHandle: true, boneName }
+    
     // Now set transforms in bone's local space
     boneObject.updateMatrixWorld(true)
     const boneWorldScale = new THREE.Vector3()
     boneObject.getWorldScale(boneWorldScale)
     
     // Calculate local scale to maintain desired world scale of 1.0
-    // If bone has scale 0.01, we need local scale 100 to get world scale 1.0
     const localScale = new THREE.Vector3(
       1.0 / boneWorldScale.x,
       1.0 / boneWorldScale.y,
@@ -361,13 +370,39 @@ function BoneVisualizer({
     meshRef.current.position.set(0, 0, 0)
     meshRef.current.quaternion.identity()
     meshRef.current.scale.copy(localScale)
+    baseScaleRef.current.copy(localScale)
     
     return () => {
       if (meshRef.current) {
         meshRef.current.removeFromParent()
       }
     }
-  }, [boneObject])
+  }, [boneObject, boneName])
+  
+  // Spring animation for scale with jiggle
+  useFrame((_, delta) => {
+    if (!meshRef.current) return
+    
+    const current = currentAnimScale.current
+    const target = targetScale
+    const diff = target - current
+    
+    // Spring physics: stiffness + damping for jiggle effect
+    const stiffness = 12.0
+    const damping = 5.0
+    
+    velocityRef.current += diff * stiffness * delta
+    velocityRef.current *= Math.max(0, 1 - damping * delta)
+    currentAnimScale.current += velocityRef.current * delta
+    
+    // Apply animated scale on top of base scale (which compensates for bone world scale)
+    const s = currentAnimScale.current
+    meshRef.current.scale.set(
+      baseScaleRef.current.x * s,
+      baseScaleRef.current.y * s,
+      baseScaleRef.current.z * s
+    )
+  })
   
   return (
     <mesh 
@@ -377,7 +412,7 @@ function BoneVisualizer({
       onPointerOut={onBonePointerOut}
       onPointerMissed={onPointerMissed}
     >
-      <sphereGeometry args={[sphereSize, 16, 16]} />
+      <sphereGeometry args={[baseSize, 16, 16]} />
       <meshStandardMaterial 
         color={color}
         emissive={emissive}

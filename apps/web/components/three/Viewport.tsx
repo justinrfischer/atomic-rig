@@ -153,6 +153,14 @@ function findBoneAtPosition(
   raycaster.setFromCamera(mouse, camera)
   const intersects = raycaster.intersectObjects(scene.children, true)
   
+  // First pass: look for bone handle spheres tagged with userData
+  for (const hit of intersects) {
+    if (hit.object.userData?.isBoneHandle && hit.object.userData?.boneName) {
+      return hit.object.userData.boneName
+    }
+  }
+  
+  // Fallback: walk parent chain looking for Bone objects
   for (const hit of intersects) {
     let obj = hit.object
     while (obj) {
@@ -168,25 +176,34 @@ function findBoneAtPosition(
 // Helper component to handle drag-and-drop placement from BitLibrary onto the 3D viewport
 function DragDropPlacement({ canvasRef }: { canvasRef: React.RefObject<HTMLDivElement | null> }) {
   const { scene, camera, gl } = useThree()
-  const { placeBit, setDragHoveredBone, stopDraggingBit } = useAvatarStore()
+  const { isDraggingBit, placeBit, setDragHoveredBone, stopDraggingBit } = useAvatarStore()
   const savedSpeedRef = useRef<number | null>(null)
+  const wasSlowedRef = useRef(false)
+  
+  // Handle animation slowdown reactively via store state (more reliable than HTML drag events)
+  useEffect(() => {
+    if (isDraggingBit && !wasSlowedRef.current) {
+      // Save speed and slow down when drag starts (detected via store)
+      savedSpeedRef.current = getPlaybackSpeed()
+      setPlaybackSpeed(0.1)
+      wasSlowedRef.current = true
+    } else if (!isDraggingBit && wasSlowedRef.current) {
+      // Restore speed when drag ends
+      if (savedSpeedRef.current !== null) {
+        setPlaybackSpeed(savedSpeedRef.current)
+        savedSpeedRef.current = null
+      }
+      wasSlowedRef.current = false
+    }
+  }, [isDraggingBit])
   
   useEffect(() => {
     const container = canvasRef.current
     if (!container) return
     
-    let dragActive = false
-    let slowdownTimer: ReturnType<typeof setTimeout> | null = null
-    
     const handleDragEnter = (e: DragEvent) => {
       if (!e.dataTransfer?.types.includes('application/robomill-bit')) return
       e.preventDefault()
-      if (!dragActive) {
-        dragActive = true
-        // Save current playback speed and gradually slow to near-stop
-        savedSpeedRef.current = getPlaybackSpeed()
-        setPlaybackSpeed(0.1)
-      }
     }
     
     const handleDragOver = (e: DragEvent) => {
@@ -202,25 +219,12 @@ function DragDropPlacement({ canvasRef }: { canvasRef: React.RefObject<HTMLDivEl
     const handleDragLeave = (e: DragEvent) => {
       // Only act when truly leaving the container (not entering a child)
       if (container.contains(e.relatedTarget as Node)) return
-      dragActive = false
       setDragHoveredBone(null)
-      // Restore animation speed
-      if (savedSpeedRef.current !== null) {
-        setPlaybackSpeed(savedSpeedRef.current)
-        savedSpeedRef.current = null
-      }
     }
     
     const handleDrop = (e: DragEvent) => {
       e.preventDefault()
-      dragActive = false
       const bitId = e.dataTransfer?.getData('application/robomill-bit')
-      
-      // Restore animation speed
-      if (savedSpeedRef.current !== null) {
-        setPlaybackSpeed(savedSpeedRef.current)
-        savedSpeedRef.current = null
-      }
       
       if (!bitId) return
       
@@ -230,6 +234,7 @@ function DragDropPlacement({ canvasRef }: { canvasRef: React.RefObject<HTMLDivEl
       
       if (boneName) {
         placeBit(bitId, boneName)
+        toast.success(`Bit placed on ${boneName}`, { duration: 2000 })
       } else {
         toast.info('Drop on a joint to place the bit', { duration: 2000 })
       }
@@ -245,7 +250,6 @@ function DragDropPlacement({ canvasRef }: { canvasRef: React.RefObject<HTMLDivEl
       container.removeEventListener('dragover', handleDragOver)
       container.removeEventListener('dragleave', handleDragLeave)
       container.removeEventListener('drop', handleDrop)
-      if (slowdownTimer) clearTimeout(slowdownTimer)
     }
   }, [scene, camera, gl, placeBit, setDragHoveredBone, stopDraggingBit, canvasRef])
   
