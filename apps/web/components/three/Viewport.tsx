@@ -179,7 +179,7 @@ function findBoneAtPosition(
 // Helper component to handle drag-and-drop placement from BitLibrary onto the 3D viewport
 function DragDropPlacement() {
   const { scene, camera, gl } = useThree()
-  const { isDraggingBit, placeBit, setDragHoveredBone } = useAvatarStore()
+  const { isDraggingBit, placeBit, setDragHoveredBone, stopDraggingBit } = useAvatarStore()
   const savedSpeedRef = useRef<number | null>(null)
   const transitionRef = useRef<{ from: number; to: number; elapsed: number } | null>(null)
   
@@ -246,8 +246,7 @@ function DragDropPlacement() {
       
       const boneName = findBoneAtPosition(e.clientX, e.clientY, gl, camera, scene)
       setDragHoveredBone(null)
-      // Note: stopDraggingBit() is called by BitLibrary's onDragEnd (always fires after drop).
-      // Calling it here too would double-fire the isDraggingBit effect.
+      stopDraggingBit()
       
       if (boneName) {
         placeBit(bitId, boneName)
@@ -268,7 +267,7 @@ function DragDropPlacement() {
       canvas.removeEventListener('dragleave', handleDragLeave)
       canvas.removeEventListener('drop', handleDrop)
     }
-  }, [scene, camera, gl, placeBit, setDragHoveredBone])
+  }, [scene, camera, gl, placeBit, setDragHoveredBone, stopDraggingBit])
   
   return null
 }
