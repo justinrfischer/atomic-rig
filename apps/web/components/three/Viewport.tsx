@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect, Suspense, useMemo, useCallback } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import { OrbitControls, Grid, Environment } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import Skeleton from './Skeleton'
@@ -14,6 +14,9 @@ import { Box3, Vector3, Sphere, Raycaster, Vector2 } from 'three'
 import { clearSplatCache } from '@/lib/splatLoader'
 import { toast } from 'sonner'
 import { setPlaybackSpeed, getPlaybackSpeed } from '@/lib/animationManager'
+
+/** Duration (seconds) for all drag-drop visual transitions: animation slowdown, sphere scaling, etc. */
+export const DRAG_DROP_TRANSITION_DURATION = 0.2
 
 // Helper component to handle focus action from within Canvas
 function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
@@ -176,26 +179,38 @@ function findBoneAtPosition(
 // Helper component to handle drag-and-drop placement from BitLibrary onto the 3D viewport
 function DragDropPlacement() {
   const { scene, camera, gl } = useThree()
-  const { isDraggingBit, placeBit, setDragHoveredBone, stopDraggingBit } = useAvatarStore()
+  const { isDraggingBit, placeBit, setDragHoveredBone } = useAvatarStore()
   const savedSpeedRef = useRef<number | null>(null)
-  const wasSlowedRef = useRef(false)
+  const targetSpeedRef = useRef<number | null>(null)
   
-  // Handle animation slowdown reactively via store state (more reliable than HTML drag events)
+  // When drag state changes, record the target speed to lerp toward
   useEffect(() => {
-    if (isDraggingBit && !wasSlowedRef.current) {
-      // Save speed and slow down when drag starts (detected via store)
+    if (isDraggingBit) {
       savedSpeedRef.current = getPlaybackSpeed()
-      setPlaybackSpeed(0.1)
-      wasSlowedRef.current = true
-    } else if (!isDraggingBit && wasSlowedRef.current) {
-      // Restore speed when drag ends
+      targetSpeedRef.current = 0.1 // slow to near-stop
+    } else {
       if (savedSpeedRef.current !== null) {
-        setPlaybackSpeed(savedSpeedRef.current)
+        targetSpeedRef.current = savedSpeedRef.current // restore
         savedSpeedRef.current = null
       }
-      wasSlowedRef.current = false
     }
   }, [isDraggingBit])
+  
+  // Smoothly lerp playback speed over DRAG_DROP_TRANSITION_DURATION
+  useFrame((_, delta) => {
+    if (targetSpeedRef.current === null) return
+    const current = getPlaybackSpeed()
+    const target = targetSpeedRef.current
+    const diff = Math.abs(target - current)
+    if (diff < 0.01) {
+      setPlaybackSpeed(target)
+      if (!isDraggingBit) targetSpeedRef.current = null // done restoring
+      return
+    }
+    // Lerp: move fraction per frame based on transition duration
+    const t = Math.min(1, delta / DRAG_DROP_TRANSITION_DURATION)
+    setPlaybackSpeed(current + (target - current) * t)
+  })
   
   useEffect(() => {
     // Attach directly to the <canvas> element — the wrapper div doesn't
@@ -233,7 +248,8 @@ function DragDropPlacement() {
       
       const boneName = findBoneAtPosition(e.clientX, e.clientY, gl, camera, scene)
       setDragHoveredBone(null)
-      stopDraggingBit()
+      // Note: stopDraggingBit() is called by BitLibrary's onDragEnd (always fires after drop).
+      // Calling it here too would double-fire the isDraggingBit effect.
       
       if (boneName) {
         placeBit(bitId, boneName)
@@ -254,7 +270,7 @@ function DragDropPlacement() {
       canvas.removeEventListener('dragleave', handleDragLeave)
       canvas.removeEventListener('drop', handleDrop)
     }
-  }, [scene, camera, gl, placeBit, setDragHoveredBone, stopDraggingBit])
+  }, [scene, camera, gl, placeBit, setDragHoveredBone])
   
   return null
 }

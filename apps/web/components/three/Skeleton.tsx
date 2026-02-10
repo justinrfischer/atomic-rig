@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as THREE from 'three'
 import * as AnimationManager from '@/lib/animationManager'
 import { loadAllAnimations } from '@/lib/animationLoader'
+import { DRAG_DROP_TRANSITION_DURATION } from './Viewport'
 
 interface SkeletonProps {
   visible?: boolean
@@ -343,7 +344,6 @@ function BoneVisualizer({
   const meshRef = useRef<THREE.Mesh>(null)
   const baseScaleRef = useRef(new THREE.Vector3(1, 1, 1))
   const currentAnimScale = useRef(1.0)
-  const velocityRef = useRef(0)
   
   useEffect(() => {
     if (!meshRef.current || !boneObject) return
@@ -379,7 +379,7 @@ function BoneVisualizer({
     }
   }, [boneObject, boneName])
   
-  // Spring animation for scale with jiggle
+  // Animate scale: exponential lerp settling in DRAG_DROP_TRANSITION_DURATION
   useFrame((_, delta) => {
     if (!meshRef.current) return
     
@@ -387,13 +387,15 @@ function BoneVisualizer({
     const target = targetScale
     const diff = target - current
     
-    // Spring physics: settles in ~0.2s with slight overshoot
-    const stiffness = 300.0
-    const damping = 26.0
-    
-    velocityRef.current += diff * stiffness * delta
-    velocityRef.current *= Math.max(0, 1 - damping * delta)
-    currentAnimScale.current += velocityRef.current * delta
+    if (Math.abs(diff) < 0.001) {
+      currentAnimScale.current = target
+    } else {
+      // Exponential decay that reaches ~95% of target in DRAG_DROP_TRANSITION_DURATION
+      // rate = -ln(0.05) / duration  ≈ 3 / duration
+      const rate = 3.0 / DRAG_DROP_TRANSITION_DURATION
+      const t = 1 - Math.exp(-rate * delta)
+      currentAnimScale.current += diff * t
+    }
     
     // Apply animated scale on top of base scale (which compensates for bone world scale)
     const s = currentAnimScale.current
