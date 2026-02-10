@@ -297,7 +297,7 @@ export default function Viewport() {
 
   // Memoize Canvas props to prevent unnecessary re-renders
   const canvasProps = useMemo(() => ({
-    camera: { position: [2, 3.0, 2] as [number, number, number], fov: 50 },
+    camera: { position: [-0.038, 2.0, 3.763] as [number, number, number], fov: 50 },
     gl: { 
       preserveDrawingBuffer: true, 
       antialias: true,

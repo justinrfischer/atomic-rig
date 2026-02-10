@@ -152,6 +152,10 @@ function TreeNode({
   onSelect,
   onToggleExpand,
   onContextMenu,
+  isDragOver,
+  onDragOver,
+  onDragLeave,
+  onDrop,
   children
 }: {
   id: string
@@ -165,6 +169,10 @@ function TreeNode({
   onSelect: () => void
   onToggleExpand: () => void
   onContextMenu: (e: React.MouseEvent) => void
+  isDragOver?: boolean
+  onDragOver?: (e: React.DragEvent) => void
+  onDragLeave?: (e: React.DragEvent) => void
+  onDrop?: (e: React.DragEvent) => void
   children?: React.ReactNode
 }) {
   const { 
@@ -183,10 +191,15 @@ function TreeNode({
       <div
         className={`flex items-center gap-1 px-2 py-1 hover:bg-gray-800/50 cursor-pointer group ${
           isSelected ? 'bg-blue-600/30 hover:bg-blue-600/40' : ''
+        } ${
+          isDragOver ? 'bg-green-600/30 outline outline-1 outline-green-500/50' : ''
         }`}
         style={{ paddingLeft: `${level * 16 + 8}px` }}
         onClick={onSelect}
         onContextMenu={onContextMenu}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
       >
         {/* Expand/Collapse */}
         <div className="w-4 h-4 flex items-center justify-center">
@@ -274,7 +287,8 @@ export default function SceneOutliner() {
     selectedObjectId,
     selectedObjectType,
     setSelectedObject,
-    toggleRightOutliner
+    toggleRightOutliner,
+    placeBit
   } = useAvatarStore()
   
   const [searchQuery, setSearchQuery] = useState('')
@@ -287,6 +301,7 @@ export default function SceneOutliner() {
     objectId: string
     objectType: SceneObjectType
   } | null>(null)
+  const [dragOverBone, setDragOverBone] = useState<string | null>(null)
   
   const toggleExpand = (nodeId: string) => {
     setExpandedNodes((prev) => {
@@ -308,6 +323,31 @@ export default function SceneOutliner() {
       objectId,
       objectType
     })
+  }
+  
+  // Drag-and-drop handlers for placing bits on bones
+  const handleBoneDragOver = (e: React.DragEvent, boneName: string) => {
+    if (e.dataTransfer.types.includes('application/robomill-bit')) {
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'copy'
+      setDragOverBone(boneName)
+    }
+  }
+  
+  const handleBoneDragLeave = (e: React.DragEvent) => {
+    // Only clear if we're leaving the bone row (not entering a child)
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setDragOverBone(null)
+    }
+  }
+  
+  const handleBoneDrop = (e: React.DragEvent, boneName: string) => {
+    e.preventDefault()
+    setDragOverBone(null)
+    const bitId = e.dataTransfer.getData('application/robomill-bit')
+    if (bitId) {
+      placeBit(bitId, boneName)
+    }
   }
   
   const filterBySearch = (text: string) => {
@@ -350,6 +390,10 @@ export default function SceneOutliner() {
           onSelect={() => setSelectedObject(boneName, 'bone')}
           onToggleExpand={() => toggleExpand(boneName)}
           onContextMenu={(e) => handleContextMenu(e, boneName, 'bone')}
+          isDragOver={dragOverBone === boneName}
+          onDragOver={(e) => handleBoneDragOver(e, boneName)}
+          onDragLeave={handleBoneDragLeave}
+          onDrop={(e) => handleBoneDrop(e, boneName)}
         >
           {/* Bits attached to this bone */}
           {bitsOnBone

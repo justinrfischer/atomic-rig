@@ -107,12 +107,17 @@ export default function BitLibrary() {
               <div
                 key={bit.id}
                 onClick={() => handleBitClick(bit)}
-                className={`aspect-square bg-gray-800 rounded border cursor-pointer transition-colors flex items-center justify-center overflow-hidden relative ${
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData('application/robomill-bit', bit.id)
+                  e.dataTransfer.effectAllowed = 'copy'
+                }}
+                className={`aspect-square bg-gray-800 rounded border cursor-grab active:cursor-grabbing transition-colors flex items-center justify-center overflow-hidden relative ${
                   selectedBitId === bit.id
                     ? 'border-blue-500 bg-blue-900/20'
                     : 'border-gray-700 hover:border-blue-500'
                 }`}
-                title={bit.name}
+                title={`${bit.name} — drag onto a bone in the Outliner to place`}
               >
                 {/* Thumbnail or placeholder */}
                 {bit.thumbnailPath ? (
