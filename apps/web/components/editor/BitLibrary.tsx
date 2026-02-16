@@ -115,7 +115,7 @@ export default function BitLibrary() {
     try {
       const response = await fetch(`/api/bit-collections/${collection.id}`)
       if (!response.ok) throw new Error('Failed to load collection')
-      const fullCollection = await response.json()
+      const { collection: fullCollection } = await response.json()
       const { conflictingBitCount } = checkCollectionConflicts(fullCollection.data.bits, mirror)
       
       if (conflictingBitCount > 0) {
