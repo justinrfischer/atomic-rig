@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid'
 import * as THREE from 'three'
 import { type AvatarMetadata, createDefaultMetadata } from './avatarSchema'
 import { getBone, getBoneObject } from './skeleton'
+import { swapBoneName, mirrorBitData, getBoneSubtree, type MirrorDirection } from './mirrorUtils'
 import { 
   createHistoryManager, 
   recordAction, 
@@ -54,6 +55,7 @@ export interface BitInstance {
   jointId: string        // Bone name this bit is attached to (kept as 'jointId' for schema compatibility)
   transform: Transform   // Position, rotation, scale
   material: Material     // Material properties and overrides
+  sourceCollectionId?: string // ID of the BitCollection this bit came from (if any)
   isDirty?: boolean      // Tracks if bit needs transform recalculation: true for new/modified bits, false/undefined for loaded bits
   metadata?: {           // Optional metadata for auto-positioning
     jointWorldPosition?: [number, number, number]  // World position of the joint this bit is attached to
@@ -196,6 +198,15 @@ interface AvatarStore {
   
   // Actions - Duplicate (NEW)
   duplicateBit: (bitId: string) => void
+  
+  // Actions - Bit Collections
+  applyBitCollection: (bits: import('./avatarSchema').BitInstanceSchema[], conflictMode: 'add' | 'replace', sourceCollectionId?: string) => string[]
+  selectedInstanceIds: Set<string>
+  setSelectedInstanceIds: (ids: Set<string>) => void
+  toggleInstanceSelection: (instanceId: string) => void
+  selectBitsByBoneSubtree: (rootBone: string) => void
+  collectionConflictPreference: 'add' | 'replace' | null  // Remembered preference for session
+  setCollectionConflictPreference: (pref: 'add' | 'replace' | null) => void
 }
 
 /**
@@ -249,6 +260,10 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   // Initial Transform State
   isTransforming: false,
   beforeTransformState: null,
+  
+  // Initial Bit Collection State
+  selectedInstanceIds: new Set<string>(),
+  collectionConflictPreference: null,
   
   // Placement Mode Actions
   selectBitForPlacement: (bitId) => {
@@ -905,116 +920,133 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         'Duplicate bit'
       )
     }))
+  },
+  
+  // Bit Collection Actions
+  
+  /**
+   * Apply a bit collection to the current avatar as a single batch operation.
+   * Records one undo entry for the entire collection.
+   * Returns array of new instance IDs.
+   */
+  applyBitCollection: (bits: import('./avatarSchema').BitInstanceSchema[], conflictMode: 'add' | 'replace', sourceCollectionId?: string): string[] => {
+    const state = get()
+    const beforeState = state.placedBits
+    
+    // Determine which joints the collection targets
+    const targetJoints = new Set(bits.map(b => b.jointId))
+    
+    let baseState: BitInstance[]
+    if (conflictMode === 'replace') {
+      // Remove existing bits on target joints
+      baseState = beforeState.filter(b => !targetJoints.has(b.jointId))
+    } else {
+      // Keep all existing bits
+      baseState = [...beforeState]
+    }
+    
+    // Create new BitInstance objects for each collection bit
+    const newInstanceIds: string[] = []
+    const newBits: BitInstance[] = bits.map(bit => {
+      const newId = uuidv4()
+      newInstanceIds.push(newId)
+      return {
+        id: newId,
+        bitId: bit.bitId,
+        jointId: bit.jointId,
+        transform: {
+          position: [...bit.transform.position] as [number, number, number],
+          rotation: [...bit.transform.rotation] as [number, number, number],
+          scale: [...bit.transform.scale] as [number, number, number]
+        },
+        material: {
+          materialId: bit.material.materialId,
+          colorTint: [...bit.material.colorTint] as [number, number, number],
+          roughnessOverride: bit.material.roughnessOverride,
+          emissiveIntensity: bit.material.emissiveIntensity
+        },
+        sourceCollectionId: sourceCollectionId || undefined,
+        isDirty: false  // Transforms are pre-calculated from the collection
+      }
+    })
+    
+    const afterState = [...baseState, ...newBits]
+    
+    set((state) => ({
+      placedBits: afterState,
+      isDirty: true,
+      history: recordAction(
+        state.history,
+        'placeBit',
+        beforeState,
+        afterState,
+        `Apply collection (${bits.length} bits)`
+      )
+    }))
+    
+    return newInstanceIds
+  },
+  
+  setSelectedInstanceIds: (ids: Set<string>) => {
+    set({ selectedInstanceIds: ids })
+  },
+  
+  toggleInstanceSelection: (instanceId: string) => {
+    const state = get()
+    const newSet = new Set(state.selectedInstanceIds)
+    const currentPrimary = state.selectedInstanceId
+
+    if (newSet.has(instanceId)) {
+      // Deselecting an item from the multi-select set
+      newSet.delete(instanceId)
+      
+      if (instanceId === currentPrimary) {
+        // Removed item was the primary — promote another from set, or clear
+        const remaining = Array.from(newSet)
+        if (remaining.length > 0) {
+          // Promote the most recently added (last in set) to primary
+          set({ selectedInstanceId: remaining[remaining.length - 1], selectedInstanceIds: newSet })
+        } else {
+          // Nothing left selected
+          set({ selectedInstanceId: null, selectedInstanceIds: newSet })
+        }
+      } else {
+        set({ selectedInstanceIds: newSet })
+      }
+    } else {
+      // Adding a new item — make it primary, ensure old primary is in the set
+      if (currentPrimary && !newSet.has(currentPrimary)) {
+        newSet.add(currentPrimary)
+      }
+      newSet.add(instanceId)
+      set({ selectedInstanceId: instanceId, selectedInstanceIds: newSet, selectedBitId: null })
+    }
+  },
+  
+  selectBitsByBoneSubtree: (rootBone: string) => {
+    const state = get()
+    const subtreeBones = new Set(getBoneSubtree(rootBone))
+    const matchingIds = new Set(
+      state.placedBits
+        .filter(bit => subtreeBones.has(bit.jointId))
+        .map(bit => bit.id)
+    )
+    set({ selectedInstanceIds: matchingIds })
+  },
+  
+  setCollectionConflictPreference: (pref: 'add' | 'replace' | null) => {
+    set({ collectionConflictPreference: pref })
   }
 }))
 
 /**
  * Helper function to mirror a bit instance
- * 
- * TODO: This needs to be improved to handle world-space mirroring
- * Current issue: Left and right bones have different orientations
- * Proper solution:
- * 1. Get world transform of source bit (requires bone object)
- * 2. Mirror world transform across YZ plane
- * 3. Convert mirrored world transform to local space of target bone
- * 
- * For now, this does simple local transform mirroring which works for position
- * but not for rotation when bones have different orientations
+ * Uses shared mirror utilities from mirrorUtils.ts
  */
 function mirrorBitInstance(bit: BitInstance, direction: 'leftToRight' | 'rightToLeft'): BitInstance {
-  const swappedBone = swapBoneName(bit.jointId, direction)
-  
-  // Get bone transforms for proper world-space mirroring
-  const sourceBone = getBone(bit.jointId)
-  const targetBone = getBone(swappedBone)
-  
-  let mirroredRotation: [number, number, number] = [bit.transform.rotation[0], -bit.transform.rotation[1], bit.transform.rotation[2]]
-  
-  // If we have both bones, do proper mirroring accounting for bone orientation differences
-  if (sourceBone && targetBone) {
-    // Create quaternion for local bit rotation
-    const localQuat = new THREE.Quaternion()
-    localQuat.setFromEuler(new THREE.Euler(
-      bit.transform.rotation[0],
-      bit.transform.rotation[1],
-      bit.transform.rotation[2],
-      'XYZ'
-    ))
-    
-    // Get bone quaternions (already in world space)
-    const sourceBoneQuat = new THREE.Quaternion(
-      sourceBone.quaternion.x,
-      sourceBone.quaternion.y,
-      sourceBone.quaternion.z,
-      sourceBone.quaternion.w
-    )
-    
-    const targetBoneQuat = new THREE.Quaternion(
-      targetBone.quaternion.x,
-      targetBone.quaternion.y,
-      targetBone.quaternion.z,
-      targetBone.quaternion.w
-    )
-    
-    // Calculate world rotation of bit using matrices for proper transform composition
-    // World rotation = SourceBone * LocalBit
-    const sourceBoneMat = new THREE.Matrix4().makeRotationFromQuaternion(sourceBoneQuat)
-    const localBitMat = new THREE.Matrix4().makeRotationFromQuaternion(localQuat)
-    const worldMat = new THREE.Matrix4().multiplyMatrices(sourceBoneMat, localBitMat)
-    
-    // Mirror across YZ plane (negate X axis): scale by (-1, 1, 1)
-    // For rotation matrices: R_mirrored = Mirror * R * Mirror
-    const mirrorMat = new THREE.Matrix4().makeScale(-1, 1, 1)
-    const mirroredWorldMat = new THREE.Matrix4()
-      .multiplyMatrices(mirrorMat, worldMat)
-      .multiply(mirrorMat)
-    
-    // Extract mirrored world rotation
-    const mirroredWorldQuat = new THREE.Quaternion().setFromRotationMatrix(mirroredWorldMat)
-    
-    // Convert mirrored world rotation to target bone local space
-    // LocalMirrored = TargetBone^-1 * MirroredWorld
-    const targetBoneMat = new THREE.Matrix4().makeRotationFromQuaternion(targetBoneQuat)
-    const targetBoneMatInv = new THREE.Matrix4().copy(targetBoneMat).invert()
-    const localMirroredMat = new THREE.Matrix4()
-      .multiplyMatrices(targetBoneMatInv, mirroredWorldMat)
-    
-    // Extract local rotation
-    const localMirroredQuat = new THREE.Quaternion().setFromRotationMatrix(localMirroredMat)
-    
-    // Convert quaternion back to Euler
-    const euler = new THREE.Euler().setFromQuaternion(localMirroredQuat, 'XYZ')
-    mirroredRotation = [euler.x, euler.y, euler.z]
-  }
-  
+  const mirrored = mirrorBitData(bit, direction)
   return {
-    ...bit,
-    jointId: swappedBone,
-    transform: {
-      position: [-bit.transform.position[0], bit.transform.position[1], bit.transform.position[2]],
-      rotation: mirroredRotation,
-      scale: [bit.transform.scale[0], bit.transform.scale[1], bit.transform.scale[2]]
-    },
+    ...mirrored,
     isDirty: false  // Keep clean since we've done proper transform calculation
   }
-}
-
-/**
- * Helper function to swap Left/Right in bone names
- */
-function swapBoneName(boneName: string, direction: 'leftToRight' | 'rightToLeft'): string {
-  if (direction === 'leftToRight') {
-    // Only swap if it's a Left bone
-    if (boneName.startsWith('Left')) {
-      return boneName.replace('Left', 'Right')
-    }
-  } else {
-    // Only swap if it's a Right bone
-    if (boneName.startsWith('Right')) {
-      return boneName.replace('Right', 'Left')
-    }
-  }
-  
-  // If no Left/Right prefix, or wrong direction, return unchanged
-  return boneName
 }

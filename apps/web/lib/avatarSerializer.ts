@@ -55,7 +55,8 @@ export function serializeAvatar(
       colorTint: bit.material.colorTint,
       roughnessOverride: bit.material.roughnessOverride,
       emissiveIntensity: bit.material.emissiveIntensity
-    }
+    },
+    ...(bit.sourceCollectionId ? { sourceCollectionId: bit.sourceCollectionId } : {})
   }))
   
   // Build complete avatar object
@@ -174,7 +175,8 @@ export function hydrateStore(avatar: Avatar): {
         colorTint: bit.material.colorTint,
         roughnessOverride: bit.material.roughnessOverride,
         emissiveIntensity: bit.material.emissiveIntensity
-      }
+      },
+      ...(bit.sourceCollectionId ? { sourceCollectionId: bit.sourceCollectionId } : {})
     }
     
     validBits.push(runtimeBit)

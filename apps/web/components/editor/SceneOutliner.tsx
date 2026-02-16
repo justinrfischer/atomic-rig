@@ -4,6 +4,11 @@ import { useState } from 'react'
 import { useAvatarStore, type SceneObjectType, type OutlinerViewMode } from '@/lib/avatarStore'
 import { getBit } from '@/lib/bitCatalog'
 import { getActiveSkeleton, getAllBoneNames } from '@/lib/skeleton'
+import { getBitsOnSubtree } from '@/lib/bitCollectionManager'
+import { SELECTION_CONFIG } from '@/lib/selectionConfig'
+import SaveCollectionModal from '../bits/SaveCollectionModal'
+import { saveSelectionAsCollection, invalidateCollectionsCache } from '@/lib/bitCollectionManager'
+import { toast } from 'sonner'
 import { 
   ChevronRight, 
   ChevronDown, 
@@ -31,13 +36,15 @@ function ContextMenu({
   y,
   objectId,
   objectType,
-  onClose
+  onClose,
+  onSaveSubtreeAsCollection
 }: {
   x: number
   y: number
   objectId: string
   objectType: SceneObjectType
   onClose: () => void
+  onSaveSubtreeAsCollection?: (boneName: string) => void
 }) {
   const {
     removeBit,
@@ -46,7 +53,8 @@ function ContextMenu({
     mirrorBit,
     duplicateBit,
     isObjectHidden,
-    isObjectLocked
+    isObjectLocked,
+    selectBitsByBoneSubtree
   } = useAvatarStore()
   
   const isHidden = isObjectHidden(objectId)
@@ -62,8 +70,45 @@ function ContextMenu({
     onClose()
   }
   
+  // Show bone context menu for bones
+  if (objectType === 'bone') {
+    return (
+      <>
+        <div className="fixed inset-0 z-40" onClick={onClose} />
+        <div
+          className="fixed z-50 bg-gray-800 border border-gray-700 rounded shadow-lg py-1 min-w-[180px]"
+          style={{ left: x, top: y }}
+        >
+          <button
+            onClick={() => handleAction(() => selectBitsByBoneSubtree(objectId))}
+            className="w-full px-3 py-1.5 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+          >
+            <Box className="w-4 h-4" />
+            Select Subtree Bits
+          </button>
+          
+          {onSaveSubtreeAsCollection && (
+            <>
+              <div className="h-px bg-gray-700 my-1" />
+              <button
+                onClick={() => {
+                  onSaveSubtreeAsCollection(objectId)
+                  onClose()
+                }}
+                className="w-full px-3 py-1.5 text-left text-sm text-green-400 hover:bg-gray-700 flex items-center gap-2"
+              >
+                <Copy className="w-4 h-4" />
+                Save as Collection
+              </button>
+            </>
+          )}
+        </div>
+      </>
+    )
+  }
+  
   if (objectType !== 'bit') {
-    return null // Only show context menu for bits for now
+    return null
   }
   
   return (
@@ -149,6 +194,7 @@ function TreeNode({
   isExpanded,
   hasChildren,
   level = 0,
+  isMultiSelected = false,
   onSelect,
   onToggleExpand,
   onContextMenu,
@@ -166,7 +212,8 @@ function TreeNode({
   isExpanded: boolean
   hasChildren: boolean
   level?: number
-  onSelect: () => void
+  isMultiSelected?: boolean
+  onSelect: (e: React.MouseEvent) => void
   onToggleExpand: () => void
   onContextMenu: (e: React.MouseEvent) => void
   isDragOver?: boolean
@@ -190,12 +237,14 @@ function TreeNode({
     <div>
       <div
         className={`flex items-center gap-1 px-2 py-1 hover:bg-gray-800/50 cursor-pointer group ${
-          isSelected ? 'bg-blue-600/30 hover:bg-blue-600/40' : ''
+          isSelected ? SELECTION_CONFIG.outliner.primaryBg + ' ' + SELECTION_CONFIG.outliner.primaryHover : ''
+        } ${
+          isMultiSelected && !isSelected ? SELECTION_CONFIG.outliner.secondaryBg + ' ' + SELECTION_CONFIG.outliner.secondaryHover : ''
         } ${
           isDragOver ? 'bg-green-600/30 outline outline-1 outline-green-500/50' : ''
         }`}
         style={{ paddingLeft: `${level * 16 + 8}px` }}
-        onClick={onSelect}
+        onClick={(e) => onSelect(e)}
         onContextMenu={onContextMenu}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
@@ -287,8 +336,10 @@ export default function SceneOutliner() {
     selectedObjectId,
     selectedObjectType,
     setSelectedObject,
+    toggleInstanceSelection,
     toggleRightOutliner,
-    placeBit
+    placeBit,
+    selectedInstanceIds
   } = useAvatarStore()
   
   const [searchQuery, setSearchQuery] = useState('')
@@ -302,6 +353,12 @@ export default function SceneOutliner() {
     objectType: SceneObjectType
   } | null>(null)
   const [dragOverBone, setDragOverBone] = useState<string | null>(null)
+  const [saveCollectionModal, setSaveCollectionModal] = useState<{
+    open: boolean
+    boneName?: string
+    defaultName?: string
+    bitCount?: number
+  }>({ open: false })
   
   const toggleExpand = (nodeId: string) => {
     setExpandedNodes((prev) => {
@@ -350,6 +407,33 @@ export default function SceneOutliner() {
     }
   }
   
+  const handleSaveSubtreeAsCollection = (boneName: string) => {
+    const subtreeBits = getBitsOnSubtree(boneName)
+    if (subtreeBits.length === 0) {
+      toast.error('No bits on this bone subtree')
+      return
+    }
+    // Select all bits on this subtree
+    useAvatarStore.getState().selectBitsByBoneSubtree(boneName)
+    setSaveCollectionModal({
+      open: true,
+      boneName,
+      defaultName: boneName.replace(/([A-Z])/g, ' $1').trim(),
+      bitCount: subtreeBits.length
+    })
+  }
+
+  const handleSaveCollectionSubmit = async (name: string, description: string, tags: string[]) => {
+    const instanceIds = Array.from(useAvatarStore.getState().selectedInstanceIds)
+    if (instanceIds.length === 0) {
+      throw new Error('No bits selected')
+    }
+    await saveSelectionAsCollection(name, description, instanceIds, tags)
+    invalidateCollectionsCache()
+    toast.success(`Saved collection "${name}" with ${instanceIds.length} bits`)
+    setSaveCollectionModal({ open: false })
+  }
+
   const filterBySearch = (text: string) => {
     return text.toLowerCase().includes(searchQuery.toLowerCase())
   }
@@ -387,7 +471,7 @@ export default function SceneOutliner() {
           isExpanded={expandedNodes.has(boneName)}
           hasChildren={hasChildren}
           level={level}
-          onSelect={() => setSelectedObject(boneName, 'bone')}
+          onSelect={(e) => setSelectedObject(boneName, 'bone')}
           onToggleExpand={() => toggleExpand(boneName)}
           onContextMenu={(e) => handleContextMenu(e, boneName, 'bone')}
           isDragOver={dragOverBone === boneName}
@@ -406,10 +490,18 @@ export default function SceneOutliner() {
                 label={getBit(bit.bitId)?.name || bit.bitId}
                 icon={Box}
                 isSelected={selectedObjectId === bit.id}
+                isMultiSelected={selectedInstanceIds.has(bit.id)}
                 isExpanded={false}
                 hasChildren={false}
                 level={level + 1}
-                onSelect={() => setSelectedObject(bit.id, 'bit')}
+                onSelect={(e) => {
+                  // Ctrl/Cmd+Click for multi-select
+                  if (e.ctrlKey || e.metaKey) {
+                    toggleInstanceSelection(bit.id)
+                  } else {
+                    setSelectedObject(bit.id, 'bit')
+                  }
+                }}
                 onToggleExpand={() => {}}
                 onContextMenu={(e) => handleContextMenu(e, bit.id, 'bit')}
               />
@@ -495,7 +587,7 @@ export default function SceneOutliner() {
               isSelected={selectedObjectId === 'scene'}
               isExpanded={expandedNodes.has('scene')}
               hasChildren={true}
-              onSelect={() => setSelectedObject('scene', 'scene')}
+            onSelect={(e) => setSelectedObject('scene', 'scene')}
               onToggleExpand={() => toggleExpand('scene')}
               onContextMenu={(e) => handleContextMenu(e, 'scene', 'scene')}
             >
@@ -508,7 +600,7 @@ export default function SceneOutliner() {
                 isExpanded={expandedNodes.has('avatar')}
                 hasChildren={placedBits.length > 0}
                 level={1}
-                onSelect={() => setSelectedObject('avatar', 'avatar')}
+                onSelect={(e) => setSelectedObject('avatar', 'avatar')}
                 onToggleExpand={() => toggleExpand('avatar')}
                 onContextMenu={(e) => handleContextMenu(e, 'avatar', 'avatar')}
               >
@@ -522,10 +614,18 @@ export default function SceneOutliner() {
                       label={getBit(bit.bitId)?.name || bit.bitId}
                       icon={Box}
                       isSelected={selectedObjectId === bit.id}
+                      isMultiSelected={selectedInstanceIds.has(bit.id)}
                       isExpanded={false}
                       hasChildren={false}
                       level={2}
-                      onSelect={() => setSelectedObject(bit.id, 'bit')}
+                      onSelect={(e) => {
+                        // Ctrl/Cmd+Click for multi-select
+                        if (e.ctrlKey || e.metaKey) {
+                          toggleInstanceSelection(bit.id)
+                        } else {
+                          setSelectedObject(bit.id, 'bit')
+                        }
+                      }}
                       onToggleExpand={() => {}}
                       onContextMenu={(e) => handleContextMenu(e, bit.id, 'bit')}
                     />
@@ -544,7 +644,7 @@ export default function SceneOutliner() {
               isSelected={selectedObjectId === 'avatar'}
               isExpanded={expandedNodes.has('avatar')}
               hasChildren={true}
-              onSelect={() => setSelectedObject('avatar', 'avatar')}
+              onSelect={(e) => setSelectedObject('avatar', 'avatar')}
               onToggleExpand={() => toggleExpand('avatar')}
               onContextMenu={(e) => handleContextMenu(e, 'avatar', 'avatar')}
             >
@@ -568,8 +668,18 @@ export default function SceneOutliner() {
           objectId={contextMenu.objectId}
           objectType={contextMenu.objectType}
           onClose={() => setContextMenu(null)}
+          onSaveSubtreeAsCollection={handleSaveSubtreeAsCollection}
         />
       )}
+      
+      {/* Save Collection Modal (from bone context menu) */}
+      <SaveCollectionModal
+        open={saveCollectionModal.open}
+        onClose={() => setSaveCollectionModal({ open: false })}
+        onSave={handleSaveCollectionSubmit}
+        defaultName={saveCollectionModal.defaultName}
+        bitCount={saveCollectionModal.bitCount}
+      />
     </div>
   )
 }

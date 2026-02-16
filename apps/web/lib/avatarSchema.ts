@@ -49,6 +49,7 @@ export interface BitInstanceSchema {
   jointId: string            // Joint this bit is attached to
   transform: Transform       // Position, rotation, scale
   material: Material         // Material properties and overrides
+  sourceCollectionId?: string // ID of the BitCollection this bit came from (if any)
 }
 
 /**

@@ -33,8 +33,10 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const startTransform = useAvatarStore((state) => state.startTransform)
   const endTransform = useAvatarStore((state) => state.endTransform)
   const setSelectedObject = useAvatarStore((state) => state.setSelectedObject)
+  const toggleInstanceSelection = useAvatarStore((state) => state.toggleInstanceSelection)
   const isObjectHidden = useAvatarStore((state) => state.isObjectHidden)
   const isObjectLocked = useAvatarStore((state) => state.isObjectLocked)
+  const selectedInstanceIds = useAvatarStore((state) => state.selectedInstanceIds)
   
   const bit = getBit(instance.bitId)
   const bone = getBone(instance.jointId)
@@ -42,6 +44,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const material = getMaterial(instance.material.materialId)
   
   const isSelected = selectedInstanceId === instance.id
+  const isMultiSelected = selectedInstanceIds.has(instance.id)
   const isHidden = isObjectHidden(instance.id)
   const isLocked = isObjectLocked(instance.id)
   
@@ -491,8 +494,14 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   // Handle click to select
   const handleClick = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
-    selectInstance(instance.id)
-    setSelectedObject(instance.id, 'bit') // Sync with outliner
+    
+    // Ctrl/Cmd+Click for multi-select
+    if (e.nativeEvent.ctrlKey || e.nativeEvent.metaKey) {
+      toggleInstanceSelection(instance.id)
+    } else {
+      selectInstance(instance.id)
+      setSelectedObject(instance.id, 'bit') // Sync with outliner
+    }
   }
   
   if (!bit || !bone) {
@@ -511,6 +520,13 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
         <BitModel
           bit={bit}
           materialOverride={material}
+          selectionType={
+            isSelected 
+              ? 'primary'
+              : isMultiSelected 
+                ? 'secondary'
+                : null
+          }
         />
       </group>
       

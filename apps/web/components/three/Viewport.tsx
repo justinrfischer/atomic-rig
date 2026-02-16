@@ -264,6 +264,56 @@ function DragDropPlacement() {
   return null
 }
 
+// Helper component to clear selection when clicking on empty space
+function ClearSelectionOnEmpty() {
+  const { scene, camera } = useThree()
+  const selectInstance = useAvatarStore((state) => state.selectInstance)
+  const setSelectedInstanceIds = useAvatarStore((state) => state.setSelectedInstanceIds)
+  
+  useEffect(() => {
+    const handleClick = (event: MouseEvent) => {
+      // Only handle left clicks without modifier keys
+      if (event.button !== 0 || event.ctrlKey || event.metaKey) return
+      
+      // Calculate mouse position in normalized device coordinates
+      const canvas = event.target as HTMLCanvasElement
+      if (!canvas) return
+      
+      const rect = canvas.getBoundingClientRect()
+      const x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+      const y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+      
+      // Raycast to see if we hit any objects
+      const raycaster = new Raycaster()
+      raycaster.setFromCamera(new Vector2(x, y), camera)
+      const intersects = raycaster.intersectObjects(scene.children, true)
+      
+      // If we didn't hit anything with userData.instanceId, clear selection
+      const hitBit = intersects.some(hit => {
+        let obj = hit.object
+        while (obj) {
+          if (obj.userData?.instanceId) return true
+          obj = obj.parent as any
+        }
+        return false
+      })
+      
+      if (!hitBit) {
+        selectInstance(null)
+        setSelectedInstanceIds(new Set())
+      }
+    }
+    
+    const canvas = document.querySelector('canvas')
+    if (canvas) {
+      canvas.addEventListener('click', handleClick)
+      return () => canvas.removeEventListener('click', handleClick)
+    }
+  }, [scene, camera, selectInstance, setSelectedInstanceIds])
+  
+  return null
+}
+
 export default function Viewport() {
   // Get viewport settings from global store
   const { 
@@ -433,7 +483,7 @@ export default function Viewport() {
       powerPreference: 'high-performance' as const,
       failIfMajorPerformanceCaveat: false,
       alpha: false,
-      stencil: false,
+      stencil: true,  // Required for selection outline stencil masking
     },
     dpr: [1, 2] as [number, number],
     onCreated: () => {
@@ -742,6 +792,9 @@ export default function Viewport() {
         
         {/* Drag-drop from BitLibrary onto viewport */}
         <DragDropPlacement />
+        
+        {/* Clear selection on empty space click */}
+        <ClearSelectionOnEmpty />
         
         {/* Focus Helper - handles camera focus from keyboard */}
         <FocusHelper 
