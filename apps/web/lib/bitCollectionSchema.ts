@@ -200,8 +200,8 @@ export function validateBitCollection(json: unknown): CollectionValidationResult
         if (m.roughnessOverride !== null && typeof m.roughnessOverride !== 'number') {
           errors.push({ field: `${prefix}.material.roughnessOverride`, message: 'roughnessOverride must be number or null', value: m.roughnessOverride, severity: 'error' })
         }
-        if (typeof m.emissiveIntensity !== 'number') {
-          errors.push({ field: `${prefix}.material.emissiveIntensity`, message: 'emissiveIntensity must be a number', value: m.emissiveIntensity, severity: 'error' })
+        if (m.emissiveIntensity !== null && typeof m.emissiveIntensity !== 'number') {
+          errors.push({ field: `${prefix}.material.emissiveIntensity`, message: 'emissiveIntensity must be number or null', value: m.emissiveIntensity, severity: 'error' })
         }
       }
     })
