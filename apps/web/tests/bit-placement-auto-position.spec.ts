@@ -79,6 +79,10 @@ test.describe('Bit Auto-Position to Joint Pivot', () => {
     
     console.log('Bit info:', bitInfo)
     
+    if (!bitInfo || !bitInfo.worldPos || !jointInfo) {
+      throw new Error('Could not retrieve bit or joint info from scene')
+    }
+    
     // Verify bit is at joint location (within small tolerance for floating point)
     expect(Math.abs(bitInfo.worldPos.x - jointInfo.x)).toBeLessThan(0.01)
     expect(Math.abs(bitInfo.worldPos.y - jointInfo.y)).toBeLessThan(0.01)

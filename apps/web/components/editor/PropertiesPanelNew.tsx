@@ -4,8 +4,8 @@ import { useState, useEffect } from 'react'
 import { useAvatarStore, type BitInstance } from '@/lib/avatarStore'
 import { getBit } from '@/lib/bitCatalog'
 import { getBone, getAllBoneNames, type SkeletonBone } from '@/lib/skeleton'
-import { getAllMaterials, getMaterialsByCategory } from '@/lib/materials'
 import { ChevronDown, ChevronRight } from 'lucide-react'
+import MaterialEditor from './MaterialEditor'
 
 /**
  * Properties Panel Configuration
@@ -329,128 +329,12 @@ function TransformProperties({ instance }: { instance: BitInstance }) {
 }
 
 /**
- * Material Properties Component
+ * Material Properties Component — delegates to full MaterialEditor
  */
 function MaterialProperties({ instance }: { instance: BitInstance }) {
-  const { updateBitMaterial, placedBits } = useAvatarStore()
-  const materials = getAllMaterials()
-  
-  const handleMaterialChange = (materialId: string) => {
-    updateBitMaterial(instance.id, materialId)
-  }
-  
-  const handleColorTintChange = (color: [number, number, number]) => {
-    const updated = placedBits.map(bit =>
-      bit.id === instance.id
-        ? { ...bit, material: { ...bit.material, colorTint: color } }
-        : bit
-    )
-    useAvatarStore.setState({ placedBits: updated, isDirty: true })
-  }
-  
-  const handleRoughnessChange = (value: number | null) => {
-    const updated = placedBits.map(bit =>
-      bit.id === instance.id
-        ? { ...bit, material: { ...bit.material, roughnessOverride: value } }
-        : bit
-    )
-    useAvatarStore.setState({ placedBits: updated, isDirty: true })
-  }
-  
-  const handleEmissiveChange = (value: number) => {
-    const updated = placedBits.map(bit =>
-      bit.id === instance.id
-        ? { ...bit, material: { ...bit.material, emissiveIntensity: value } }
-        : bit
-    )
-    useAvatarStore.setState({ placedBits: updated, isDirty: true })
-  }
-  
   return (
     <PropertySection title="Material" defaultOpen={true}>
-      {/* Material Preset */}
-      <div className="space-y-2">
-        <label className="text-xs text-gray-500">Preset</label>
-        <select
-          value={instance.material.materialId}
-          onChange={(e) => handleMaterialChange(e.target.value)}
-          className="w-full px-2 py-1.5 text-sm rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none"
-        >
-          <option value="default">Default</option>
-          <optgroup label="Metals">
-            {getMaterialsByCategory('metal').map(mat => (
-              <option key={mat.id} value={mat.id}>{mat.name}</option>
-            ))}
-          </optgroup>
-          <optgroup label="Painted">
-            {getMaterialsByCategory('painted').map(mat => (
-              <option key={mat.id} value={mat.id}>{mat.name}</option>
-            ))}
-          </optgroup>
-          <optgroup label="Weathered">
-            {getMaterialsByCategory('weathered').map(mat => (
-              <option key={mat.id} value={mat.id}>{mat.name}</option>
-            ))}
-          </optgroup>
-          <optgroup label="Special">
-            {getMaterialsByCategory('special').map(mat => (
-              <option key={mat.id} value={mat.id}>{mat.name}</option>
-            ))}
-          </optgroup>
-        </select>
-      </div>
-      
-      {/* Color Tint */}
-      <ColorPicker
-        label="Color Tint"
-        value={instance.material.colorTint}
-        onChange={handleColorTintChange}
-      />
-      
-      {/* Roughness Override */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <label className="text-xs text-gray-500">Roughness</label>
-          <button
-            onClick={() => handleRoughnessChange(
-              instance.material.roughnessOverride === null ? 0.5 : null
-            )}
-            className="text-xs text-blue-400 hover:text-blue-300"
-          >
-            {instance.material.roughnessOverride === null ? 'Override' : 'Reset'}
-          </button>
-        </div>
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
-          value={instance.material.roughnessOverride ?? 0.5}
-          onChange={(e) => handleRoughnessChange(parseFloat(e.target.value))}
-          disabled={instance.material.roughnessOverride === null}
-          className="w-full"
-        />
-        <div className="text-xs text-gray-500 text-right">
-          {instance.material.roughnessOverride?.toFixed(2) ?? 'Default'}
-        </div>
-      </div>
-      
-      {/* Emissive Intensity */}
-      <div className="space-y-2">
-        <label className="text-xs text-gray-500">Emissive</label>
-        <input
-          type="range"
-          min={0}
-          max={2}
-          step={0.01}
-          value={instance.material.emissiveIntensity}
-          onChange={(e) => handleEmissiveChange(parseFloat(e.target.value))}
-          className="w-full"
-        />
-        <div className="text-xs text-gray-500 text-right">
-          {instance.material.emissiveIntensity.toFixed(2)}
-        </div>
-      </div>
+      <MaterialEditor instance={instance} />
     </PropertySection>
   )
 }

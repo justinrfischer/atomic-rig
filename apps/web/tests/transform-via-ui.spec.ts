@@ -82,7 +82,7 @@ test('transform via UI controls should persist', async ({ page }) => {
     }
     
     // Find the group with matching userData
-    let targetGroup = null
+    let targetGroup: any = null
     scene.traverse((obj: any) => {
       if (obj.userData && obj.userData.instanceId === id) {
         targetGroup = obj

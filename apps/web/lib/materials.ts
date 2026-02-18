@@ -5,7 +5,9 @@
  * metalness/roughness workflow for mechanical/industrial aesthetics.
  */
 
-import { MeshStandardMaterialParameters } from 'three'
+import { MeshStandardMaterialParameters, Color } from 'three'
+import type { MaterialChannels, RGBColor } from './materialTypes'
+import { defaultChannels } from './materialTypes'
 
 export interface MaterialPreset {
   id: string
@@ -328,4 +330,37 @@ export function getMaterialsByCategory(category: MaterialPreset['category']): Ma
  */
 export function getDefaultMaterial(): MaterialPreset {
   return MaterialPresets['steel']
+}
+
+/**
+ * Convert a hex colour number from MeshStandardMaterialParameters to RGBColor [0‑1]
+ */
+function hexToRGB(hex: number | undefined): RGBColor {
+  if (hex === undefined) return [1, 1, 1]
+  const c = new Color(hex)
+  return [c.r, c.g, c.b]
+}
+
+/**
+ * Convert a MaterialPreset to the new MaterialChannels shape.
+ * Used by the material editor preset picker.
+ */
+export function presetToChannels(presetId: string): MaterialChannels {
+  const preset = getMaterial(presetId)
+  if (!preset || preset.id === 'default') return defaultChannels('default')
+
+  const props = preset.properties
+  const emissiveHex = props.emissive as number | undefined
+  const emissiveColor: RGBColor = emissiveHex !== undefined ? hexToRGB(emissiveHex) : [1, 1, 1]
+  const emissiveIntensity = typeof props.emissiveIntensity === 'number' ? props.emissiveIntensity : 0
+
+  return {
+    albedo:    { color: hexToRGB(props.color as number | undefined) },
+    roughness: { value: props.roughness ?? 0.5 },
+    metalness: { value: props.metalness ?? 0.0 },
+    normal:    { scale: 1.0 },
+    ao:        { intensity: 1.0 },
+    emission:  { color: emissiveColor, intensity: emissiveIntensity },
+    presetId,
+  }
 }

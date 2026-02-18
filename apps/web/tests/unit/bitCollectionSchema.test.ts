@@ -38,6 +38,7 @@ import {
   COLLECTION_SUPPORTED_VERSIONS,
   type BitCollectionSchema
 } from '@/lib/bitCollectionSchema'
+import { defaultChannels } from '@/lib/materialTypes'
 
 // Helper to create a valid collection object for testing
 function makeValidCollection(overrides: Partial<BitCollectionSchema> = {}): BitCollectionSchema {
@@ -58,12 +59,7 @@ function makeValidCollection(overrides: Partial<BitCollectionSchema> = {}): BitC
           rotation: [0, 0, 0],
           scale: [1, 1, 1]
         },
-        material: {
-          materialId: 'default',
-          colorTint: [1, 1, 1],
-          roughnessOverride: null,
-          emissiveIntensity: 0
-        }
+        material: defaultChannels('default')
       }
     ],
     tags: ['hand', 'mech'],
@@ -210,7 +206,7 @@ describe('bitCollectionSchema', () => {
         bitId: 'armor_plate',
         jointId: 'LeftHandMiddle1',
         transform: { position: [0.1, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
-        material: { materialId: 'steel', colorTint: [0.5, 0.5, 0.5], roughnessOverride: 0.3, emissiveIntensity: 0 }
+        material: defaultChannels('steel')
       })
       const result = validateBitCollection(collection)
       expect(result.valid).toBe(true)

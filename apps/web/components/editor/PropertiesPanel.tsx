@@ -179,7 +179,7 @@ export default function PropertiesPanel() {
                           Joint: {joint.name}
                         </div>
                         <div className="text-xs text-gray-500">
-                          Material: {materials.find(m => m.id === instance.material.materialId)?.name || 'Default'}
+                          Material: {instance.material.presetId ? (materials.find(m => m.id === instance.material.presetId)?.name ?? instance.material.presetId) : 'Custom'}
                         </div>
                       </div>
                       <button
@@ -208,7 +208,7 @@ export default function PropertiesPanel() {
             <div className="space-y-2">
               <label className="text-xs text-gray-500">Select Material</label>
               <select
-                value={selectedInstance.material.materialId}
+                value={selectedInstance.material.presetId ?? 'default'}
                 onChange={(e) => handleMaterialChange(selectedInstance.id, e.target.value)}
                 className="w-full px-3 py-2 bg-gray-800 text-white text-sm rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
               >
@@ -237,7 +237,7 @@ export default function PropertiesPanel() {
               
               {/* Material Preview */}
               <div className="text-xs text-gray-500 mt-2">
-                {materials.find(m => m.id === selectedInstance.material.materialId)?.description}
+                {materials.find(m => m.id === (selectedInstance.material.presetId ?? 'default'))?.description}
               </div>
             </div>
           </div>

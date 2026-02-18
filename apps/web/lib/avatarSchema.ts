@@ -3,9 +3,11 @@
  * 
  * Defines the complete avatar data model matching PRD specification (Section 3.5)
  * Supports JSON serialization/deserialization and validation
- * 
- * Version: 1.0
+ *
+ * Version: 1.0  (material channels upgraded from legacy format)
  */
+
+export type { MaterialChannels, SavedMaterial, LegacyMaterial, RGBColor, ProceduralMap } from './materialTypes'
 
 /**
  * AvatarMetadata - Additional information about the avatar
@@ -29,13 +31,11 @@ export interface Transform {
 
 /**
  * Material - Material properties for a bit instance
+ * This is now an alias for MaterialChannels (the full PBR channel map).
+ * Legacy format ({ materialId, colorTint, roughnessOverride, emissiveIntensity })
+ * is detected and migrated by the serializer on load.
  */
-export interface Material {
-  materialId: string                      // Material preset ID from catalog
-  colorTint: [number, number, number]     // RGB color tint (0-1 range)
-  roughnessOverride: number | null        // Roughness override (0-1), null = use preset
-  emissiveIntensity: number               // Emissive glow intensity (0+)
-}
+export type { MaterialChannels as Material } from './materialTypes'
 
 /**
  * BitInstance - A bit placed on the avatar at a specific joint
@@ -48,7 +48,7 @@ export interface BitInstanceSchema {
   bitId: string              // Reference to BitDefinition.id in catalog
   jointId: string            // Joint this bit is attached to
   transform: Transform       // Position, rotation, scale
-  material: Material         // Material properties and overrides
+  material: import('./materialTypes').MaterialChannels  // Full PBR material channels
   sourceCollectionId?: string // ID of the BitCollection this bit came from (if any)
 }
 
@@ -66,6 +66,7 @@ export interface Avatar {
   lastModified: string               // ISO 8601 timestamp
   bits: BitInstanceSchema[]          // Array of placed bits
   metadata: AvatarMetadata           // Additional avatar information
+  savedMaterials?: import('./materialTypes').SavedMaterial[]  // Saved named materials
 }
 
 /**
@@ -191,38 +192,20 @@ export function validateAvatarSchema(json: unknown): ValidationResult {
         validateVector3(transform.scale, 'scale')
       }
 
-      // Validate material
+      // Validate material — accept both new MaterialChannels and legacy format
       if (typeof bitObj.material !== 'object' || bitObj.material === null) {
         errors.push({ field: `${bitPrefix}.material`, message: 'material must be an object', value: bitObj.material })
       } else {
         const material = bitObj.material as Record<string, unknown>
-        if (typeof material.materialId !== 'string') {
-          errors.push({ 
-            field: `${bitPrefix}.material.materialId`, 
-            message: 'materialId must be a string', 
-            value: material.materialId 
-          })
-        }
-        if (!Array.isArray(material.colorTint) || material.colorTint.length !== 3 || 
-            !material.colorTint.every((n: unknown) => typeof n === 'number')) {
-          errors.push({ 
-            field: `${bitPrefix}.material.colorTint`, 
-            message: 'colorTint must be an array of 3 numbers', 
-            value: material.colorTint 
-          })
-        }
-        if (material.roughnessOverride !== null && typeof material.roughnessOverride !== 'number') {
-          errors.push({ 
-            field: `${bitPrefix}.material.roughnessOverride`, 
-            message: 'roughnessOverride must be a number or null', 
-            value: material.roughnessOverride 
-          })
-        }
-        if (typeof material.emissiveIntensity !== 'number') {
-          errors.push({ 
-            field: `${bitPrefix}.material.emissiveIntensity`, 
-            message: 'emissiveIntensity must be a number', 
-            value: material.emissiveIntensity 
+        // Legacy format: has materialId key → will be migrated on hydration
+        const isLegacy = 'materialId' in material
+        // New format: must have albedo key
+        const isNewFormat = 'albedo' in material
+        if (!isLegacy && !isNewFormat) {
+          errors.push({
+            field: `${bitPrefix}.material`,
+            message: 'material must have either materialId (legacy) or albedo (new PBR channels)',
+            value: material
           })
         }
       }

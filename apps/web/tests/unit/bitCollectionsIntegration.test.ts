@@ -4,7 +4,9 @@
  */
 
 import { describe, it, expect, beforeAll } from 'vitest'
-import type { BitCollectionSchema, BitInstanceSchema } from '@/lib/avatarSchema'
+import type { BitInstanceSchema } from '@/lib/avatarSchema'
+import type { BitCollectionSchema } from '@/lib/bitCollectionSchema'
+import { defaultChannels } from '@/lib/materialTypes'
 
 describe('Bit Collections Integration', () => {
   const mockBits: BitInstanceSchema[] = [
@@ -17,12 +19,7 @@ describe('Bit Collections Integration', () => {
         rotation: [0, 0, 0],
         scale: [1, 1, 1]
       },
-      material: {
-        materialId: 'default',
-        colorTint: [1, 1, 1],
-        roughnessOverride: null,
-        emissiveIntensity: null
-      }
+      material: defaultChannels('default')
     },
     {
       instanceId: 'test-2',
@@ -33,12 +30,7 @@ describe('Bit Collections Integration', () => {
         rotation: [0, 0, 0],
         scale: [1, 1, 1]
       },
-      material: {
-        materialId: 'default',
-        colorTint: [1, 1, 1],
-        roughnessOverride: null,
-        emissiveIntensity: null
-      }
+      material: defaultChannels('default')
     }
   ]
 

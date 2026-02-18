@@ -8,6 +8,7 @@ import { create } from 'zustand'
 import { v4 as uuidv4 } from 'uuid'
 import * as THREE from 'three'
 import { type AvatarMetadata, createDefaultMetadata } from './avatarSchema'
+import { type MaterialChannels, type SavedMaterial, defaultChannels } from './materialTypes'
 import { getBone, getBoneObject } from './skeleton'
 import { swapBoneName, mirrorBitData, getBoneSubtree, type MirrorDirection } from './mirrorUtils'
 import { 
@@ -33,28 +34,22 @@ export interface Transform {
 }
 
 /**
- * Material - Material properties for a bit instance
- * Runtime format (matches schema for consistency)
+ * Material - alias for the full PBR MaterialChannels type.
+ * Kept for backwards-compatibility with existing code that imports Material from here.
  */
-export interface Material {
-  materialId: string                      // Material preset ID from catalog
-  colorTint: [number, number, number]     // RGB color tint (0-1 range)
-  roughnessOverride: number | null        // Roughness override (0-1), null = use preset
-  emissiveIntensity: number               // Emissive glow intensity (0+)
-}
+export type Material = MaterialChannels
+export type { MaterialChannels, SavedMaterial }
 
 /**
  * BitInstance - A bit placed on the avatar at a specific bone
  * Runtime format (used by Zustand store)
- * 
- * Note: This now matches the schema format for easier serialization
  */
 export interface BitInstance {
   id: string              // Unique instance ID (UUID)
   bitId: string          // Reference to BitDefinition.id in catalog
   jointId: string        // Bone name this bit is attached to (kept as 'jointId' for schema compatibility)
   transform: Transform   // Position, rotation, scale
-  material: Material     // Material properties and overrides
+  material: MaterialChannels  // Full PBR material channels
   sourceCollectionId?: string // ID of the BitCollection this bit came from (if any)
   isDirty?: boolean      // Tracks if bit needs transform recalculation: true for new/modified bits, false/undefined for loaded bits
   metadata?: {           // Optional metadata for auto-positioning
@@ -207,6 +202,19 @@ interface AvatarStore {
   selectBitsByBoneSubtree: (rootBone: string) => void
   collectionConflictPreference: 'add' | 'replace' | null  // Remembered preference for session
   setCollectionConflictPreference: (pref: 'add' | 'replace' | null) => void
+
+  // ── Saved Materials ───────────────────────────────────────────────────────
+  savedMaterials: SavedMaterial[]
+
+  // Actions - Material Channels (new full PBR editor)
+  /** Update one or more channel overrides on a single bit instance */
+  updateBitMaterialChannels: (instanceId: string, channels: Partial<MaterialChannels>) => void
+  /** Save current channels as a named material; returns new id */
+  saveCustomMaterial: (name: string, channels: MaterialChannels) => string
+  /** Delete a saved material by id */
+  deleteCustomMaterial: (id: string) => void
+  /** Apply a saved material to a bit instance */
+  applyCustomMaterial: (instanceId: string, savedId: string) => void
 }
 
 /**
@@ -264,6 +272,9 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   // Initial Bit Collection State
   selectedInstanceIds: new Set<string>(),
   collectionConflictPreference: null,
+
+  // Initial Saved Materials State
+  savedMaterials: [],
   
   // Placement Mode Actions
   selectBitForPlacement: (bitId) => {
@@ -342,12 +353,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         rotation: [0, 0, 0],
         scale: [1.0, 1.0, 1.0]
       },
-      material: {
-        materialId: 'default',
-        colorTint: [1.0, 1.0, 1.0],
-        roughnessOverride: null,
-        emissiveIntensity: 0.0
-      },
+      material: defaultChannels('default'),
       isDirty: true,
       // Store calculated data for TransformableBit to use after bit loads
       metadata: {
@@ -395,23 +401,92 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   },
   
   updateBitMaterial: (instanceId, materialId) => {
+    // Keep legacy action: apply a preset by ID using presetToChannels
+    // Import lazily to avoid circular deps
+    const { presetToChannels } = require('./materials') as typeof import('./materials')
+    const channels: MaterialChannels = presetToChannels(materialId)
     const state = get()
     const beforeState = state.placedBits
     const afterState = beforeState.map(bit =>
-      bit.id === instanceId 
-        ? { ...bit, material: { ...bit.material, materialId } }
+      bit.id === instanceId
+        ? { ...bit, material: channels }
         : bit
     )
-    
     set((state) => ({
       placedBits: afterState,
-      isDirty: true,  // Mark as dirty
+      isDirty: true,
       history: recordAction(
         state.history,
         'updateMaterial',
         beforeState,
         afterState,
-        `Changed material to "${materialId}"`
+        `Applied preset "${materialId}"`
+      )
+    }))
+  },
+
+  updateBitMaterialChannels: (instanceId, channels) => {
+    const state = get()
+    const beforeState = state.placedBits
+    const afterState = beforeState.map(bit =>
+      bit.id === instanceId
+        ? { ...bit, material: { ...bit.material, ...channels } }
+        : bit
+    )
+    set((state) => ({
+      placedBits: afterState,
+      isDirty: true,
+      history: recordAction(
+        state.history,
+        'updateMaterial',
+        beforeState,
+        afterState,
+        'Updated material channels'
+      )
+    }))
+  },
+
+  saveCustomMaterial: (name, channels) => {
+    const id = uuidv4()
+    const saved: SavedMaterial = {
+      id,
+      name,
+      channels,
+      createdAt: new Date().toISOString(),
+    }
+    set(state => ({
+      savedMaterials: [...state.savedMaterials, saved],
+      isDirty: true,
+    }))
+    return id
+  },
+
+  deleteCustomMaterial: (id) => {
+    set(state => ({
+      savedMaterials: state.savedMaterials.filter(m => m.id !== id),
+      isDirty: true,
+    }))
+  },
+
+  applyCustomMaterial: (instanceId, savedId) => {
+    const saved = get().savedMaterials.find(m => m.id === savedId)
+    if (!saved) return
+    const state = get()
+    const beforeState = state.placedBits
+    const afterState = beforeState.map(bit =>
+      bit.id === instanceId
+        ? { ...bit, material: { ...saved.channels } }
+        : bit
+    )
+    set((state) => ({
+      placedBits: afterState,
+      isDirty: true,
+      history: recordAction(
+        state.history,
+        'updateMaterial',
+        beforeState,
+        afterState,
+        `Applied saved material "${saved.name}"`
       )
     }))
   },
@@ -959,12 +1034,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
           rotation: [...bit.transform.rotation] as [number, number, number],
           scale: [...bit.transform.scale] as [number, number, number]
         },
-        material: {
-          materialId: bit.material.materialId,
-          colorTint: [...bit.material.colorTint] as [number, number, number],
-          roughnessOverride: bit.material.roughnessOverride,
-          emissiveIntensity: bit.material.emissiveIntensity
-        },
+        material: { ...bit.material },
         sourceCollectionId: sourceCollectionId || undefined,
         isDirty: false  // Transforms are pre-calculated from the collection
       }

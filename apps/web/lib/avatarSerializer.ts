@@ -15,8 +15,43 @@ import {
 } from './avatarSchema'
 import { type BitInstance } from './avatarStore'
 import { useAvatarStore } from './avatarStore'
+import { type MaterialChannels, type LegacyMaterial, isLegacyMaterial, defaultChannels } from './materialTypes'
+import { presetToChannels } from './materials'
 import { getBone } from './skeleton'
 import { getBit } from './bitCatalog'
+
+/**
+ * Migrate a legacy material shape to MaterialChannels.
+ */
+function migrateLegacyMaterial(old: LegacyMaterial): MaterialChannels {
+  const channels = presetToChannels(old.materialId)
+  // Override albedo with saved colorTint
+  channels.albedo = { color: old.colorTint ?? [1, 1, 1] }
+  // Override roughness if an override was saved
+  if (old.roughnessOverride !== null) {
+    channels.roughness = { value: old.roughnessOverride }
+  }
+  // Override emission intensity
+  channels.emission = {
+    ...channels.emission,
+    intensity: old.emissiveIntensity ?? 0,
+  }
+  return channels
+}
+
+/**
+ * Normalise a raw material value: migrate legacy format if needed.
+ */
+function normalizeMaterial(raw: unknown): MaterialChannels {
+  if (isLegacyMaterial(raw)) {
+    return migrateLegacyMaterial(raw)
+  }
+  if (raw && typeof raw === 'object' && 'albedo' in raw) {
+    return raw as MaterialChannels
+  }
+  // Fallback
+  return defaultChannels(null)
+}
 
 /**
  * Serialize avatar from runtime store state to JSON schema format
@@ -50,12 +85,7 @@ export function serializeAvatar(
       rotation: bit.transform.rotation,
       scale: bit.transform.scale
     },
-    material: {
-      materialId: bit.material.materialId,
-      colorTint: bit.material.colorTint,
-      roughnessOverride: bit.material.roughnessOverride,
-      emissiveIntensity: bit.material.emissiveIntensity
-    },
+    material: bit.material,  // MaterialChannels — serialize as-is
     ...(bit.sourceCollectionId ? { sourceCollectionId: bit.sourceCollectionId } : {})
   }))
   
@@ -70,13 +100,13 @@ export function serializeAvatar(
     bits,
     metadata: {
       ...metadata,
-      // Ensure all metadata fields have proper defaults
       tags: metadata.tags || [],
       description: metadata.description || '',
       thumbnail: metadata.thumbnail || null,
       isPublic: metadata.isPublic ?? false,
       remixedFrom: metadata.remixedFrom || null
-    }
+    },
+    savedMaterials: useAvatarStore.getState().savedMaterials,
   }
   
   return avatar
@@ -160,7 +190,7 @@ export function hydrateStore(avatar: Avatar): {
       continue
     }
     
-    // Convert to runtime format
+    // Convert to runtime format — migrate legacy material if needed
     const runtimeBit: BitInstance = {
       id: bit.instanceId,
       bitId: bit.bitId,
@@ -170,19 +200,12 @@ export function hydrateStore(avatar: Avatar): {
         rotation: bit.transform.rotation,
         scale: bit.transform.scale
       },
-      material: {
-        materialId: bit.material.materialId,
-        colorTint: bit.material.colorTint,
-        roughnessOverride: bit.material.roughnessOverride,
-        emissiveIntensity: bit.material.emissiveIntensity
-      },
+      material: normalizeMaterial(bit.material),
       ...(bit.sourceCollectionId ? { sourceCollectionId: bit.sourceCollectionId } : {})
     }
     
     validBits.push(runtimeBit)
   }
-  
-  // Log what's being loaded for debugging
   
   // Load into store using the loadAvatar action
   const store = useAvatarStore.getState()
@@ -194,6 +217,11 @@ export function hydrateStore(avatar: Avatar): {
     lastModified: avatar.lastModified,
     createdDate: avatar.createdDate
   })
+
+  // Restore saved materials if present
+  if (avatar.savedMaterials && avatar.savedMaterials.length > 0) {
+    useAvatarStore.setState({ savedMaterials: avatar.savedMaterials })
+  }
   
   return {
     success: true,

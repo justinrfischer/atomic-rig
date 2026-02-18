@@ -122,12 +122,7 @@ export async function saveSelectionAsCollection(
       rotation: [...bit.transform.rotation] as [number, number, number],
       scale: [...bit.transform.scale] as [number, number, number]
     },
-    material: {
-      materialId: bit.material.materialId,
-      colorTint: [...bit.material.colorTint] as [number, number, number],
-      roughnessOverride: bit.material.roughnessOverride,
-      emissiveIntensity: bit.material.emissiveIntensity
-    }
+    material: { ...bit.material }
   }))
 
   // Find the common ancestor bone

@@ -9,8 +9,10 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import type { BitCollectionSchema, BitInstanceSchema } from '@/lib/avatarSchema'
+import type { BitInstanceSchema } from '@/lib/avatarSchema'
+import type { BitCollectionSchema } from '@/lib/bitCollectionSchema'
 import { validateBitCollection } from '@/lib/bitCollectionSchema'
+import { defaultChannels } from '@/lib/materialTypes'
 import { v4 as uuidv4 } from 'uuid'
 
 describe('Bit Collections Save/Load Round-Trip', () => {
@@ -24,12 +26,7 @@ describe('Bit Collections Save/Load Round-Trip', () => {
       rotation: [0, 0, 0] as [number, number, number],
       scale: [1, 1, 1] as [number, number, number]
     },
-    material: {
-      materialId: 'default',
-      colorTint: [1, 1, 1] as [number, number, number],
-      roughnessOverride: null,
-      emissiveIntensity: null
-    }
+    material: defaultChannels('default')
   })
 
   // Create a realistic collection
@@ -79,7 +76,7 @@ describe('Bit Collections Save/Load Round-Trip', () => {
     expect(restored.bits.length).toBe(original.bits.length)
 
     // Verify each bit
-    restored.bits.forEach((bit, index) => {
+    restored.bits.forEach((bit: BitInstanceSchema, index: number) => {
       expect(bit.instanceId).toBe(original.bits[index].instanceId)
       expect(bit.bitId).toBe(original.bits[index].bitId)
       expect(bit.jointId).toBe(original.bits[index].jointId)
@@ -141,15 +138,14 @@ describe('Bit Collections Save/Load Round-Trip', () => {
     expect(loadedData.bits.length).toBe(3)
 
     // Deep comparison of bits
-    loadedData.bits.forEach((loadedBit, index) => {
+    loadedData.bits.forEach((loadedBit: BitInstanceSchema, index: number) => {
       const originalBit = original.bits[index]
       expect(loadedBit.bitId).toBe(originalBit.bitId)
       expect(loadedBit.jointId).toBe(originalBit.jointId)
       expect(loadedBit.transform.position).toEqual(originalBit.transform.position)
       expect(loadedBit.transform.rotation).toEqual(originalBit.transform.rotation)
       expect(loadedBit.transform.scale).toEqual(originalBit.transform.scale)
-      expect(loadedBit.material.materialId).toBe(originalBit.material.materialId)
-      expect(loadedBit.material.colorTint).toEqual(originalBit.material.colorTint)
+      expect(loadedBit.material).toEqual(originalBit.material)
     })
   })
 

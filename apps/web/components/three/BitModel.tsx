@@ -3,13 +3,14 @@
 import { useGLTF } from '@react-three/drei'
 import { useEffect, useRef } from 'react'
 import { 
-  Mesh, MeshStandardMaterial, MeshBasicMaterial, Material, 
-  BackSide, BufferGeometry, Vector3,
+  Mesh, MeshPhysicalMaterial, MeshBasicMaterial, Material, 
+  BackSide, BufferGeometry, Vector3, Color, Vector2, CanvasTexture,
   EqualStencilFunc, NotEqualStencilFunc, AlwaysStencilFunc,
   ReplaceStencilOp, KeepStencilOp
 } from 'three'
 import { type BitDefinition } from '@/lib/bitCatalog'
-import { type MaterialPreset } from '@/lib/materials'
+import { type MaterialChannels } from '@/lib/materialTypes'
+import { getTexture } from '@/lib/proceduralTextures'
 import { SELECTION_CONFIG } from '@/lib/selectionConfig'
 
 interface BitModelProps {
@@ -17,14 +18,14 @@ interface BitModelProps {
   position?: [number, number, number]
   rotation?: [number, number, number]
   scale?: number
-  materialOverride?: MaterialPreset
+  materialOverride?: MaterialChannels
   selectionType?: 'primary' | 'secondary' | null
 }
 
 /**
  * BitModel component - Loads and displays a 3D bit model
  * Uses useGLTF from drei for efficient glTF loading with caching
- * Supports runtime material overrides without modifying original model
+ * Supports runtime PBR material overrides via MaterialChannels (MeshPhysicalMaterial)
  */
 export default function BitModel({ 
   bit, 
@@ -43,6 +44,9 @@ export default function BitModel({
   // Store original materials for restoration
   const originalMaterials = useRef<Map<Mesh, Material | Material[]>>(new Map())
   
+  // Track applied PBR materials so we can dispose them on next update
+  const appliedPBRMaterials = useRef<MeshPhysicalMaterial[]>([])
+
   // Store outline meshes for cleanup
   const outlineMeshes = useRef<Mesh[]>([])
   
@@ -60,16 +64,83 @@ export default function BitModel({
   // Apply material override or restore original
   useEffect(() => {
     if (!clonedScene) return
-    
-    if (materialOverride && materialOverride.id !== 'default') {
-      // Apply material override
+
+    // Dispose previously applied PBR materials to prevent GPU memory leaks
+    appliedPBRMaterials.current.forEach(m => m.dispose())
+    appliedPBRMaterials.current = []
+
+    const isDefault =
+      !materialOverride ||
+      (materialOverride.presetId === 'default' &&
+        !materialOverride.albedo?.map &&
+        !materialOverride.roughness?.map &&
+        !materialOverride.metalness?.map)
+
+    if (!isDefault && materialOverride) {
+      const ch = materialOverride
+
       clonedScene.traverse((child) => {
         if (child instanceof Mesh) {
-          child.material = new MeshStandardMaterial(materialOverride.properties)
+          const mat = new MeshPhysicalMaterial({
+            // Albedo
+            color: new Color(...(ch.albedo?.color ?? [1, 1, 1])),
+            map: ch.albedo?.map ? getTexture(ch.albedo.map) : null,
+
+            // Roughness
+            roughness: ch.roughness?.value ?? 0.5,
+            roughnessMap: ch.roughness?.map ? getTexture(ch.roughness.map) : null,
+
+            // Metalness
+            metalness: ch.metalness?.value ?? 0.0,
+            metalnessMap: ch.metalness?.map ? getTexture(ch.metalness.map) : null,
+
+            // Normal
+            ...(ch.normal?.map
+              ? {
+                  normalMap: getTexture(ch.normal.map),
+                  normalScale: new Vector2(ch.normal.scale ?? 1, ch.normal.scale ?? 1),
+                }
+              : {}),
+
+            // AO
+            aoMapIntensity: ch.ao?.intensity ?? 1,
+            ...(ch.ao?.map ? { aoMap: getTexture(ch.ao.map) } : {}),
+
+            // Emission
+            emissive: new Color(...(ch.emission?.color ?? [1, 1, 1])),
+            emissiveIntensity: ch.emission?.intensity ?? 0,
+            ...(ch.emission?.map ? { emissiveMap: getTexture(ch.emission.map) } : {}),
+
+            // Clearcoat (MeshPhysicalMaterial)
+            clearcoat: ch.clearcoat?.value ?? 0,
+            clearcoatRoughness: ch.clearcoat?.roughness ?? 0,
+
+            // Transmission / Glass
+            transmission: ch.transmission?.value ?? 0,
+            ior: ch.transmission?.ior ?? 1.5,
+            thickness: ch.transmission?.thickness ?? 0,
+            ...(ch.transmission?.value ? { transparent: true } : {}),
+
+            // Sheen
+            sheen: ch.sheen ? 1 : 0,
+            ...(ch.sheen
+              ? {
+                  sheenColor: new Color(...ch.sheen.color),
+                  sheenRoughness: ch.sheen.roughness,
+                }
+              : {}),
+
+            // Iridescence
+            iridescence: ch.iridescence?.value ?? 0,
+            iridescenceIOR: ch.iridescence?.ior ?? 1.3,
+          })
+
+          child.material = mat
+          appliedPBRMaterials.current.push(mat)
         }
       })
     } else {
-      // Restore original materials
+      // Restore original glTF materials
       clonedScene.traverse((child) => {
         if (child instanceof Mesh) {
           const original = originalMaterials.current.get(child)

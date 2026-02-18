@@ -5,7 +5,6 @@ import { TransformControls } from '@react-three/drei'
 import { ThreeEvent, useThree } from '@react-three/fiber'
 import { useAvatarStore, type BitInstance } from '@/lib/avatarStore'
 import { getBit } from '@/lib/bitCatalog'
-import { getMaterial } from '@/lib/materials'
 import { getBone, getBoneObject } from '@/lib/skeleton'
 import BitModel from './BitModel'
 import * as THREE from 'three'
@@ -41,7 +40,8 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const bit = getBit(instance.bitId)
   const bone = getBone(instance.jointId)
   const boneObject = getBoneObject(instance.jointId)
-  const material = getMaterial(instance.material.materialId)
+  // Pass the full MaterialChannels directly to BitModel — no preset lookup needed
+  const material = instance.material
   
   const isSelected = selectedInstanceId === instance.id
   const isMultiSelected = selectedInstanceIds.has(instance.id)
