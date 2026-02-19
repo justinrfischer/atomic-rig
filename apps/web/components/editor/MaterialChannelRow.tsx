@@ -34,7 +34,7 @@ export default function MaterialChannelRow({
     <div className="space-y-1">
       {/* Scalar slider */}
       <div className="flex items-center gap-2">
-        <label className="text-xs text-gray-500 w-16 shrink-0">{label}</label>
+        <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 w-16 shrink-0">{label}</label>
         <input
           type="range"
           min={min}
@@ -45,7 +45,7 @@ export default function MaterialChannelRow({
           disabled={disabled}
           className="flex-1"
         />
-        <span className="text-xs text-gray-400 w-8 text-right">{value.toFixed(2)}</span>
+        <span className="text-xs text-slate-500 w-8 text-right">{value.toFixed(2)}</span>
       </div>
 
       {/* Procedural map slot */}

@@ -22,7 +22,9 @@ function getCacheKey(map: ProceduralMap): string {
 }
 
 function evictOldest() {
-  if (cacheOrder.length > MAX_CACHE_SIZE) {
+  // cacheOrder.push has already happened before this call, so evict when
+  // we exceed (not merely equal) the limit — holds exactly MAX_CACHE_SIZE.
+  while (cacheOrder.length > MAX_CACHE_SIZE) {
     const oldest = cacheOrder.shift()!
     const tex = textureCache.get(oldest)
     if (tex) {
@@ -37,13 +39,21 @@ function evictOldest() {
 /**
  * Get (or generate + cache) a THREE.CanvasTexture for the given ProceduralMap.
  * Safe to call every frame — returns cached texture instantly after first call.
+ *
+ * @param colorSpace - THREE.SRGBColorSpace for colour maps (albedo, emissive);
+ *                     THREE.NoColorSpace for data maps (roughness, metalness,
+ *                     normal, AO).  Defaults to NoColorSpace so callers that
+ *                     omit it never silently gamma-correct data channels.
  */
-export function getTexture(map: ProceduralMap): THREE.CanvasTexture {
-  const key = getCacheKey(map)
+export function getTexture(
+  map: ProceduralMap,
+  colorSpace: THREE.ColorSpace = THREE.NoColorSpace,
+): THREE.CanvasTexture {
+  const key = getCacheKey(map) + '\x00' + colorSpace
   if (textureCache.has(key)) {
     return textureCache.get(key)!
   }
-  const tex = generateTexture(map)
+  const tex = generateTexture(map, colorSpace)
   textureCache.set(key, tex)
   cacheOrder.push(key)
   evictOldest()
@@ -71,10 +81,11 @@ export function clearTextureCache() {
 
 // ─── Generation ──────────────────────────────────────────────────────────────
 
-function generateTexture(map: ProceduralMap): THREE.CanvasTexture {
+function generateTexture(map: ProceduralMap, colorSpace: THREE.ColorSpace): THREE.CanvasTexture {
   const size = map.resolution ?? 512
   const canvas = generateCanvas(map, size)
   const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = colorSpace
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping
   tex.needsUpdate = true
@@ -186,10 +197,10 @@ function generateNoise(
         val /= total
       } else if (variant === 'cellular') {
         // Worley-like: distance to nearest lattice point in grid
-        val = worleyNoise(ux, uy, gridSize, rand)
+        val = worleyNoise(ux, uy, gridSize, seed)
       } else if (variant === 'voronoi') {
         // Second-nearest minus nearest for edge detection
-        val = voronoiNoise(ux, uy, gridSize, rand)
+        val = voronoiNoise(ux, uy, gridSize, seed)
       }
 
       // Apply contrast and brightness
@@ -209,8 +220,10 @@ function generateNoise(
   }
 }
 
-function worleyNoise(ux: number, uy: number, gridSize: number, rand: () => number): number {
-  // Jitter lattice cells and find closest centre
+function worleyNoise(ux: number, uy: number, gridSize: number, seed: number): number {
+  // Jitter lattice cells and find closest centre.
+  // seed is incorporated into the per-cell hash so changing it produces a
+  // different pattern (previously the rand parameter was ignored entirely).
   let minDist = Infinity
   const cx = Math.floor(ux)
   const cy = Math.floor(uy)
@@ -218,8 +231,7 @@ function worleyNoise(ux: number, uy: number, gridSize: number, rand: () => numbe
     for (let dx = -1; dx <= 1; dx++) {
       const gx = cx + dx
       const gy = cy + dy
-      // Hash (gx, gy) to a deterministic random point using mulberry32 on a combined seed
-      const cellSeed = (((gx * 1619) ^ (gy * 31337)) >>> 0)
+      const cellSeed = (((gx * 1619) ^ (gy * 31337) ^ (seed * 97)) >>> 0)
       const r = mulberry32(cellSeed)
       const jx = gx + r()
       const jy = gy + r()
@@ -230,7 +242,8 @@ function worleyNoise(ux: number, uy: number, gridSize: number, rand: () => numbe
   return Math.max(0, Math.min(1, minDist))
 }
 
-function voronoiNoise(ux: number, uy: number, gridSize: number, rand: () => number): number {
+function voronoiNoise(ux: number, uy: number, gridSize: number, seed: number): number {
+  // seed is incorporated the same way as in worleyNoise.
   let d1 = Infinity, d2 = Infinity
   const cx = Math.floor(ux)
   const cy = Math.floor(uy)
@@ -238,7 +251,7 @@ function voronoiNoise(ux: number, uy: number, gridSize: number, rand: () => numb
     for (let dx = -1; dx <= 1; dx++) {
       const gx = cx + dx
       const gy = cy + dy
-      const cellSeed = (((gx * 1619) ^ (gy * 31337)) >>> 0)
+      const cellSeed = (((gx * 1619) ^ (gy * 31337) ^ (seed * 97)) >>> 0)
       const r = mulberry32(cellSeed)
       const jx = gx + r()
       const jy = gy + r()
@@ -329,5 +342,27 @@ function generatePattern(
       data[i + 2] = Math.round(c[2] * 255)
       data[i + 3] = 255
     }
+  }
+}
+
+// ─── Test helpers ─────────────────────────────────────────────────────────────
+
+/**
+ * @internal — exported for unit tests only.
+ *
+ * Fills `data` (a Uint8ClampedArray of length size*size*4) with RGBA pixels
+ * produced by the noise or pattern generator described by `map`.
+ * Does NOT touch the DOM or THREE — safe in pure Node.js / vitest environments.
+ */
+export function _fillPixels(
+  data: Uint8ClampedArray,
+  size: number,
+  map: ProceduralMap,
+): void {
+  const p = map.params
+  if (map.type === 'noise') {
+    generateNoise(data, size, map.variant as import('./materialTypes').NoiseVariant, p)
+  } else {
+    generatePattern(data, size, map.variant as import('./materialTypes').PatternVariant, p)
   }
 }

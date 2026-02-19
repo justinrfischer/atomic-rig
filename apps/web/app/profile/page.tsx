@@ -266,8 +266,8 @@ export default function ProfilePage() {
 
   if (!isLoaded) {
     return (
-      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-600"></div>
+      <div className="min-h-screen bg-[#f8faff] flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
       </div>
     );
   }
@@ -280,12 +280,12 @@ export default function ProfilePage() {
         onSuccess={handleUploadSuccess}
       />
 
-      <div className="min-h-screen bg-gray-950 flex">
+      <div className="min-h-screen bg-[#f8faff] flex">
         {/* Left Sidebar */}
-        <aside className="w-56 bg-gray-900 border-r border-gray-800 flex flex-col">
+        <aside className="w-56 bg-white/80 backdrop-blur-xl border-r border-blue-100/60 flex flex-col">
           {/* Logo */}
-          <div className="p-6 border-b border-gray-800">
-            <h1 className="text-2xl font-bold text-white">RoboMill</h1>
+          <div className="p-6 border-b border-blue-100/40">
+            <h1 className="text-2xl font-bold text-slate-800">RoboMill</h1>
           </div>
 
           {/* Navigation */}
@@ -293,7 +293,7 @@ export default function ProfilePage() {
             <div className="space-y-2">
               <Link
                 href="/"
-                className="flex items-center gap-3 px-3 py-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+                className="flex items-center gap-3 px-3 py-2 text-slate-500 hover:text-slate-800 hover:bg-blue-50 rounded-lg transition-colors"
               >
                 <Brush className="w-5 h-5" />
                 <span>Editor</span>
@@ -301,7 +301,7 @@ export default function ProfilePage() {
 
               <Link
                 href="/profile"
-                className="flex items-center gap-3 px-3 py-2 text-white bg-gray-800 border-l-2 border-blue-600 font-semibold rounded-lg"
+                className="flex items-center gap-3 px-3 py-2 text-blue-700 bg-blue-50 border-l-2 border-blue-500 font-semibold rounded-lg"
               >
                 <User className="w-5 h-5" />
                 <span>Profile</span>
@@ -309,24 +309,24 @@ export default function ProfilePage() {
 
               <button
                 disabled
-                className="flex items-center gap-3 px-3 py-2 text-gray-600 cursor-not-allowed w-full rounded-lg"
+                className="flex items-center gap-3 px-3 py-2 text-slate-400 cursor-not-allowed w-full rounded-lg"
                 title="Coming Soon"
               >
                 <Store className="w-5 h-5" />
                 <span className="flex-1 text-left">Marketplace</span>
-                <span className="text-xs bg-gray-800 px-2 py-0.5 rounded">
+                <span className="text-xs bg-blue-50 text-slate-500 px-2 py-0.5 rounded">
                   Soon
                 </span>
               </button>
 
               <button
                 disabled
-                className="flex items-center gap-3 px-3 py-2 text-gray-600 cursor-not-allowed w-full rounded-lg"
+                className="flex items-center gap-3 px-3 py-2 text-slate-400 cursor-not-allowed w-full rounded-lg"
                 title="Coming Soon"
               >
                 <Settings className="w-5 h-5" />
                 <span className="flex-1 text-left">Settings</span>
-                <span className="text-xs bg-gray-800 px-2 py-0.5 rounded">
+                <span className="text-xs bg-blue-50 text-slate-500 px-2 py-0.5 rounded">
                   Soon
                 </span>
               </button>
@@ -334,7 +334,7 @@ export default function ProfilePage() {
           </nav>
 
           {/* User Button */}
-          <div className="p-4 border-t border-gray-800">
+          <div className="p-4 border-t border-blue-100/40">
             <SignedIn>
               <div className="flex items-center gap-3">
                 <UserButton
@@ -346,7 +346,7 @@ export default function ProfilePage() {
                 />
                 {user && (
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-white truncate">
+                    <p className="text-sm font-medium text-slate-800 truncate">
                       {user.fullName || user.username || "User"}
                     </p>
                   </div>
@@ -354,20 +354,20 @@ export default function ProfilePage() {
               </div>
             </SignedIn>
             <SignedOut>
-              <p className="text-sm text-gray-500">Sign in to continue</p>
+              <p className="text-sm text-slate-500">Sign in to continue</p>
             </SignedOut>
           </div>
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 overflow-y-auto bg-gray-950">
+        <main className="flex-1 overflow-y-auto bg-[#f8faff]">
           <SignedOut>
             <div className="flex flex-col items-center justify-center min-h-screen text-center px-4">
-              <User className="w-24 h-24 text-gray-600 mb-6" />
-              <h2 className="text-3xl font-bold text-white mb-4">
+              <User className="w-24 h-24 text-slate-300 mb-6" />
+              <h2 className="text-3xl font-bold text-slate-800 mb-4">
                 Sign In Required
               </h2>
-              <p className="text-gray-400 mb-8 max-w-md">
+              <p className="text-slate-500 mb-8 max-w-md">
                 Please sign in to view your profile, avatars, and custom bits.
               </p>
             </div>
@@ -376,10 +376,10 @@ export default function ProfilePage() {
           <SignedIn>
             <div className="max-w-7xl mx-auto px-8 py-8">
               {/* Profile Header */}
-              <div className="flex items-start gap-8 mb-12 pb-8 border-b border-gray-800">
+              <div className="flex items-start gap-8 mb-12 pb-8 border-b border-blue-100/40">
                 {/* Profile Image */}
                 <div className="relative group">
-                  <div className="w-32 h-32 rounded-full border-2 border-gray-700 overflow-hidden bg-gray-800">
+                  <div className="w-32 h-32 rounded-full border-2 border-blue-100 overflow-hidden bg-blue-50">
                     {user?.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -389,7 +389,7 @@ export default function ProfilePage() {
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
-                        <User className="w-16 h-16 text-gray-600" />
+                        <User className="w-16 h-16 text-slate-300" />
                       </div>
                     )}
                   </div>
@@ -397,25 +397,25 @@ export default function ProfilePage() {
 
                 {/* Profile Info */}
                 <div className="flex-1">
-                  <h2 className="text-3xl font-bold text-white mb-4">
+                  <h2 className="text-3xl font-bold text-slate-800 mb-4">
                     {user?.fullName || user?.username || "User"}
                   </h2>
 
                   {/* Stats */}
                   <div className="flex items-center gap-8 mb-4">
                     <div>
-                      <span className="text-2xl font-semibold text-white">
+                      <span className="text-2xl font-semibold text-slate-800">
                         {avatars.length}
                       </span>
-                      <span className="text-gray-400 ml-2">
+                      <span className="text-slate-500 ml-2">
                         {avatars.length === 1 ? "Avatar" : "Avatars"}
                       </span>
                     </div>
                     <div>
-                      <span className="text-2xl font-semibold text-white">
+                      <span className="text-2xl font-semibold text-slate-800">
                         {bits.length}
                       </span>
-                      <span className="text-gray-400 ml-2">Custom Bits</span>
+                      <span className="text-slate-500 ml-2">Custom Bits</span>
                     </div>
                   </div>
                 </div>
@@ -423,13 +423,13 @@ export default function ProfilePage() {
 
               {/* Tabs */}
               <div className="mb-8">
-                <div className="flex gap-8 border-b border-gray-800">
+                <div className="flex gap-8 border-b border-blue-100/40">
                   <button
                     onClick={() => setActiveTab("avatars")}
                     className={`pb-4 px-2 font-medium transition-colors relative ${
                       activeTab === "avatars"
-                        ? "text-white"
-                        : "text-gray-400 hover:text-gray-300"
+                        ? "text-slate-800"
+                        : "text-slate-500 hover:text-slate-700"
                     }`}
                   >
                     Avatars
@@ -441,8 +441,8 @@ export default function ProfilePage() {
                     onClick={() => setActiveTab("bits")}
                     className={`pb-4 px-2 font-medium transition-colors relative ${
                       activeTab === "bits"
-                        ? "text-white"
-                        : "text-gray-400 hover:text-gray-300"
+                        ? "text-slate-800"
+                        : "text-slate-500 hover:text-slate-700"
                     }`}
                   >
                     Bits
@@ -464,12 +464,12 @@ export default function ProfilePage() {
                         placeholder="Search avatars..."
                         value={avatarSearchTerm}
                         onChange={(e) => setAvatarSearchTerm(e.target.value)}
-                        className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        className="w-full bg-white/60 border border-blue-200 rounded-xl px-4 py-2 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400"
                       />
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <label className="text-sm text-gray-400 whitespace-nowrap">
+                      <label className="text-sm text-slate-500 whitespace-nowrap">
                         Sort by:
                       </label>
                       <select
@@ -479,7 +479,7 @@ export default function ProfilePage() {
                             e.target.value as typeof avatarSortBy
                           )
                         }
-                        className="bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        className="bg-white/60 border border-blue-200 rounded-xl px-4 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-400"
                       >
                         <option value="lastModified">Last Modified</option>
                         <option value="name">Name (A-Z)</option>
@@ -489,7 +489,7 @@ export default function ProfilePage() {
 
                     <button
                       onClick={handleNewAvatar}
-                      className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-colors whitespace-nowrap"
+                      className="blue-glow-btn px-6 py-2 rounded-full font-medium whitespace-nowrap"
                     >
                       New Avatar
                     </button>
@@ -504,7 +504,7 @@ export default function ProfilePage() {
                     <div className="flex flex-col items-center justify-center py-20 text-center">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        className="h-24 w-24 text-gray-600 mb-6"
+                        className="h-24 w-24 text-slate-300 mb-6"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -516,10 +516,10 @@ export default function ProfilePage() {
                           d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"
                         />
                       </svg>
-                      <h2 className="text-2xl font-bold mb-2 text-white">
+                      <h2 className="text-2xl font-bold mb-2 text-slate-800">
                         {avatarSearchTerm ? "No Avatars Found" : "No Avatars Yet"}
                       </h2>
-                      <p className="text-gray-400 mb-6 max-w-md">
+                      <p className="text-slate-500 mb-6 max-w-md">
                         {avatarSearchTerm
                           ? `No avatars match "${avatarSearchTerm}"`
                           : "Create your first avatar to get started"}
@@ -527,7 +527,7 @@ export default function ProfilePage() {
                       {!avatarSearchTerm && (
                         <button
                           onClick={handleNewAvatar}
-                          className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-medium transition-colors"
+                          className="blue-glow-btn px-8 py-3 rounded-full font-medium"
                         >
                           Create New Avatar
                         </button>
@@ -555,12 +555,12 @@ export default function ProfilePage() {
                         placeholder="Search bits..."
                         value={bitSearchTerm}
                         onChange={(e) => setBitSearchTerm(e.target.value)}
-                        className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        className="w-full bg-white/60 border border-blue-200 rounded-xl px-4 py-2 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400"
                       />
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <label className="text-sm text-gray-400 whitespace-nowrap">
+                      <label className="text-sm text-slate-500 whitespace-nowrap">
                         Sort by:
                       </label>
                       <select
@@ -568,7 +568,7 @@ export default function ProfilePage() {
                         onChange={(e) =>
                           handleBitSortChange(e.target.value as typeof bitSortBy)
                         }
-                        className="bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        className="bg-white/60 border border-blue-200 rounded-xl px-4 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-400"
                       >
                         <option value="name">Name (A-Z)</option>
                         <option value="category">Category</option>
@@ -577,7 +577,7 @@ export default function ProfilePage() {
 
                     <button
                       onClick={handleUploadClick}
-                      className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-colors whitespace-nowrap"
+                      className="blue-glow-btn px-6 py-2 rounded-full font-medium whitespace-nowrap"
                     >
                       Upload Bit
                     </button>
@@ -592,7 +592,7 @@ export default function ProfilePage() {
                     <div className="flex flex-col items-center justify-center py-20 text-center">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        className="h-24 w-24 text-gray-600 mb-6"
+                        className="h-24 w-24 text-slate-300 mb-6"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -604,10 +604,10 @@ export default function ProfilePage() {
                           d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
                         />
                       </svg>
-                      <h2 className="text-2xl font-bold mb-2 text-white">
+                      <h2 className="text-2xl font-bold mb-2 text-slate-800">
                         {bitSearchTerm ? "No Bits Found" : "No Custom Bits Yet"}
                       </h2>
-                      <p className="text-gray-400 mb-6 max-w-md">
+                      <p className="text-slate-500 mb-6 max-w-md">
                         {bitSearchTerm
                           ? `No bits match "${bitSearchTerm}"`
                           : "Upload your first custom bit to get started"}
@@ -615,7 +615,7 @@ export default function ProfilePage() {
                       {!bitSearchTerm && (
                         <button
                           onClick={handleUploadClick}
-                          className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-medium transition-colors"
+                          className="blue-glow-btn px-8 py-3 rounded-full font-medium"
                         >
                           Upload Custom Bit
                         </button>

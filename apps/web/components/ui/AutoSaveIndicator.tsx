@@ -13,12 +13,14 @@ interface AutoSaveIndicatorProps {
   isSaving: boolean
   lastSaveTime: Date | null
   storageUsage: number
+  compact?: boolean
 }
 
 export function AutoSaveIndicator({
   isSaving,
   lastSaveTime,
-  storageUsage
+  storageUsage,
+  compact = false,
 }: AutoSaveIndicatorProps) {
   const isDirty = useAvatarStore((state) => state.isDirty)
   
@@ -76,7 +78,19 @@ export function AutoSaveIndicator({
   
   // Show warning if storage usage is high
   const showStorageWarning = storageUsage >= 80
-  
+
+  // Compact mode: just a colored dot with tooltip
+  if (compact) {
+    const dotColor = isSaving ? 'bg-blue-400 animate-pulse' : isDirty ? 'bg-orange-400 animate-pulse' : lastSaveTime ? 'bg-green-400' : 'bg-slate-400'
+    const tip = isSaving ? 'Saving…' : isDirty ? 'Unsaved changes' : lastSaveTime ? `Saved ${getAutoSaveAge(lastSaveTime.toISOString())}` : 'Not saved'
+    return (
+      <div className="rm-tooltip-parent relative flex items-center justify-center w-5 h-5">
+        <span className={`w-2 h-2 rounded-full ${dotColor}`} />
+        <span className="rm-tooltip">{tip}</span>
+      </div>
+    )
+  }
+
   return (
     <div className="flex items-center gap-2 text-xs">
       {/* Status Indicator */}

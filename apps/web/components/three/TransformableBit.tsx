@@ -22,12 +22,15 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const [isParented, setIsParented] = useState(false)
   const initialTransformsApplied = useRef(false)
   const currentInstanceId = useRef(instance.id)
+  // rAF handle for throttling handleChange store writes
+  const rafPendingRef = useRef<number | null>(null)
   
   const selectedInstanceId = useAvatarStore((state) => state.selectedInstanceId)
   const transformMode = useAvatarStore((state) => state.transformMode)
   const updateBitPosition = useAvatarStore((state) => state.updateBitPosition)
   const updateBitRotation = useAvatarStore((state) => state.updateBitRotation)
   const updateBitScale = useAvatarStore((state) => state.updateBitScale)
+  const updateBitTransform = useAvatarStore((state) => state.updateBitTransform)
   const selectInstance = useAvatarStore((state) => state.selectInstance)
   const startTransform = useAvatarStore((state) => state.startTransform)
   const endTransform = useAvatarStore((state) => state.endTransform)
@@ -275,32 +278,36 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     
     const handleChange = () => {
       if (!groupRef.current) return
-      
-      const position = groupRef.current.position
-      const rotation = groupRef.current.rotation
-      const scale = groupRef.current.scale
-      
-      // Position is already in local space relative to bone (IF parented)
-      const localPosition: [number, number, number] = [
-        position.x,
-        position.y,
-        position.z
-      ]
-      
-      const localRotation: [number, number, number] = [rotation.x, rotation.y, rotation.z]
-      const localScale: [number, number, number] = [scale.x, scale.y, scale.z]
-      
-      console.log(`[TransformableBit ${instance.bitId}@${instance.jointId}] handleChange:`, {
-        instanceId: instance.id.slice(0, 8),
-        position: localPosition,
-        rotation: localRotation,
-        scale: localScale,
-        currentStoreRotation: instance.transform.rotation
+
+      // Throttle: batch all change events within a single animation frame into
+      // one store write. Three.js TransformControls can fire 'change' many times
+      // per frame; without throttling each call triggers a full Zustand update
+      // (3 separate `set()` calls previously), cascading into enough re-renders
+      // to saturate Clerk’s token endpoint (HTTP 429).
+      if (rafPendingRef.current !== null) return
+
+      rafPendingRef.current = requestAnimationFrame(() => {
+        rafPendingRef.current = null
+        if (!groupRef.current) return
+
+        const position = groupRef.current.position
+        const rotation = groupRef.current.rotation
+        const scale = groupRef.current.scale
+
+        const localPosition: [number, number, number] = [position.x, position.y, position.z]
+        const localRotation: [number, number, number] = [rotation.x, rotation.y, rotation.z]
+        const localScale: [number, number, number] = [scale.x, scale.y, scale.z]
+
+        console.log(`[TransformableBit ${instance.bitId}@${instance.jointId}] handleChange (rAF):`, {
+          instanceId: instance.id.slice(0, 8),
+          position: localPosition,
+          rotation: localRotation,
+          scale: localScale,
+        })
+
+        // Single batched store write instead of three separate set() calls.
+        updateBitTransform(instance.id, localPosition, localRotation, localScale)
       })
-      
-      updateBitPosition(instance.id, localPosition)
-      updateBitRotation(instance.id, localRotation)
-      updateBitScale(instance.id, localScale)
     }
     
     // Handle dragging to disable OrbitControls
@@ -324,12 +331,17 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     controls.addEventListener('dragging-changed', handleDraggingChanged)
     
     return () => {
+      // Cancel any pending rAF to prevent stale updates after cleanup
+      if (rafPendingRef.current !== null) {
+        cancelAnimationFrame(rafPendingRef.current)
+        rafPendingRef.current = null
+      }
       // @ts-expect-error - TransformControls types don't include change event
       controls.removeEventListener('change', handleChange)
       // @ts-expect-error - TransformControls types don't include dragging-changed event
       controls.removeEventListener('dragging-changed', handleDraggingChanged)
     }
-  }, [isSelected, instance.id, bone, updateBitPosition, updateBitRotation, updateBitScale, startTransform, endTransform])
+  }, [isSelected, instance.id, bone, updateBitTransform, startTransform, endTransform])
   
   // Intelligent bit placement: position, rotation, and scale
   // IMPORTANT: When this runs, the group is ALREADY parented to the bone.

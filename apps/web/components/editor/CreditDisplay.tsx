@@ -55,7 +55,7 @@ export default function CreditDisplay({ onCreditsChanged }: CreditDisplayProps) 
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 text-gray-500 text-sm">
+      <div className="flex items-center gap-2 text-slate-400 text-sm">
         <Loader2 className="w-3 h-3 animate-spin" />
         <span>Loading credits...</span>
       </div>
@@ -67,14 +67,14 @@ export default function CreditDisplay({ onCreditsChanged }: CreditDisplayProps) 
       {/* Credit balance */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Coins className="w-4 h-4 text-yellow-400" />
-          <span className="text-sm text-gray-300">
-            <span className="font-semibold text-white">{balance?.remaining ?? 0}</span> credits
+          <Coins className="w-4 h-4 text-amber-400" />
+          <span className="text-sm text-slate-600">
+            <span className="font-semibold text-slate-800">{balance?.remaining ?? 0}</span> credits
           </span>
         </div>
         <button
           onClick={() => setShowPacks(!showPacks)}
-          className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
+          className="text-xs text-blue-500 hover:text-blue-600 transition-colors"
         >
           {showPacks ? 'Hide' : 'Buy More'}
         </button>
@@ -85,7 +85,7 @@ export default function CreditDisplay({ onCreditsChanged }: CreditDisplayProps) 
         <button
           onClick={handleClaimTrial}
           disabled={claimingTrial}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 text-sm rounded-lg border border-purple-500/30 transition-colors disabled:opacity-50"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-blue-50/80 hover:bg-blue-100/50 text-blue-600 text-sm rounded-full border border-blue-200 transition-colors disabled:opacity-50"
         >
           {claimingTrial ? (
             <Loader2 className="w-3 h-3 animate-spin" />
@@ -98,28 +98,28 @@ export default function CreditDisplay({ onCreditsChanged }: CreditDisplayProps) 
 
       {/* Credit packs */}
       {showPacks && (
-        <div className="space-y-2 pt-2 border-t border-gray-800">
+        <div className="space-y-2 pt-2 border-t border-blue-100/40">
           {packs.map((pack) => (
             <button
               key={pack.id}
               onClick={() => handlePurchase(pack.id)}
               disabled={!!purchasing}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-sm transition-colors disabled:opacity-50 ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border text-sm transition-colors disabled:opacity-50 ${
                 'recommended' in pack && pack.recommended
-                  ? 'bg-blue-600/20 border-blue-500/40 hover:bg-blue-600/30 text-blue-200'
-                  : 'bg-gray-800/50 border-gray-700 hover:bg-gray-800 text-gray-300'
+                  ? 'bg-blue-50/80 border-blue-200 hover:bg-blue-100 text-blue-700'
+                  : 'bg-white/60 border-blue-100 hover:bg-blue-50 text-slate-700'
               }`}
             >
               <div className="text-left">
                 <div className="font-medium">
                   {pack.name}
                   {'recommended' in pack && pack.recommended && (
-                    <span className="ml-2 text-[10px] bg-blue-500/30 text-blue-300 px-1.5 py-0.5 rounded uppercase">
+                    <span className="ml-2 text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full uppercase">
                       Best Value
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-gray-500">
+                <div className="text-xs text-slate-400">
                   {pack.credits} credits · ${pack.pricePerGeneration.toFixed(2)} each
                 </div>
               </div>

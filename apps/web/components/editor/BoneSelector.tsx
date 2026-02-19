@@ -55,21 +55,21 @@ const ALL_BONES = [
 export default function BoneSelector({ onBoneSelected, selectedBone }: BoneSelectorProps) {
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-400">Select attachment bone:</p>
+      <p className="text-sm text-slate-500">Select attachment bone:</p>
 
       {/* Quick-select groups */}
       {BONE_GROUPS.map((group) => (
         <div key={group.label}>
-          <p className="text-xs text-gray-500 mb-1.5">{group.label}</p>
+          <p className="text-xs text-slate-500 mb-1.5">{group.label}</p>
           <div className="flex flex-wrap gap-1.5">
             {group.bones.map((bone) => (
               <button
                 key={bone.name}
                 onClick={() => onBoneSelected(bone.name)}
-                className={`px-3 py-1.5 text-xs rounded-md border transition-colors ${
+                className={`px-3 py-1.5 text-xs rounded-full border transition-colors ${
                   selectedBone === bone.name
-                    ? 'bg-blue-600/30 border-blue-500/50 text-blue-300'
-                    : 'bg-gray-800/50 border-gray-700 text-gray-400 hover:bg-gray-800 hover:text-gray-300'
+                    ? 'bg-blue-100 border-blue-400 text-blue-700'
+                    : 'bg-white/60 border-blue-100 text-slate-600 hover:bg-blue-50 hover:text-slate-800'
                 }`}
               >
                 {bone.displayName}
@@ -81,13 +81,13 @@ export default function BoneSelector({ onBoneSelected, selectedBone }: BoneSelec
 
       {/* Full bone list dropdown */}
       <div>
-        <p className="text-xs text-gray-500 mb-1.5">All Bones</p>
+        <p className="text-xs text-slate-500 mb-1.5">All Bones</p>
         <select
           value={selectedBone || ''}
           onChange={(e) => {
             if (e.target.value) onBoneSelected(e.target.value)
           }}
-          className="w-full bg-gray-800 border border-gray-700 rounded-md px-3 py-2 text-sm text-gray-300 focus:border-blue-500 focus:outline-none"
+          className="w-full bg-white/60 border border-blue-200 rounded-xl px-3 py-2 text-sm text-slate-700 focus:border-blue-400 focus:outline-none"
         >
           <option value="">Select a bone...</option>
           {ALL_BONES.map((bone) => (

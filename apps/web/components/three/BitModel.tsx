@@ -6,7 +6,8 @@ import {
   Mesh, MeshPhysicalMaterial, MeshBasicMaterial, Material, 
   BackSide, BufferGeometry, Vector3, Color, Vector2, CanvasTexture,
   EqualStencilFunc, NotEqualStencilFunc, AlwaysStencilFunc,
-  ReplaceStencilOp, KeepStencilOp
+  ReplaceStencilOp, KeepStencilOp,
+  SRGBColorSpace, NoColorSpace,
 } from 'three'
 import { type BitDefinition } from '@/lib/bitCatalog'
 import { type MaterialChannels } from '@/lib/materialTypes'
@@ -82,34 +83,34 @@ export default function BitModel({
       clonedScene.traverse((child) => {
         if (child instanceof Mesh) {
           const mat = new MeshPhysicalMaterial({
-            // Albedo
+            // Albedo — colour data → sRGB
             color: new Color(...(ch.albedo?.color ?? [1, 1, 1])),
-            map: ch.albedo?.map ? getTexture(ch.albedo.map) : null,
+            map: ch.albedo?.map ? getTexture(ch.albedo.map, SRGBColorSpace) : null,
 
-            // Roughness
+            // Roughness — linear data channel (G channel)
             roughness: ch.roughness?.value ?? 0.5,
-            roughnessMap: ch.roughness?.map ? getTexture(ch.roughness.map) : null,
+            roughnessMap: ch.roughness?.map ? getTexture(ch.roughness.map, NoColorSpace) : null,
 
-            // Metalness
+            // Metalness — linear data channel (B channel)
             metalness: ch.metalness?.value ?? 0.0,
-            metalnessMap: ch.metalness?.map ? getTexture(ch.metalness.map) : null,
+            metalnessMap: ch.metalness?.map ? getTexture(ch.metalness.map, NoColorSpace) : null,
 
-            // Normal
+            // Normal — linear direction vectors, never sRGB
             ...(ch.normal?.map
               ? {
-                  normalMap: getTexture(ch.normal.map),
+                  normalMap: getTexture(ch.normal.map, NoColorSpace),
                   normalScale: new Vector2(ch.normal.scale ?? 1, ch.normal.scale ?? 1),
                 }
               : {}),
 
-            // AO
+            // AO — linear intensity channel
             aoMapIntensity: ch.ao?.intensity ?? 1,
-            ...(ch.ao?.map ? { aoMap: getTexture(ch.ao.map) } : {}),
+            ...(ch.ao?.map ? { aoMap: getTexture(ch.ao.map, NoColorSpace) } : {}),
 
-            // Emission
+            // Emission — colour data → sRGB
             emissive: new Color(...(ch.emission?.color ?? [1, 1, 1])),
             emissiveIntensity: ch.emission?.intensity ?? 0,
-            ...(ch.emission?.map ? { emissiveMap: getTexture(ch.emission.map) } : {}),
+            ...(ch.emission?.map ? { emissiveMap: getTexture(ch.emission.map, SRGBColorSpace) } : {}),
 
             // Clearcoat (MeshPhysicalMaterial)
             clearcoat: ch.clearcoat?.value ?? 0,

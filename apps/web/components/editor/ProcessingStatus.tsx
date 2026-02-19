@@ -76,16 +76,16 @@ export default function ProcessingStatus({
   if (status === 'failed') {
     return (
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-red-400">
+        <div className="flex items-center gap-2 text-red-500">
           <AlertCircle className="w-5 h-5" />
           <span className="font-medium">Generation Failed</span>
         </div>
         {error && (
-          <p className="text-sm text-red-300/80 bg-red-500/10 rounded-lg p-3 border border-red-500/20">
+          <p className="text-sm text-red-600 bg-red-50 rounded-2xl p-3 border border-red-200">
             {error}
           </p>
         )}
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-slate-400">
           Your credit has been refunded, human. Try again with a different image.
         </p>
       </div>
@@ -110,12 +110,12 @@ export default function ProcessingStatus({
               }`}
             >
               <span className="text-base">{step.icon}</span>
-              <span className={`flex-1 ${isActive ? 'text-gray-200' : 'text-gray-400'}`}>
+              <span className={`flex-1 ${isActive ? 'text-slate-700' : 'text-slate-500'}`}>
                 {getStepMessage(step.key)}
               </span>
-              {isComplete && <Check className="w-4 h-4 text-green-400" />}
-              {isActive && <Loader2 className="w-4 h-4 text-blue-400 animate-spin" />}
-              {isPending && <Pause className="w-4 h-4 text-gray-600" />}
+              {isComplete && <Check className="w-4 h-4 text-emerald-500" />}
+              {isActive && <Loader2 className="w-4 h-4 text-blue-500 animate-spin" />}
+              {isPending && <Pause className="w-4 h-4 text-slate-300" />}
             </div>
           )
         })}
@@ -123,22 +123,22 @@ export default function ProcessingStatus({
 
       {/* Progress bar */}
       <div>
-        <div className="h-2 bg-gray-800 rounded-full overflow-hidden">
+        <div className="h-2 bg-blue-100/60 rounded-full overflow-hidden">
           <div
             className="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full transition-all duration-500 ease-out"
             style={{ width: `${Math.min(progress, 100)}%` }}
           />
         </div>
         <div className="flex justify-between mt-1.5">
-          <span className="text-xs text-gray-500">{progress}%</span>
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-slate-400">{progress}%</span>
+          <span className="text-xs text-slate-400">
             Est. remaining: {estimatedTimeRemaining}
           </span>
         </div>
       </div>
 
       {/* Robot quip */}
-      <p className="text-sm text-gray-400 italic">
+      <p className="text-sm text-slate-400 italic">
         Continue building robots, human. I&apos;ll beep when your part is ready.
       </p>
 
@@ -146,7 +146,7 @@ export default function ProcessingStatus({
       {onMinimize && (
         <button
           onClick={onMinimize}
-          className="w-full px-3 py-2 text-sm text-gray-400 hover:text-gray-300 bg-gray-800/50 hover:bg-gray-800 rounded-lg transition-colors"
+          className="w-full px-3 py-2 text-sm text-slate-500 hover:text-slate-700 bg-blue-50/60 hover:bg-blue-100/40 rounded-xl transition-colors"
         >
           Minimize to Background
         </button>

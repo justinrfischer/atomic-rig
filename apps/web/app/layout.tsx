@@ -1,17 +1,13 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from 'sonner'
 import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -31,10 +27,23 @@ export default function RootLayout({
   const inner = (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${plusJakartaSans.variable} antialiased`}
+        style={{ fontFamily: 'var(--font-jakarta), "Plus Jakarta Sans", sans-serif' }}
       >
         {children}
-        <Toaster position="bottom-right" theme="dark" richColors />
+        <Toaster
+          position="bottom-right"
+          toastOptions={{
+            style: {
+              background: 'rgba(255,255,255,0.85)',
+              backdropFilter: 'blur(16px)',
+              border: '1px solid rgba(59,130,246,0.3)',
+              color: '#1a1f35',
+              fontFamily: 'var(--font-jakarta), "Plus Jakarta Sans", sans-serif',
+              borderRadius: '1rem',
+            },
+          }}
+        />
       </body>
     </html>
   )

@@ -1,19 +1,14 @@
 'use client'
 
-import { Suspense, useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Box, List, Settings, Sparkles } from 'lucide-react'
 import Navbar from '@/components/editor/Navbar'
-import BitLibrary from '@/components/editor/BitLibrary'
-import SceneOutliner from '@/components/editor/SceneOutliner'
-import PropertiesPanelNew from '@/components/editor/PropertiesPanelNew'
+import RightPanel from '@/components/editor/RightPanel'
 import AnimationControls from '@/components/editor/AnimationControls'
 import Viewport from '@/components/three/Viewport'
-import ImageTo3DPanel from '@/components/editor/ImageTo3DPanel'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { ResizeHandle } from '@/components/ui/ResizeHandle'
 import BitUploadModal from '@/components/editor/BitUploadModal'
 import { useAutoSave } from '@/lib/hooks/useAutoSave'
 import { useAvatarStore } from '@/lib/avatarStore'
@@ -26,27 +21,14 @@ export default function EditorContent() {
   const searchParams = useSearchParams()
   const { isSignedIn } = useUser()
   const isDirty = useAvatarStore((state) => state.isDirty)
-  const leftPanelCollapsed = useAvatarStore((state) => state.leftPanelCollapsed)
-  const rightOutlinerCollapsed = useAvatarStore((state) => state.rightOutlinerCollapsed)
-  const rightPropertiesCollapsed = useAvatarStore((state) => state.rightPropertiesCollapsed)
-  const bottomPanelCollapsed = useAvatarStore((state) => state.bottomPanelCollapsed)
-  const rightPanelSplitRatio = useAvatarStore((state) => state.rightPanelSplitRatio)
-  const toggleLeftPanel = useAvatarStore((state) => state.toggleLeftPanel)
-  const toggleRightOutliner = useAvatarStore((state) => state.toggleRightOutliner)
-  const toggleRightProperties = useAvatarStore((state) => state.toggleRightProperties)
-  const toggleBottomPanel = useAvatarStore((state) => state.toggleBottomPanel)
-  const setRightPanelSplitRatio = useAvatarStore((state) => state.setRightPanelSplitRatio)
-  
+
   const [isDragging, setIsDragging] = useState(false)
   const [showDropConfirm, setShowDropConfirm] = useState(false)
   const [pendingDropFile, setPendingDropFile] = useState<File | null>(null)
   const [showBitUploadModal, setShowBitUploadModal] = useState(false)
   const [pendingBitFile, setPendingBitFile] = useState<File | null>(null)
   const [showGeneratePanel, setShowGeneratePanel] = useState(false)
-  
-  // Ref for right panel container to calculate resize
-  const rightPanelRef = useRef<HTMLDivElement>(null)
-  
+
   // Get avatarId for Viewport key to force remount on avatar change
   const avatarId = searchParams.get('avatarId')
 
@@ -189,150 +171,89 @@ export default function EditorContent() {
 
   // Expose test helpers etc. (kept minimal)
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left Sidebar - Bit Library */}
-        {!leftPanelCollapsed ? (
-          <aside className="w-80 bg-gray-900 flex flex-col border-r border-gray-800 overflow-hidden transition-all duration-300">
-            <div className="flex items-center justify-between px-3 py-2 border-b border-gray-800">
-              <h2 className="text-sm font-medium text-gray-400">Bit Library</h2>
-              <button
-                onClick={toggleLeftPanel}
-                className="p-1 hover:bg-gray-800 rounded"
-                title="Collapse panel"
-              >
-                <ChevronLeft className="w-4 h-4 text-gray-500" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4">
-              <BitLibrary />
-            </div>
-          </aside>
-        ) : (
-          <div className="w-12 bg-gray-900 border-r border-gray-800 flex flex-col items-center pt-2 gap-2 transition-all duration-300">
-            <button
-              onClick={toggleLeftPanel}
-              className="p-2 hover:bg-gray-800 rounded flex flex-col items-center gap-1"
-              title="Bit Library"
-            >
-              <Box className="w-5 h-5 text-gray-500" />
-              <ChevronRight className="w-3 h-3 text-gray-500" />
-            </button>
-          </div>
-        )}
+    <div
+      className="relative w-screen h-screen overflow-hidden viewport-grid"
+      style={{ background: 'var(--color-page-bg)' }}
+      onDragOver={(e) => {
+        e.preventDefault()
+        if (!isDragging) setIsDragging(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+          setIsDragging(false)
+        }
+      }}
+      onDrop={async (e) => {
+        e.preventDefault()
+        setIsDragging(false)
+        const files = Array.from(e.dataTransfer.files)
+        const jsonFile = files.find(f => f.name.endsWith('.json'))
+        const glbFile = files.find(f => f.name.endsWith('.glb'))
 
-        <main className="flex-1 relative flex overflow-hidden">
-          <Viewport key={avatarId || 'new-avatar'} />
-        </main>
-
-        {/* Right Sidebar - Outliner & Properties */}
-        {!rightOutlinerCollapsed || !rightPropertiesCollapsed || showGeneratePanel ? (
-          <div ref={rightPanelRef} className="w-80 flex flex-col border-l border-gray-800 overflow-hidden transition-all duration-300">
-            {/* Generate Panel Toggle */}
-            <div className="flex items-center justify-center border-b border-gray-800 px-2 py-1">
-              <button
-                onClick={() => setShowGeneratePanel(!showGeneratePanel)}
-                className={`flex items-center gap-1.5 px-3 py-1 text-xs rounded-md transition-colors ${
-                  showGeneratePanel
-                    ? 'bg-purple-600/20 text-purple-400'
-                    : 'text-gray-500 hover:bg-gray-800 hover:text-gray-400'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                Image to 3D
-              </button>
-            </div>
-
-            {showGeneratePanel ? (
-              /* Show the Image-to-3D panel */
-              <div className="flex-1 overflow-hidden flex flex-col">
-                <ImageTo3DPanel
-                  onToggle={() => setShowGeneratePanel(false)}
-                />
-              </div>
-            ) : (
-              /* Original Outliner & Properties layout */
-              <>
-                {!rightOutlinerCollapsed && !rightPropertiesCollapsed ? (
-                  <>
-                    <div 
-                      className="overflow-hidden flex flex-col border-b border-gray-800"
-                      style={{ height: `${rightPanelSplitRatio * 100}%` }}
-                    >
-                      <SceneOutliner />
-                    </div>
-                    
-                    {/* Resize Handle */}
-                    <ResizeHandle
-                      direction="vertical"
-                      onResize={(delta) => {
-                        if (rightPanelRef.current) {
-                          const containerHeight = rightPanelRef.current.clientHeight
-                          const currentPixels = rightPanelSplitRatio * containerHeight
-                          const newPixels = currentPixels + delta
-                          const newRatio = newPixels / containerHeight
-                          setRightPanelSplitRatio(newRatio)
-                        }
-                      }}
-                      className="bg-gray-700"
-                    />
-                    
-                    {/* Properties */}
-                    <div 
-                      className="overflow-hidden flex flex-col"
-                      style={{ height: `${(1 - rightPanelSplitRatio) * 100}%` }}
-                    >
-                      <PropertiesPanelNew />
-                    </div>
-                  </>
-                ) : !rightOutlinerCollapsed ? (
-                  <div className="flex-1 overflow-hidden flex flex-col">
-                    <SceneOutliner />
-                  </div>
-                ) : (
-                  <div className="flex-1 overflow-hidden flex flex-col">
-                    <PropertiesPanelNew />
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        ) : (
-          <div className="w-12 bg-gray-900 border-l border-gray-800 flex flex-col items-center pt-2 gap-2 transition-all duration-300">
-            <button
-              onClick={toggleRightOutliner}
-              className="p-2 hover:bg-gray-800 rounded flex flex-col items-center gap-1"
-              title="Outliner"
-            >
-              <List className="w-5 h-5 text-gray-500" />
-              <ChevronDown className="w-3 h-3 text-gray-500" />
-            </button>
-            <button
-              onClick={toggleRightProperties}
-              className="p-2 hover:bg-gray-800 rounded flex flex-col items-center gap-1"
-              title="Properties"
-            >
-              <Settings className="w-5 h-5 text-gray-500" />
-              <ChevronUp className="w-3 h-3 text-gray-500" />
-            </button>
-            <button
-              onClick={() => {
-                // Expand the right sidebar so the panel can render
-                if (rightOutlinerCollapsed) toggleRightOutliner()
-                setShowGeneratePanel(true)
-              }}
-              className="p-2 hover:bg-gray-800 rounded flex flex-col items-center gap-1"
-              title="Image to 3D"
-            >
-              <Sparkles className="w-5 h-5 text-purple-500" />
-              <ChevronDown className="w-3 h-3 text-gray-500" />
-            </button>
-          </div>
-        )}
+        if (jsonFile) {
+          if (!isLikelyAvatarFile(jsonFile)) {
+            toast.error('Not a valid avatar file')
+            return
+          }
+          if (isDirty) {
+            setPendingDropFile(jsonFile)
+            setShowDropConfirm(true)
+          } else {
+            try {
+              const avatar = await importAvatarJSON(jsonFile)
+              const validation = validateImportedAvatar(avatar)
+              if (!validation.valid) {
+                toast.error('Import failed', { description: validation.errors.join('; ') })
+                return
+              }
+              const result = await hydrateStoreAsync(avatar)
+              if (result.success) {
+                toast.success('Avatar loaded', { description: `${avatar.name} (${avatar.bits.length} bits)` })
+              }
+            } catch (err) {
+              toast.error('Import failed', { description: err instanceof Error ? err.message : 'Unknown error' })
+            }
+          }
+        } else if (glbFile) {
+          setPendingBitFile(glbFile)
+          setShowBitUploadModal(true)
+        }
+      }}
+    >
+      {/* Decorative blue bloom behind avatar */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+        <div className="w-72 h-[28rem] rounded-full blur-[100px] bg-blue-400/10 -translate-x-20 -translate-y-6" />
       </div>
-      
+
+      {/* Full-screen 3D Viewport */}
+      <main className="absolute inset-0 z-0">
+        <Viewport key={avatarId || 'new-avatar'} />
+      </main>
+
+      {/* Floating Navbar (glass pill, top-left) */}
+      <Navbar />
+
+      {/* Floating Right Panel (glass panel, right side) */}
+      <RightPanel
+        showGeneratePanel={showGeneratePanel}
+        setShowGeneratePanel={setShowGeneratePanel}
+        onOpenBitUpload={(file?: File) => {
+          if (file) setPendingBitFile(file)
+          setShowBitUploadModal(true)
+        }}
+      />
+
+      {/* Floating Bottom Animation Controls */}
       <AnimationControls />
+
+      {/* Drop overlay */}
+      {isDragging && (
+        <div className="absolute inset-0 z-30 border-4 border-blue-400/60 border-dashed rounded-2xl pointer-events-none flex items-center justify-center">
+          <div className="glass-pill px-8 py-4 rounded-2xl text-blue-600 font-semibold text-sm">
+            Drop avatar JSON or GLB here
+          </div>
+        </div>
+      )}
 
       {/* Drop Confirmation Dialog */}
       <ConfirmDialog
@@ -343,10 +264,8 @@ export default function EditorContent() {
         cancelText="Cancel"
         confirmVariant="danger"
         onConfirm={() => {
-          // Confirm action: clear pending file and load
           setShowDropConfirm(false)
           if (pendingDropFile) {
-            // Use existing import logic (could call a helper)
             ;(async () => {
               try {
                 const avatar = await importAvatarJSON(pendingDropFile)
@@ -381,7 +300,7 @@ export default function EditorContent() {
           setPendingBitFile(null)
         }}
         onSuccess={() => {
-          // BitLibrary will refresh itself
+          setShowBitUploadModal(false)
           setPendingBitFile(null)
         }}
         preloadedFile={pendingBitFile}

@@ -47,12 +47,12 @@ export default function ModelPreview3D({ modelUrl, className }: ModelPreview3DPr
   return (
     <div
       ref={containerRef}
-      className={`relative rounded-lg overflow-hidden border border-gray-700 bg-gray-900 ${className || ''}`}
+      className={`relative rounded-2xl overflow-hidden border border-blue-100 bg-slate-50 ${className || ''}`}
       style={{ aspectRatio: '1 / 1' }}
     >
       {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center z-10 bg-gray-900">
-          <Loader2 className="w-6 h-6 text-gray-500 animate-spin" />
+        <div className="absolute inset-0 flex items-center justify-center z-10 bg-slate-50">
+          <Loader2 className="w-6 h-6 text-slate-300 animate-spin" />
         </div>
       )}
       <Canvas
@@ -62,7 +62,7 @@ export default function ModelPreview3D({ modelUrl, className }: ModelPreview3DPr
       >
         <ModelScene modelUrl={modelUrl} />
       </Canvas>
-      <div className="absolute bottom-2 left-2 text-[10px] text-gray-600">
+      <div className="absolute bottom-2 left-2 text-[10px] text-slate-400">
         Click & drag to rotate
       </div>
     </div>

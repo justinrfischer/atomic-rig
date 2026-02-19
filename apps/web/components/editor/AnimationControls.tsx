@@ -51,83 +51,81 @@ export default function AnimationControls() {
   if (availableAnimations.length === 0) {
     return null // Don't show if no animations
   }
-  
+
+  const Divider = () => <div className="h-5 w-px bg-blue-200/60 flex-shrink-0" />
+
   return (
-    <div className="fixed bottom-0 left-0 right-0 bg-gray-900 border-t border-gray-800 z-50">
-      {/* Collapse/Expand Header */}
+    <div
+      className="fixed bottom-6 z-50 glass-pill rounded-full flex items-center gap-1 px-3 py-2"
+      style={{
+        // Right panel is w-96 (24rem) + right-6 (1.5rem) = 25.5rem from right edge.
+        // Center of the remaining space: (100vw - 25.5rem) / 2.
+        // translateX(-50%) centers the pill on that point.
+        left: 'calc((100vw - 25.5rem) / 2)',
+        transform: 'translateX(-50%)',
+        maxWidth: 'calc(100vw - 25.5rem - 4rem)',
+      }}
+    >
+      {/* Play/Pause */}
       <button
-        onClick={() => setIsCollapsed(!isCollapsed)}
-        className="w-full px-4 py-2 flex items-center justify-between hover:bg-gray-800/50 transition-colors"
+        onClick={handlePlayPause}
+        className={`w-8 h-8 rounded-full flex items-center justify-center transition-all flex-shrink-0 ${
+          isPlaying
+            ? 'blue-glow-btn'
+            : 'hover:bg-white/60'
+        }`}
+        style={isPlaying ? { background: 'var(--color-soft-blue-btn)', border: '1px solid rgba(59,130,246,0.2)' } : {}}
+        title={isPlaying ? 'Pause' : 'Play'}
       >
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
-            Animation Controls
-          </span>
-          {!isCollapsed && currentAnimation && (
-            <span className="text-xs text-gray-400">• {currentAnimation}</span>
-          )}
-        </div>
-        
-        {isCollapsed ? (
-          <ChevronUp className="w-4 h-4 text-gray-400" />
+        {isPlaying ? (
+          <Pause className="w-3.5 h-3.5 neon-icon" />
         ) : (
-          <ChevronDown className="w-4 h-4 text-gray-400" />
+          <Play className="w-3.5 h-3.5 text-slate-500" />
         )}
       </button>
-      
-      {/* Controls Panel */}
-      {!isCollapsed && (
-        <div className="px-4 py-3 border-t border-gray-800">
-          <div className="flex items-center gap-4">
-            {/* Play/Pause Button */}
-            <button
-              onClick={handlePlayPause}
-              className={`p-2 rounded transition-colors ${
-                isPlaying 
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white' 
-                  : 'bg-gray-700 hover:bg-gray-600 text-gray-200'
-              }`}
-              title={isPlaying ? 'Pause' : 'Play'}
-            >
-              {isPlaying ? (
-                <Pause className="w-4 h-4" />
-              ) : (
-                <Play className="w-4 h-4" />
-              )}
-            </button>
-            
-            {/* Animation Selector */}
-            <div className="flex-1 max-w-xs">
-              <select
-                value={currentAnimation || ''}
-                onChange={(e) => handleAnimationChange(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-800 text-white text-sm rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
-              >
-                {availableAnimations.map(anim => (
-                  <option key={anim} value={anim}>{anim}</option>
-                ))}
-              </select>
-            </div>
-            
-            {/* Speed Control */}
-            <div className="flex items-center gap-3 min-w-[200px]">
-              <span className="text-xs text-gray-500">Speed</span>
-              <input
-                type="range"
-                min="0.1"
-                max="2.0"
-                step="0.1"
-                value={playbackSpeed}
-                onChange={(e) => handleSpeedChange(parseFloat(e.target.value))}
-                className="flex-1"
-              />
-              <span className="text-xs text-gray-400 w-12 text-right">
-                {playbackSpeed.toFixed(1)}x
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
+
+      <Divider />
+
+      {/* Animation label + selector */}
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 flex-shrink-0">Anim</span>
+        <select
+          value={currentAnimation || ''}
+          onChange={(e) => handleAnimationChange(e.target.value)}
+          className="text-xs text-slate-700 bg-transparent border-none outline-none cursor-pointer truncate max-w-[120px]"
+        >
+          {availableAnimations.map(anim => (
+            <option key={anim} value={anim}>{anim}</option>
+          ))}
+        </select>
+      </div>
+
+      <Divider />
+
+      {/* Speed */}
+      <div className="flex items-center gap-2 flex-shrink-0">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Speed</span>
+        <input
+          type="range"
+          min="0.1"
+          max="2.0"
+          step="0.1"
+          value={playbackSpeed}
+          onChange={(e) => handleSpeedChange(parseFloat(e.target.value))}
+          className="w-24"
+        />
+        <span className="text-[11px] text-slate-500 w-8 text-right font-mono">
+          {playbackSpeed.toFixed(1)}×
+        </span>
+      </div>
+
+      {/* Collapse toggle */}
+      <button
+        onClick={() => setIsCollapsed(!isCollapsed)}
+        className="w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-white/60 transition-colors flex-shrink-0 ml-0.5"
+      >
+        {isCollapsed ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+      </button>
     </div>
   )
 }

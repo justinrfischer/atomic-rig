@@ -374,15 +374,15 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         onClose={() => setShowExportGLBModal(false)}
       />
       
-      <nav className="h-14 bg-gray-950 border-b border-gray-800 flex items-center px-4">
-      <div className="flex items-center gap-6">
-        <h1 className="text-xl font-bold text-white">RoboMill</h1>
+      <nav className="fixed top-6 left-6 z-50 glass-pill rounded-full flex items-center gap-1 px-4 h-12">
+      <div className="flex items-center gap-4">
+        <h1 className="text-lg font-bold text-slate-800 pr-2 border-r border-blue-100">RoboMill</h1>
         
         <div className="flex items-center gap-3">
           {/* Quick Load Sidebar Toggle */}
           <button
             onClick={() => setShowSidebar(prev => !prev)}
-            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm"
+            className="text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-1.5 text-sm"
             title="Quick load avatar (Ctrl/Cmd+B)"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -394,7 +394,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           {/* New Avatar Button */}
           <button 
             onClick={handleNewAvatar}
-            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm"
+            className="text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-1.5 text-sm"
             title="Create new avatar (Ctrl/Cmd+N)"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -404,13 +404,13 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           </button>
           
           {/* Divider */}
-          <div className="h-6 w-px bg-gray-700"></div>
+          <div className="h-6 w-px bg-blue-100"></div>
           
           {/* Undo Button */}
           <button 
             onClick={undo}
             disabled={!canUndo}
-            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm disabled:opacity-30 disabled:cursor-not-allowed"
+            className="text-slate-700 hover:text-slate-900 transition-colors flex items-center gap-1.5 text-sm disabled:opacity-30 disabled:cursor-not-allowed"
             title="Undo (Ctrl/Cmd+Z)"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -423,7 +423,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           <button 
             onClick={redo}
             disabled={!canRedo}
-            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm disabled:opacity-30 disabled:cursor-not-allowed"
+            className="text-slate-700 hover:text-slate-900 transition-colors flex items-center gap-1.5 text-sm disabled:opacity-30 disabled:cursor-not-allowed"
             title="Redo (Ctrl/Cmd+Y)"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -436,8 +436,8 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
       
       <div className="ml-auto flex items-center gap-4">
         {/* Avatar Name (Editable) */}
-        <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-800 rounded border border-gray-700">
-          <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="flex items-center gap-2 px-3 py-1.5 bg-white/90 rounded-xl border border-blue-200">
+          <svg className="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
           </svg>
           {isEditingName ? (
@@ -448,13 +448,13 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
               onChange={(e) => setEditedName(e.target.value)}
               onBlur={handleNameBlur}
               onKeyDown={handleNameKeyDown}
-              className="text-sm font-medium text-gray-200 bg-transparent border-none outline-none w-40"
+              className="text-sm font-medium text-slate-700 bg-transparent border-none outline-none w-40"
               maxLength={50}
             />
           ) : (
             <button
               onClick={handleNameClick}
-              className="text-sm font-medium text-gray-200 hover:text-white transition-colors"
+              className="text-sm font-medium text-slate-700 hover:text-slate-900 transition-colors"
               title="Click to rename"
             >
               {avatarName}
@@ -478,7 +478,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         <button 
           onClick={handleSaveToCollection}
           disabled={isSavingToCollection}
-          className="px-3 py-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm rounded transition-colors flex items-center gap-1.5"
+          className="px-3 py-1 blue-glow-btn disabled:opacity-50 disabled:cursor-not-allowed text-sm rounded-full transition-colors flex items-center gap-1.5"
           title="Save to collection (Ctrl/Cmd+S)"
         >
           {isSavingToCollection ? (
@@ -501,7 +501,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         <button 
           onClick={handleImportClick}
           disabled={isImporting}
-          className="px-3 py-1 bg-gray-700 hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm rounded transition-colors flex items-center gap-1.5"
+          className="px-3 py-1 bg-white/60 hover:bg-slate-100 border border-blue-100 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 text-sm rounded-xl transition-colors flex items-center gap-1.5"
           title="Import avatar from JSON file"
         >
           {isImporting ? (
@@ -524,7 +524,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         <button 
           onClick={handleExport}
           disabled={isExporting}
-          className="px-3 py-1 bg-gray-700 hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm rounded transition-colors flex items-center gap-1.5"
+          className="px-3 py-1 bg-white/60 hover:bg-slate-100 border border-blue-100 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 text-sm rounded-xl transition-colors flex items-center gap-1.5"
           title="Export avatar as JSON (Ctrl/Cmd+Shift+S)"
         >
           {isExporting ? (
@@ -546,7 +546,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         </button>
         <button
           onClick={() => setShowExportGLBModal(true)}
-          className="px-3 py-1 bg-indigo-700 hover:bg-indigo-600 text-white text-sm rounded transition-colors flex items-center gap-1.5"
+          className="px-3 py-1 blue-glow-btn text-sm rounded-full flex items-center gap-1.5"
           title="Download avatar as GLB (VRChat, Unity, etc.)"
         >
           <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -561,7 +561,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         {/* Help / Keyboard Shortcuts Button */}
         <button
           onClick={() => setShowShortcutsDialog(true)}
-          className="px-2 py-1 text-gray-400 hover:text-white hover:bg-gray-800 rounded transition-colors"
+          className="px-2 py-1 text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded transition-colors"
           title="Keyboard shortcuts (Ctrl/Cmd+/)"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -572,7 +572,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         {/* Docs Link */}
         <Link 
           href="/docs"
-          className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm px-3 py-1 rounded hover:bg-gray-800"
+          className="text-slate-700 hover:text-slate-900 transition-colors flex items-center gap-1.5 text-sm px-3 py-1 rounded hover:bg-slate-100"
           title="Documentation"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -585,7 +585,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         <SignedIn>
           <Link 
             href="/profile"
-            className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5 text-sm px-3 py-1 rounded hover:bg-gray-800"
+            className="text-slate-700 hover:text-slate-900 transition-colors flex items-center gap-1.5 text-sm px-3 py-1 rounded hover:bg-slate-100"
             title="My Profile"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -596,16 +596,16 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         </SignedIn>
         
         {/* Clerk Authentication */}
-        <div className="ml-2 border-l border-gray-700 pl-2">
+        <div className="ml-2 border-l border-blue-100 pl-2">
           <SignedOut>
             <div className="flex items-center gap-2">
               <SignInButton mode="modal">
-                <button className="px-3 py-1 text-gray-300 hover:text-white text-sm transition-colors">
+                <button className="px-3 py-1 text-slate-600 hover:text-slate-800 text-sm transition-colors">
                   Sign In
                 </button>
               </SignInButton>
               <SignUpButton mode="modal">
-                <button className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded transition-colors">
+                <button className="px-3 py-1 blue-glow-btn text-sm rounded-full transition-colors">
                   Sign Up
                 </button>
               </SignUpButton>

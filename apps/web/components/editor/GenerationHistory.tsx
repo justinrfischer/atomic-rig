@@ -35,14 +35,14 @@ export default function GenerationHistory({
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'completed':
-        return <CheckCircle className="w-3 h-3 text-green-400" />
+        return <CheckCircle className="w-3 h-3 text-emerald-500" />
       case 'processing':
       case 'pending':
-        return <Loader2 className="w-3 h-3 text-blue-400 animate-spin" />
+        return <Loader2 className="w-3 h-3 text-blue-500 animate-spin" />
       case 'failed':
-        return <XCircle className="w-3 h-3 text-red-400" />
+        return <XCircle className="w-3 h-3 text-red-500" />
       default:
-        return <AlertCircle className="w-3 h-3 text-gray-500" />
+        return <AlertCircle className="w-3 h-3 text-slate-400" />
     }
   }
 
@@ -64,7 +64,7 @@ export default function GenerationHistory({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
-        <Loader2 className="w-5 h-5 text-gray-500 animate-spin" />
+        <Loader2 className="w-5 h-5 text-slate-400 animate-spin" />
       </div>
     )
   }
@@ -89,7 +89,7 @@ export default function GenerationHistory({
       {/* New generation button */}
       <button
         onClick={onNewGeneration}
-        className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 rounded-lg border border-blue-500/30 transition-colors"
+        className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm bg-blue-50/80 hover:bg-blue-100/50 text-blue-600 rounded-full border border-blue-200 transition-colors"
       >
         <Plus className="w-4 h-4" />
         New Generation
@@ -102,26 +102,26 @@ export default function GenerationHistory({
             key={job.id}
             onClick={() => job.status === 'completed' && onSelectJob(job)}
             disabled={job.status !== 'completed'}
-            className={`group relative rounded-lg overflow-hidden border transition-colors ${
+            className={`group relative rounded-2xl overflow-hidden border transition-colors ${
               job.status === 'completed'
-                ? 'border-gray-700 hover:border-gray-600 cursor-pointer'
-                : 'border-gray-800 opacity-60 cursor-default'
+                ? 'border-blue-200 hover:border-blue-400 cursor-pointer'
+                : 'border-slate-100 opacity-60 cursor-default'
             }`}
           >
             {/* Thumbnail */}
-            <div className="aspect-square bg-gray-900 relative">
-              {job.thumbnailUrl ? (
-                <img
-                  src={job.thumbnailUrl}
-                  alt={job.modelName || 'Generated model'}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
+              <div className="aspect-square bg-slate-50 relative">
+                {job.thumbnailUrl ? (
+                  <img
+                    src={job.thumbnailUrl}
+                    alt={job.modelName || 'Generated model'}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
                   {job.status === 'processing' || job.status === 'pending' ? (
-                    <Loader2 className="w-5 h-5 text-gray-600 animate-spin" />
+                    <Loader2 className="w-5 h-5 text-slate-300 animate-spin" />
                   ) : (
-                    <AlertCircle className="w-5 h-5 text-gray-700" />
+                    <AlertCircle className="w-5 h-5 text-slate-200" />
                   )}
                 </div>
               )}
@@ -129,12 +129,12 @@ export default function GenerationHistory({
 
             {/* Info */}
             <div className="p-1.5">
-              <p className="text-[10px] text-gray-400 truncate">
+              <p className="text-[10px] text-slate-600 truncate">
                 {job.modelName || 'Untitled'}
               </p>
               <div className="flex items-center gap-1 mt-0.5">
                 {getStatusIcon(job.status)}
-                <span className="text-[9px] text-gray-500">
+                <span className="text-[9px] text-slate-400">
                   {job.createdAt
                     ? formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })
                     : getStatusLabel(job.status)}
@@ -147,14 +147,14 @@ export default function GenerationHistory({
 
       {/* Total count */}
       {total > 20 && (
-        <p className="text-xs text-gray-600 text-center">
+        <p className="text-xs text-slate-400 text-center">
           Showing 20 of {total} generations
         </p>
       )}
 
       {/* Hint */}
-      <p className="text-[10px] text-gray-600 text-center">
-        Click any completed model to preview & place
+      <p className="text-[10px] text-slate-400 text-center">
+        Click any completed model to preview &amp; place
       </p>
     </div>
   )

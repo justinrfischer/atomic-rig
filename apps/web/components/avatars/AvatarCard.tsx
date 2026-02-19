@@ -23,9 +23,9 @@ export function AvatarCard({
   });
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden hover:border-gray-700 transition-all duration-200 hover:shadow-lg hover:shadow-blue-900/20 group">
+    <div className="glass-pill rounded-[1.5rem] overflow-hidden border border-blue-100/40 hover:border-blue-300 transition-all duration-200 hover:shadow-lg hover:shadow-blue-200/40 group">
       {/* Thumbnail */}
-      <div className="aspect-[4/3] bg-gray-800 relative overflow-hidden">
+      <div className="aspect-[4/3] bg-blue-50 relative overflow-hidden">
         {avatar.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -37,7 +37,7 @@ export function AvatarCard({
           <div className="w-full h-full flex items-center justify-center">
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              className="h-16 w-16 text-gray-600"
+              className="h-16 w-16 text-slate-300"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -52,10 +52,10 @@ export function AvatarCard({
           </div>
         )}
         {/* Hover overlay with quick edit button */}
-        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
+        <div className="absolute inset-0 bg-blue-950/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
           <button
             onClick={() => onEdit(avatar.avatarId)}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"
+            className="blue-glow-btn px-6 py-2 rounded-full font-medium"
           >
             Open Editor
           </button>
@@ -68,7 +68,7 @@ export function AvatarCard({
         <h3 className="text-lg font-semibold mb-1 truncate">{avatar.name}</h3>
 
         {/* Metadata */}
-        <div className="flex items-center gap-3 text-sm text-gray-400 mb-4">
+        <div className="flex items-center gap-3 text-sm text-slate-500 mb-4">
           <span className="flex items-center gap-1">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -84,7 +84,7 @@ export function AvatarCard({
             </svg>
             {formattedDate}
           </span>
-          <span className="flex items-center gap-1 bg-gray-800 px-2 py-0.5 rounded">
+          <span className="flex items-center gap-1 bg-blue-50 text-slate-500 px-2 py-0.5 rounded-full">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               className="h-4 w-4"
@@ -101,7 +101,7 @@ export function AvatarCard({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <button
             onClick={() => onEdit(avatar.avatarId)}
-            className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-2 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
+            className="text-slate-600 hover:bg-slate-100 border border-blue-100/40 px-3 py-2 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-1"
             title="Edit avatar"
           >
             <svg
@@ -117,7 +117,7 @@ export function AvatarCard({
 
           <button
             onClick={() => onDuplicate(avatar.avatarId)}
-            className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-2 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
+            className="text-slate-600 hover:bg-slate-100 border border-blue-100/40 px-3 py-2 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-1"
             title="Duplicate avatar"
           >
             <svg
@@ -134,7 +134,7 @@ export function AvatarCard({
 
           <button
             onClick={() => onExport(avatar.avatarId)}
-            className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-2 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
+            className="text-slate-600 hover:bg-slate-100 border border-blue-100/40 px-3 py-2 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-1"
             title="Export as JSON"
           >
             <svg
@@ -154,7 +154,7 @@ export function AvatarCard({
 
           <button
             onClick={() => onDelete(avatar.avatarId)}
-            className="bg-red-900/30 hover:bg-red-900/50 text-red-400 hover:text-red-300 px-3 py-2 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1"
+            className="bg-red-50 hover:bg-red-100 text-red-600 px-3 py-2 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-1"
             title="Delete avatar"
           >
             <svg

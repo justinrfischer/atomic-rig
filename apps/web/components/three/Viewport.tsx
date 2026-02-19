@@ -15,6 +15,15 @@ import { clearSplatCache } from '@/lib/splatLoader'
 import { toast } from 'sonner'
 import { setPlaybackSpeed, getPlaybackSpeed } from '@/lib/animationManager'
 
+// Sets the WebGL clear color to match the light page background
+function SceneClearColor() {
+  const { gl } = useThree()
+  useEffect(() => {
+    gl.setClearColor('#e8eef8', 1)
+  }, [gl])
+  return null
+}
+
 // Helper component to handle focus action from within Canvas
 function FocusHelper({ orbitControlsRef, selectedInstanceId, placedBits }: {
   orbitControlsRef: React.RefObject<OrbitControlsImpl | null>
@@ -493,15 +502,15 @@ export default function Viewport() {
   }), [])
   
   return (
-    <div className="flex-1 bg-gray-950 relative">
+    <div className="w-full h-full bg-[#f8faff] relative">
       {/* Viewport Controls */}
       <div className="absolute top-4 right-4 z-10 flex gap-2">
         <button
           onClick={() => setShowSplatControls(!showSplatControls)}
           className={`px-3 py-1.5 text-sm rounded ${
             showSplatControls 
-              ? 'bg-blue-600 text-white' 
-              : 'bg-gray-700 text-gray-300'
+              ? 'bg-blue-500 text-white' 
+              : 'bg-white/70 text-slate-600 border border-blue-100'
           } hover:opacity-80 transition-opacity`}
           title="Adjust Splat Position"
         >
@@ -511,41 +520,41 @@ export default function Viewport() {
       
       {/* Splat Transform Controls */}
       {showSplatControls && showEnvironment && (
-        <div className="absolute top-16 right-4 z-10 bg-gray-800 rounded-lg p-4 border border-gray-700 w-72">
-          <div className="text-sm font-semibold text-white mb-3">Splat Environment</div>
+        <div className="absolute top-16 right-4 z-10 bg-white/80 backdrop-blur-xl rounded-2xl p-4 border border-blue-100/60 shadow-lg w-72">
+          <div className="text-sm font-semibold text-slate-700 mb-3">Splat Environment</div>
           
           {/* Position Controls */}
           <div className="mb-3">
-            <label className="text-xs text-gray-400 block mb-1">Position</label>
+            <label className="text-xs text-slate-500 block mb-1">Position</label>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="text-xs text-gray-500">X</label>
+                <label className="text-xs text-slate-400">X</label>
                 <input
                   type="number"
                   step="0.1"
                   value={splatPosition[0]}
                   onChange={(e) => setSplatPosition([parseFloat(e.target.value) || 0, splatPosition[1], splatPosition[2]])}
-                  className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                  className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-200 text-slate-700 rounded-lg"
                 />
               </div>
               <div>
-                <label className="text-xs text-gray-500">Y</label>
+                <label className="text-xs text-slate-400">Y</label>
                 <input
                   type="number"
                   step="0.1"
                   value={splatPosition[1]}
                   onChange={(e) => setSplatPosition([splatPosition[0], parseFloat(e.target.value) || 0, splatPosition[2]])}
-                  className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                  className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-200 text-slate-700 rounded-lg"
                 />
               </div>
               <div>
-                <label className="text-xs text-gray-500">Z</label>
+                <label className="text-xs text-slate-400">Z</label>
                 <input
                   type="number"
                   step="0.1"
                   value={splatPosition[2]}
                   onChange={(e) => setSplatPosition([splatPosition[0], splatPosition[1], parseFloat(e.target.value) || 0])}
-                  className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                  className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-200 text-slate-700 rounded-lg"
                 />
               </div>
             </div>
@@ -553,36 +562,36 @@ export default function Viewport() {
           
           {/* Rotation Controls */}
           <div className="mb-3">
-            <label className="text-xs text-gray-400 block mb-1">Rotation (radians)</label>
+            <label className="text-xs text-slate-500 block mb-1">Rotation (radians)</label>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="text-xs text-gray-500">X</label>
+                <label className="text-xs text-slate-400">X</label>
                 <input
                   type="number"
                   step="0.1"
                   value={splatRotation[0].toFixed(2)}
                   onChange={(e) => setSplatRotation([parseFloat(e.target.value) || 0, splatRotation[1], splatRotation[2]])}
-                  className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                  className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-200 text-slate-700 rounded-lg"
                 />
               </div>
               <div>
-                <label className="text-xs text-gray-500">Y</label>
+                <label className="text-xs text-slate-400">Y</label>
                 <input
                   type="number"
                   step="0.1"
                   value={splatRotation[1].toFixed(2)}
                   onChange={(e) => setSplatRotation([splatRotation[0], parseFloat(e.target.value) || 0, splatRotation[2]])}
-                  className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                  className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-200 text-slate-700 rounded-lg"
                 />
               </div>
               <div>
-                <label className="text-xs text-gray-500">Z</label>
+                <label className="text-xs text-slate-400">Z</label>
                 <input
                   type="number"
                   step="0.1"
                   value={splatRotation[2].toFixed(2)}
                   onChange={(e) => setSplatRotation([splatRotation[0], splatRotation[1], parseFloat(e.target.value) || 0])}
-                  className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                  className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-200 text-slate-700 rounded-lg"
                 />
               </div>
             </div>
@@ -590,25 +599,25 @@ export default function Viewport() {
           
           {/* Scale Control */}
           <div className="mb-3">
-            <label className="text-xs text-gray-400 block mb-1">Scale</label>
+            <label className="text-xs text-slate-500 block mb-1">Scale</label>
             <input
               type="number"
               step="0.1"
               value={splatScale}
               onChange={(e) => setSplatScale(parseFloat(e.target.value) || 1)}
-              className="w-full px-2 py-1 text-xs bg-gray-700 text-white rounded"
+              className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-200 text-slate-700 rounded-lg"
             />
           </div>
           
           {/* Visibility Toggle */}
           <div className="mb-3">
-            <label className="text-xs text-gray-400 block mb-1">Visibility</label>
+            <label className="text-xs text-slate-500 block mb-1">Visibility</label>
             <button
               onClick={() => setSplatVisible(!splatVisible)}
-              className={`w-full px-3 py-2 text-sm rounded transition-colors ${
+              className={`w-full px-3 py-2 text-sm rounded-xl transition-colors ${
                 splatVisible
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                  : 'bg-gray-700 hover:bg-gray-600 text-gray-300'
+                  ? 'bg-blue-500 hover:bg-blue-600 text-white'
+                  : 'bg-white/60 hover:bg-slate-100 text-slate-600 border border-blue-100'
               }`}
             >
               {splatVisible ? 'Visible' : 'Hidden'}
@@ -616,7 +625,7 @@ export default function Viewport() {
           </div>
           
           {/* Quick Actions */}
-          <div className="flex gap-2 pt-2 border-t border-gray-700">
+          <div className="flex gap-2 pt-2 border-t border-blue-100">
             <button
               onClick={() => {
                 setSplatPosition([0, 0, 0])
@@ -624,13 +633,13 @@ export default function Viewport() {
                 setSplatScale(1)
                 setSplatVisible(true)
               }}
-              className="flex-1 px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-gray-300 rounded transition-colors"
+              className="flex-1 px-2 py-1 text-xs bg-white/60 hover:bg-slate-100 text-slate-600 border border-blue-100 rounded-lg transition-colors"
             >
               Reset
             </button>
             <button
               onClick={() => setSplatRotation([0, 0, (splatRotation[2] + Math.PI) % (2 * Math.PI)])}
-              className="flex-1 px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-gray-300 rounded transition-colors"
+              className="flex-1 px-2 py-1 text-xs bg-white/60 hover:bg-slate-100 text-slate-600 border border-blue-100 rounded-lg transition-colors"
             >
               Flip 180°
             </button>
@@ -651,7 +660,7 @@ export default function Viewport() {
                   }
                 })
               }}
-              className="flex-1 px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-gray-300 rounded transition-colors"
+              className="flex-1 px-2 py-1 text-xs bg-white/60 hover:bg-slate-100 text-slate-600 border border-blue-100 rounded-lg transition-colors"
             >
               Debug
             </button>
@@ -660,15 +669,15 @@ export default function Viewport() {
       )}
       
       {/* Transform Mode Controls */}
-      <div className="absolute top-4 left-4 z-10 bg-gray-800 rounded-lg p-2 border border-gray-700">
-        <div className="text-xs text-gray-400 mb-2 px-1">Transform Mode</div>
+      <div className="absolute top-24 left-4 z-10 bg-white/80 backdrop-blur-xl rounded-2xl p-2 border border-blue-100/60 shadow-lg">
+        <div className="text-xs text-slate-500 mb-2 px-1">Transform Mode</div>
         <div className="flex gap-1">
           <button
             onClick={() => setTransformMode('translate')}
             className={`px-3 py-1.5 text-sm rounded ${
               transformMode === 'translate'
-                ? 'bg-blue-600 text-white' 
-                : 'bg-gray-700 text-gray-300'
+                ? 'bg-blue-500 text-white' 
+                : 'bg-white/60 text-slate-600 border border-blue-100'
             } hover:opacity-80 transition-opacity`}
             title="Move (W)"
           >
@@ -680,8 +689,8 @@ export default function Viewport() {
             onClick={() => setTransformMode('rotate')}
             className={`px-3 py-1.5 text-sm rounded ${
               transformMode === 'rotate'
-                ? 'bg-blue-600 text-white' 
-                : 'bg-gray-700 text-gray-300'
+                ? 'bg-blue-500 text-white' 
+                : 'bg-white/60 text-slate-600 border border-blue-100'
             } hover:opacity-80 transition-opacity`}
             title="Rotate (E)"
           >
@@ -693,8 +702,8 @@ export default function Viewport() {
             onClick={() => setTransformMode('scale')}
             className={`px-3 py-1.5 text-sm rounded ${
               transformMode === 'scale'
-                ? 'bg-blue-600 text-white' 
-                : 'bg-gray-700 text-gray-300'
+                ? 'bg-blue-500 text-white' 
+                : 'bg-white/60 text-slate-600 border border-blue-100'
             } hover:opacity-80 transition-opacity`}
             title="Scale (R)"
           >
@@ -706,25 +715,25 @@ export default function Viewport() {
       </div>
       
       {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-gray-950 z-20">
+        <div className="absolute inset-0 flex items-center justify-center bg-[#f8faff] z-20">
           <div className="text-center">
             <div className="animate-spin w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full mx-auto mb-4"></div>
-            <p className="text-gray-400 text-sm">Loading 3D Viewport...</p>
+            <p className="text-slate-400 text-sm">Loading 3D Viewport...</p>
           </div>
         </div>
       )}
       
       {contextLost && contextRestoreAttempts > 2 && (
-        <div className="absolute inset-0 flex items-center justify-center bg-gray-950/95 z-30">
-          <div className="text-center p-8 bg-gray-800 rounded-lg border border-gray-700">
-            <svg className="w-16 h-16 text-yellow-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="absolute inset-0 flex items-center justify-center bg-[#f8faff]/95 z-30">
+          <div className="text-center p-8 glass-panel rounded-[2rem] border border-blue-100">
+            <svg className="w-16 h-16 text-amber-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
-            <h3 className="text-xl font-semibold text-white mb-2">Graphics Context Issue</h3>
-            <p className="text-gray-400 mb-4">The 3D viewport needs to be reloaded</p>
+            <h3 className="text-xl font-semibold text-slate-800 mb-2">Graphics Context Issue</h3>
+            <p className="text-slate-500 mb-4">The 3D viewport needs to be reloaded</p>
             <button
               onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors"
+              className="blue-glow-btn px-4 py-2 rounded-full"
             >
               Reload Page
             </button>
@@ -734,8 +743,9 @@ export default function Viewport() {
       
       <div ref={canvasRef} className="w-full h-full">
         <Canvas key={canvasKeyRef.current} {...canvasProps}>
+        <SceneClearColor />
         {/* Lighting */}
-        <ambientLight intensity={0.3} />
+        <ambientLight intensity={0.5} />
         <directionalLight 
           position={[5, 5, 5]} 
           intensity={0.8}
@@ -785,7 +795,18 @@ export default function Viewport() {
           </Suspense>
         ))}
         
-        <Grid args={[10, 10]} />
+        <Grid
+          args={[100, 100]}
+          cellSize={1}
+          cellThickness={0.8}
+          cellColor="#93c5fd"
+          sectionSize={5}
+          sectionThickness={1.5}
+          sectionColor="#60a5fa"
+          fadeDistance={40}
+          fadeStrength={1}
+          infiniteGrid
+        />
         
         {/* Controls */}
         <OrbitControls ref={orbitControlsRef} makeDefault />

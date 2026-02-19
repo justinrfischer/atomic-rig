@@ -1,0 +1,221 @@
+'use client'
+
+import { useState } from 'react'
+import {
+  LayoutGrid,
+  SlidersHorizontal,
+  Network,
+  Sparkles,
+  ChevronRight,
+  Search,
+  X,
+} from 'lucide-react'
+import BitLibrary from '@/components/editor/BitLibrary'
+import SceneOutliner from '@/components/editor/SceneOutliner'
+import PropertiesPanelNew from '@/components/editor/PropertiesPanelNew'
+import ImageTo3DPanel from '@/components/editor/ImageTo3DPanel'
+import { useAvatarStore } from '@/lib/avatarStore'
+
+type PanelTab = 'library' | 'editor' | 'outliner'
+
+interface RightPanelProps {
+  showGeneratePanel: boolean
+  setShowGeneratePanel: (v: boolean) => void
+  onOpenBitUpload: (file?: File) => void
+}
+
+export default function RightPanel({
+  showGeneratePanel,
+  setShowGeneratePanel,
+  onOpenBitUpload,
+}: RightPanelProps) {
+  const [activeTab, setActiveTab] = useState<PanelTab>('library')
+  const [collapsed, setCollapsed] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+
+  const placedBits = useAvatarStore((s) => s.placedBits)
+
+  const tabs: { id: PanelTab; label: string; Icon: typeof LayoutGrid }[] = [
+    { id: 'library',  label: 'Library',  Icon: LayoutGrid },
+    { id: 'editor',   label: 'Editor',   Icon: SlidersHorizontal },
+    { id: 'outliner', label: 'Outliner', Icon: Network },
+  ]
+
+  /* ── Collapsed icon rail ── */
+  if (collapsed) {
+    return (
+      <aside
+        className="fixed right-6 top-24 bottom-6 z-40 flex flex-col items-center py-6 gap-4"
+        style={{
+          width: '3.5rem',
+          background: 'rgba(255,255,255,0.8)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          border: '1px solid rgba(59,130,246,0.35)',
+          boxShadow: '0 4px 20px rgba(59,130,246,0.12)',
+          borderRadius: '1.5rem',
+        }}
+      >
+        <button
+          onClick={() => setCollapsed(false)}
+          className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-blue-50 transition-colors"
+          title="Expand panel"
+        >
+          <ChevronRight className="w-4 h-4 neon-icon" />
+        </button>
+
+        <div className="h-px w-6 bg-blue-200/60 my-1" />
+
+        {tabs.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            onClick={() => {
+              setActiveTab(id)
+              setCollapsed(false)
+              setShowGeneratePanel(false)
+            }}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors rm-tooltip-parent relative ${
+              activeTab === id && !showGeneratePanel
+                ? 'bg-blue-100/80'
+                : 'hover:bg-blue-50'
+            }`}
+            title={label}
+          >
+            <Icon className={`w-4 h-4 ${activeTab === id && !showGeneratePanel ? 'neon-icon' : 'text-slate-400'}`} />
+            <span className="rm-tooltip">{label}</span>
+          </button>
+        ))}
+
+        <button
+          onClick={() => {
+            setCollapsed(false)
+            setShowGeneratePanel(true)
+          }}
+          className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors rm-tooltip-parent relative ${
+            showGeneratePanel ? 'bg-blue-100/80' : 'hover:bg-blue-50'
+          }`}
+          title="Image to 3D"
+        >
+          <Sparkles className={`w-4 h-4 ${showGeneratePanel ? 'neon-icon' : 'text-slate-400'}`} />
+          <span className="rm-tooltip">Image to 3D</span>
+        </button>
+      </aside>
+    )
+  }
+
+  /* ── Expanded panel ── */
+  return (
+    <aside className="fixed right-6 top-24 bottom-6 w-96 z-40 flex flex-col glass-panel rounded-[2.5rem] overflow-hidden">
+
+      {/* ── Tab bar ── */}
+      <div className="px-5 pt-7 pb-4 flex-shrink-0">
+        <div className="flex items-center gap-1 p-1 rounded-2xl border border-blue-100/60 mb-4"
+             style={{ background: 'rgba(219,234,254,0.6)' }}>
+
+          {tabs.map(({ id, label, Icon }) => {
+            const isActive = activeTab === id && !showGeneratePanel
+            return (
+              <button
+                key={id}
+                onClick={() => { setActiveTab(id); setShowGeneratePanel(false) }}
+                className={`flex-1 py-2 px-2 rounded-xl text-[11px] flex items-center justify-center gap-1.5 transition-all duration-200 ${
+                  isActive ? 'tab-active' : 'text-slate-600 hover:text-slate-800'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? 'neon-icon-sm' : ''}`} />
+                <span>{label}</span>
+              </button>
+            )
+          })}
+
+          {/* AI tab */}
+          <button
+            onClick={() => setShowGeneratePanel(!showGeneratePanel)}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 ${
+              showGeneratePanel ? 'tab-active' : 'text-slate-500 hover:text-slate-700'
+            }`}
+            title="Image to 3D"
+          >
+            <Sparkles className={`w-3.5 h-3.5 ${showGeneratePanel ? 'neon-icon-sm' : ''}`} />
+          </button>
+
+          {/* Collapse button */}
+          <button
+            onClick={() => setCollapsed(true)}
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-white/60 transition-colors"
+            title="Collapse panel"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Contextual search (Library + Outliner) */}
+        {!showGeneratePanel && (activeTab === 'library' || activeTab === 'outliner') && (
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+            <input
+              type="text"
+              placeholder={activeTab === 'library' ? 'Search library…' : 'Search outliner…'}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-white/60 border border-blue-100 rounded-2xl pl-10 pr-10 py-2.5 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-blue-300 transition-colors"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* ── Content area ── */}
+      <div className="flex-1 overflow-hidden flex flex-col min-h-0">
+        {showGeneratePanel ? (
+          <ImageTo3DPanel onToggle={() => setShowGeneratePanel(false)} />
+        ) : activeTab === 'library' ? (
+          <BitLibrary
+            externalSearchQuery={searchQuery}
+            onOpenUpload={() => onOpenBitUpload()}
+          />
+        ) : activeTab === 'editor' ? (
+          <PropertiesPanelNew />
+        ) : (
+          <SceneOutliner externalSearchQuery={searchQuery} />
+        )}
+      </div>
+
+      {/* ── Footer ── */}
+      {!showGeneratePanel && (
+        <div
+          className="flex-shrink-0 px-5 py-4 border-t border-blue-100/50"
+          style={{ background: 'rgba(255,255,255,0.4)', backdropFilter: 'blur(12px)' }}
+        >
+          {activeTab === 'library' && (
+            <button
+              onClick={() => onOpenBitUpload()}
+              className="blue-glow-btn w-full py-3.5 rounded-2xl text-[11px] font-bold uppercase tracking-widest text-indigo-deep border border-blue-200/40 flex items-center justify-center gap-2 transition-all"
+              style={{ background: 'var(--color-soft-blue-btn)' }}
+            >
+              <svg className="w-4 h-4 neon-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+              Import Custom Asset
+            </button>
+          )}
+          {activeTab === 'outliner' && (
+            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest px-1"
+                 style={{ color: '#64748b' }}>
+              <span>Scene Objects</span>
+              <span>{placedBits.length} Bits</span>
+            </div>
+          )}
+          {activeTab === 'editor' && null}
+        </div>
+      )}
+    </aside>
+  )
+}

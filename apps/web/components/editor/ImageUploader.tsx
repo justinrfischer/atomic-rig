@@ -99,19 +99,19 @@ export default function ImageUploader({ onImageSelected, onClear, disabled }: Im
   // Show preview if image is selected
   if (preview) {
     return (
-      <div className="relative rounded-lg overflow-hidden border border-gray-700">
+      <div className="relative rounded-2xl overflow-hidden border border-blue-100">
         <img
           src={preview}
           alt="Upload preview"
-          className="w-full aspect-square object-contain bg-gray-900"
+          className="w-full aspect-square object-contain bg-slate-50"
         />
         {!disabled && (
           <button
             onClick={handleClear}
-            className="absolute top-2 right-2 p-1.5 bg-gray-900/80 hover:bg-gray-800 rounded-full transition-colors"
+            className="absolute top-2 right-2 p-1.5 bg-white/80 hover:bg-white rounded-full shadow-sm transition-colors"
             title="Remove image"
           >
-            <X className="w-4 h-4 text-gray-300" />
+            <X className="w-4 h-4 text-slate-500" />
           </button>
         )}
       </div>
@@ -126,26 +126,26 @@ export default function ImageUploader({ onImageSelected, onClear, disabled }: Im
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onClick={() => !disabled && fileInputRef.current?.click()}
-        className={`relative flex flex-col items-center justify-center gap-3 p-6 rounded-lg border-2 border-dashed transition-colors cursor-pointer ${
+        className={`relative flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 border-dashed transition-colors cursor-pointer ${
           disabled
-            ? 'border-gray-800 bg-gray-900/50 cursor-not-allowed opacity-50'
+            ? 'border-slate-200 bg-slate-50/50 cursor-not-allowed opacity-50'
             : isDragOver
-            ? 'border-blue-500 bg-blue-500/10'
-            : 'border-gray-700 bg-gray-900/50 hover:border-gray-600 hover:bg-gray-900'
+            ? 'border-blue-500 bg-blue-100/30'
+            : 'border-blue-200 bg-white/40 hover:border-blue-400 hover:bg-blue-50/30'
         }`}
       >
-        <div className={`p-3 rounded-full ${isDragOver ? 'bg-blue-500/20' : 'bg-gray-800'}`}>
+        <div className={`p-3 rounded-full ${isDragOver ? 'bg-blue-100' : 'bg-slate-100'}`}>
           {isDragOver ? (
-            <Upload className="w-6 h-6 text-blue-400" />
+            <Upload className="w-6 h-6 text-blue-500" />
           ) : (
-            <ImageIcon className="w-6 h-6 text-gray-500" />
+            <ImageIcon className="w-6 h-6 text-slate-300" />
           )}
         </div>
         <div className="text-center">
-          <p className="text-sm text-gray-300">
+          <p className="text-sm text-slate-600">
             {isDragOver ? 'Drop image here' : 'Drop image here or click to browse'}
           </p>
-          <p className="text-xs text-gray-600 mt-1">PNG, JPG · Max 10MB</p>
+          <p className="text-xs text-slate-400 mt-1">PNG, JPG · Max 10MB</p>
         </div>
         <input
           ref={fileInputRef}
@@ -157,7 +157,7 @@ export default function ImageUploader({ onImageSelected, onClear, disabled }: Im
         />
       </div>
       {error && (
-        <p className="text-xs text-red-400 mt-2">{error}</p>
+        <p className="text-xs text-red-600 mt-2">{error}</p>
       )}
     </div>
   )

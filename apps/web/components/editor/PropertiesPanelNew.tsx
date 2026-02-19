@@ -36,21 +36,21 @@ function PropertySection({
   const [isOpen, setIsOpen] = useState(defaultOpen)
   
   return (
-    <div className="border-b border-gray-800">
+    <div className="border-b border-blue-100/50">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-3 py-2 flex items-center justify-between text-sm font-medium text-gray-300 hover:bg-gray-800/50 transition-colors"
+        className="w-full px-5 py-3 flex items-center justify-between text-[11px] font-bold uppercase tracking-widest text-slate-500 hover:bg-blue-50/40 transition-colors"
       >
         <span>{title}</span>
         {isOpen ? (
-          <ChevronDown className="w-4 h-4" />
+          <ChevronDown className="w-3.5 h-3.5" />
         ) : (
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="w-3.5 h-3.5" />
         )}
       </button>
       
       {isOpen && (
-        <div className="px-3 py-3 space-y-3 bg-gray-900/50">
+        <div className="px-5 pb-4 space-y-3">
           {children}
         </div>
       )}
@@ -105,8 +105,8 @@ function NumberInput({
   }
   
   return (
-    <div className="flex items-center justify-between">
-      <label className="text-xs text-gray-500 w-8">{label}</label>
+    <div className="flex items-center justify-between gap-2">
+      <label className="text-[10px] font-bold text-slate-400 w-5 flex-shrink-0">{label}</label>
       <input
         type="text"
         value={inputValue}
@@ -114,7 +114,7 @@ function NumberInput({
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         disabled={disabled}
-        className={`flex-1 ml-2 px-2 py-1 text-sm rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none ${
+        className={`flex-1 px-2 py-1.5 text-xs rounded-xl border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none transition-colors ${
           disabled ? 'opacity-50 cursor-not-allowed' : ''
         }`}
       />
@@ -154,57 +154,35 @@ function ColorPicker({
   
   return (
     <div className="space-y-2">
-      <label className="text-xs text-gray-500">{label}</label>
+      <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{label}</label>
       <div className="flex gap-2 items-center">
         <input
           type="color"
           value={toHex(value)}
           onChange={(e) => onChange(fromHex(e.target.value))}
           disabled={disabled}
-          className={`w-12 h-8 rounded border border-gray-700 cursor-pointer ${
+          className={`w-10 h-8 rounded-xl border border-blue-100 cursor-pointer flex-shrink-0 ${
             disabled ? 'opacity-50 cursor-not-allowed' : ''
           }`}
         />
         <div className="flex gap-1 flex-1">
-          <input
-            type="number"
-            value={value[0].toFixed(2)}
-            onChange={(e) => onChange([parseFloat(e.target.value) || 0, value[1], value[2]])}
-            disabled={disabled}
-            step={0.01}
-            min={0}
-            max={1}
-            placeholder="R"
-            className={`w-full px-2 py-1 text-xs rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none ${
-              disabled ? 'opacity-50 cursor-not-allowed' : ''
-            }`}
-          />
-          <input
-            type="number"
-            value={value[1].toFixed(2)}
-            onChange={(e) => onChange([value[0], parseFloat(e.target.value) || 0, value[2]])}
-            disabled={disabled}
-            step={0.01}
-            min={0}
-            max={1}
-            placeholder="G"
-            className={`w-full px-2 py-1 text-xs rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none ${
-              disabled ? 'opacity-50 cursor-not-allowed' : ''
-            }`}
-          />
-          <input
-            type="number"
-            value={value[2].toFixed(2)}
-            onChange={(e) => onChange([value[0], value[1], parseFloat(e.target.value) || 0])}
-            disabled={disabled}
-            step={0.01}
-            min={0}
-            max={1}
-            placeholder="B"
-            className={`w-full px-2 py-1 text-xs rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none ${
-              disabled ? 'opacity-50 cursor-not-allowed' : ''
-            }`}
-          />
+          {(['R','G','B'] as const).map((ch, i) => (
+            <input key={ch}
+              type="number"
+              value={value[i].toFixed(2)}
+              onChange={(e) => {
+                const next: [number, number, number] = [...value] as [number, number, number]
+                next[i] = parseFloat(e.target.value) || 0
+                onChange(next)
+              }}
+              disabled={disabled}
+              step={0.01} min={0} max={1}
+              placeholder={ch}
+              className={`w-full px-2 py-1.5 text-xs rounded-xl border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none ${
+                disabled ? 'opacity-50 cursor-not-allowed' : ''
+              }`}
+            />
+          ))}
         </div>
       </div>
     </div>
@@ -255,7 +233,7 @@ function TransformProperties({ instance }: { instance: BitInstance }) {
     <PropertySection title="Transform" defaultOpen={true}>
       {/* Translate */}
       <div className="space-y-2">
-        <div className="text-xs font-medium text-gray-400">Translate</div>
+        <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Translate</div>
         <NumberInput
           label="X"
           value={instance.transform.position[0]}
@@ -278,7 +256,7 @@ function TransformProperties({ instance }: { instance: BitInstance }) {
       
       {/* Rotation (in degrees) */}
       <div className="space-y-2">
-        <div className="text-xs font-medium text-gray-400">Rotation</div>
+        <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Rotation</div>
         <NumberInput
           label="X"
           value={radToDeg(instance.transform.rotation[0])}
@@ -301,7 +279,7 @@ function TransformProperties({ instance }: { instance: BitInstance }) {
       
       {/* Scale */}
       <div className="space-y-2">
-        <div className="text-xs font-medium text-gray-400">Scale</div>
+        <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Scale</div>
         <NumberInput
           label="X"
           value={instance.transform.scale[0]}
@@ -359,42 +337,29 @@ function AttachmentProperties({ instance }: { instance: BitInstance }) {
   
   return (
     <PropertySection title="Attachment" defaultOpen={false}>
-      {/* Bit Type (read-only) */}
-      <div className="space-y-2">
-        <label className="text-xs text-gray-500">Bit</label>
-        <input
-          type="text"
-          value={bit?.name || 'Unknown'}
-          disabled
-          className="w-full px-2 py-1.5 text-sm rounded border bg-gray-850 text-gray-400 border-gray-700 cursor-not-allowed"
-        />
+      {/* Bit Type */}
+      <div className="space-y-1.5">
+        <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Bit</label>
+        <input type="text" value={bit?.name || 'Unknown'} disabled
+          className="w-full px-3 py-1.5 text-xs rounded-xl border bg-slate-50 text-slate-400 border-blue-100 cursor-not-allowed" />
       </div>
       
       {/* Bone/Joint */}
-      <div className="space-y-2">
-        <label className="text-xs text-gray-500">Bone</label>
-        <select
-          value={instance.jointId}
-          onChange={(e) => handleBoneChange(e.target.value)}
-          className="w-full px-2 py-1.5 text-sm rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none"
-        >
+      <div className="space-y-1.5">
+        <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Bone</label>
+        <select value={instance.jointId} onChange={(e) => handleBoneChange(e.target.value)}
+          className="w-full px-3 py-1.5 text-xs rounded-xl border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none">
           {boneNames.map((boneName) => (
-            <option key={boneName} value={boneName}>
-              {boneName}
-            </option>
+            <option key={boneName} value={boneName}>{boneName}</option>
           ))}
         </select>
       </div>
       
-      {/* Instance ID (read-only) */}
-      <div className="space-y-2">
-        <label className="text-xs text-gray-500">Instance ID</label>
-        <input
-          type="text"
-          value={instance.id}
-          disabled
-          className="w-full px-2 py-1.5 text-xs rounded border bg-gray-850 text-gray-400 border-gray-700 cursor-not-allowed font-mono"
-        />
+      {/* Instance ID */}
+      <div className="space-y-1.5">
+        <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">ID</label>
+        <input type="text" value={instance.id} disabled
+          className="w-full px-3 py-1.5 text-[10px] rounded-xl border bg-slate-50 text-slate-400 border-blue-100 cursor-not-allowed font-mono" />
       </div>
     </PropertySection>
   )
@@ -414,23 +379,19 @@ function BitActions({ instance }: { instance: BitInstance }) {
   
   return (
     <PropertySection title="Actions" defaultOpen={false}>
-      <div className="space-y-2">
-        <button
-          onClick={() => mirrorBit(instance.id, 'leftToRight', true)}
-          className="w-full px-3 py-2 text-sm rounded bg-gray-800 hover:bg-gray-700 text-white border border-gray-700 transition-colors"
-        >
+      <div className="space-y-2.5">
+        <button onClick={() => mirrorBit(instance.id, 'leftToRight', true)}
+          className="w-full py-2.5 text-xs font-semibold rounded-2xl border border-blue-200/50 text-indigo-700 hover:bg-blue-50 transition-colors"
+          style={{ background: 'rgba(59,130,246,0.08)' }}>
           Mirror Left → Right
         </button>
-        <button
-          onClick={() => mirrorBit(instance.id, 'rightToLeft', true)}
-          className="w-full px-3 py-2 text-sm rounded bg-gray-800 hover:bg-gray-700 text-white border border-gray-700 transition-colors"
-        >
+        <button onClick={() => mirrorBit(instance.id, 'rightToLeft', true)}
+          className="w-full py-2.5 text-xs font-semibold rounded-2xl border border-blue-200/50 text-indigo-700 hover:bg-blue-50 transition-colors"
+          style={{ background: 'rgba(59,130,246,0.08)' }}>
           Mirror Right → Left
         </button>
-        <button
-          onClick={handleRemove}
-          className="w-full px-3 py-2 text-sm rounded bg-red-900/30 hover:bg-red-900/50 text-red-300 border border-red-800 transition-colors"
-        >
+        <button onClick={handleRemove}
+          className="w-full py-2.5 text-xs font-semibold rounded-2xl border border-red-200/60 text-red-500 hover:bg-red-50 transition-colors">
           Remove Bit
         </button>
       </div>
@@ -460,95 +421,51 @@ function AvatarProperties() {
     <div className="space-y-0">
       <PropertySection title="Avatar Info" defaultOpen={true}>
         {/* Avatar Name */}
-        <div className="space-y-2">
-          <label className="text-xs text-gray-500">Name</label>
-          <input
-            type="text"
-            value={avatarName}
-            onChange={(e) => setAvatarName(e.target.value)}
-            className="w-full px-2 py-1.5 text-sm rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none"
-            placeholder="Avatar name"
-          />
+        <div className="space-y-1.5">
+          <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Name</label>
+          <input type="text" value={avatarName} onChange={(e) => setAvatarName(e.target.value)}
+            className="w-full px-3 py-1.5 text-xs rounded-xl border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none"
+            placeholder="Avatar name" />
         </div>
         
         {/* Description */}
-        <div className="space-y-2">
-          <label className="text-xs text-gray-500">Description</label>
-          <textarea
-            value={avatarMetadata.description}
-            onChange={(e) => setAvatarMetadata({ description: e.target.value })}
-            className="w-full px-2 py-1.5 text-sm rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none resize-none"
-            placeholder="Optional description"
-            rows={3}
-          />
+        <div className="space-y-1.5">
+          <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Description</label>
+          <textarea value={avatarMetadata.description} onChange={(e) => setAvatarMetadata({ description: e.target.value })}
+            className="w-full px-3 py-1.5 text-xs rounded-xl border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none resize-none"
+            placeholder="Optional description" rows={3} />
         </div>
         
         {/* Tags */}
-        <div className="space-y-2">
-          <label className="text-xs text-gray-500">Tags</label>
-          <input
-            type="text"
-            value={avatarMetadata.tags.join(', ')}
-            onChange={(e) => setAvatarMetadata({ 
-              tags: e.target.value.split(',').map(t => t.trim()).filter(t => t) 
-            })}
-            className="w-full px-2 py-1.5 text-sm rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none"
-            placeholder="tag1, tag2, tag3"
-          />
+        <div className="space-y-1.5">
+          <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Tags</label>
+          <input type="text" value={avatarMetadata.tags.join(', ')}
+            onChange={(e) => setAvatarMetadata({ tags: e.target.value.split(',').map(t => t.trim()).filter(t => t) })}
+            className="w-full px-3 py-1.5 text-xs rounded-xl border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none"
+            placeholder="tag1, tag2, tag3" />
         </div>
       </PropertySection>
       
       <PropertySection title="Viewport Settings" defaultOpen={true}>
         <div className="space-y-3">
-          {/* Skeleton Toggle */}
-          <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-xs text-gray-400">Show Skeleton</span>
-            <input
-              type="checkbox"
-              checked={showSkeleton}
-              onChange={() => toggleSkeleton()}
-              className="w-4 h-4 rounded bg-gray-800 border-gray-700 text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
-            />
-          </label>
-          
-          {/* Environment Toggle */}
-          <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-xs text-gray-400">Show Environment</span>
-            <input
-              type="checkbox"
-              checked={showEnvironment}
-              onChange={() => toggleEnvironment()}
-              className="w-4 h-4 rounded bg-gray-800 border-gray-700 text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
-            />
-          </label>
-          
-          {/* Joint Handles Toggle */}
-          <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-xs text-gray-400">Show Joint Handles</span>
-            <input
-              type="checkbox"
-              checked={showJointHandles}
-              onChange={() => toggleJointHandles()}
-              className="w-4 h-4 rounded bg-gray-800 border-gray-700 text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
-            />
-          </label>
+          {[['Show Skeleton', showSkeleton, toggleSkeleton], ['Show Environment', showEnvironment, toggleEnvironment], ['Show Joint Handles', showJointHandles, toggleJointHandles]].map(([label, checked, toggle]) => (
+            <label key={label as string} className="flex items-center justify-between cursor-pointer">
+              <span className="text-xs text-slate-500">{label as string}</span>
+              <input type="checkbox" checked={checked as boolean} onChange={toggle as () => void}
+                className="w-4 h-4 rounded border-blue-200 text-blue-600 accent-blue-500 cursor-pointer" />
+            </label>
+          ))}
         </div>
       </PropertySection>
       
       <PropertySection title="Statistics" defaultOpen={false}>
         <div className="space-y-2 text-xs">
-          <div className="flex justify-between text-gray-400">
-            <span>Total Bits:</span>
-            <span className="text-white">{placedBits.length}</span>
-          </div>
-          <div className="flex justify-between text-gray-400">
-            <span>Unique Bit Types:</span>
-            <span className="text-white">{new Set(placedBits.map(b => b.bitId)).size}</span>
-          </div>
-          <div className="flex justify-between text-gray-400">
-            <span>Bones Used:</span>
-            <span className="text-white">{new Set(placedBits.map(b => b.jointId)).size}</span>
-          </div>
+          {[['Total Bits', placedBits.length], ['Unique Bit Types', new Set(placedBits.map(b => b.bitId)).size], ['Bones Used', new Set(placedBits.map(b => b.jointId)).size]].map(([k, v]) => (
+            <div key={k as string} className="flex justify-between">
+              <span className="text-slate-400">{k as string}</span>
+              <span className="font-semibold text-slate-700">{v as number}</span>
+            </div>
+          ))}
         </div>
       </PropertySection>
     </div>
@@ -561,8 +478,7 @@ function AvatarProperties() {
 export default function PropertiesPanelNew() {
   const { 
     selectedInstanceId, 
-    placedBits, 
-    toggleRightProperties,
+    placedBits,
     showSkeleton,
     showEnvironment,
     showJointHandles,
@@ -573,49 +489,30 @@ export default function PropertiesPanelNew() {
   const selectedInstance = placedBits.find(bit => bit.id === selectedInstanceId)
   
   return (
-    <div className="w-80 h-full bg-gray-900 border-l border-gray-800 flex flex-col overflow-hidden">
-      {/* Minimal Header */}
-      <div className="px-3 py-2 border-b border-gray-800 flex-shrink-0 flex items-center justify-between">
-        <div className="text-xs font-medium text-gray-500 uppercase tracking-wide">Properties</div>
-        <button
-          onClick={toggleRightProperties}
-          className="p-1 hover:bg-gray-800 rounded"
-          title="Collapse Properties"
-        >
-          <ChevronDown className="w-4 h-4 text-gray-500" />
-        </button>
-      </div>
-      
+    <div className="h-full flex flex-col overflow-hidden">
       {/* Content */}
       <div className="flex-1 overflow-y-auto">
         {selectedInstance ? (
-          // Bit Properties
           <div>
-            {/* Bit Header */}
-            <div className="px-3 py-3 bg-gray-800/50 border-b border-gray-800">
-              <div className="text-sm font-medium text-white">
+            <div className="px-5 py-3 border-b border-blue-100/50">
+              <div className="text-sm font-semibold text-slate-800">
                 {getBit(selectedInstance.bitId)?.name || 'Unknown Bit'}
               </div>
-              <div className="text-xs text-gray-500 mt-1">
+              <div className="text-[11px] text-slate-400 mt-0.5">
                 {getBone(selectedInstance.jointId)?.name || 'Unknown Bone'}
               </div>
             </div>
-            
-            {/* Properties Sections */}
             <TransformProperties instance={selectedInstance} />
             <MaterialProperties instance={selectedInstance} />
             <AttachmentProperties instance={selectedInstance} />
             <BitActions instance={selectedInstance} />
           </div>
         ) : (
-          // No Bit Selected - Show Avatar Properties
           <div>
-            {/* Avatar Header */}
-            <div className="px-3 py-3 bg-gray-800/50 border-b border-gray-800">
-              <div className="text-sm font-medium text-white">Avatar</div>
-              <div className="text-xs text-gray-500 mt-1">Global properties</div>
+            <div className="px-5 py-3 border-b border-blue-100/50">
+              <div className="text-sm font-semibold text-slate-800">Avatar</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">Global properties</div>
             </div>
-            
             <AvatarProperties />
           </div>
         )}

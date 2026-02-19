@@ -102,12 +102,12 @@ export default function ProceduralMapSlot({
     <div className="mt-1 space-y-1">
       {/* Selector row */}
       <div className="flex items-center gap-2">
-        <label className="text-xs text-gray-500 w-16 shrink-0">{channelLabel}</label>
+        <label className="text-xs text-slate-400 w-16 shrink-0">{channelLabel}</label>
         <select
           value={currentVariant}
           onChange={e => handleVariantChange(e.target.value)}
           disabled={disabled}
-          className="flex-1 px-2 py-1 text-xs rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none"
+          className="flex-1 px-2 py-1 text-xs rounded border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none"
         >
           <option value={NO_MAP_VALUE}>No map</option>
           <optgroup label="Noise">
@@ -127,7 +127,7 @@ export default function ProceduralMapSlot({
           <img
             src={previewUrl}
             alt="map preview"
-            className="w-8 h-8 rounded border border-gray-700 cursor-pointer shrink-0"
+            className="w-8 h-8 rounded border border-blue-100 cursor-pointer shrink-0"
             onClick={() => setIsExpanded(e => !e)}
           />
         )}
@@ -148,10 +148,10 @@ export default function ProceduralMapSlot({
                   className="sr-only"
                 />
                 <span
-                  className="block w-7 h-5 rounded border-2 border-gray-600 hover:border-blue-400 transition-colors shadow-inner"
+                  className="block w-7 h-5 rounded border-2 border-blue-100 hover:border-blue-400 transition-colors shadow-inner"
                   style={{ backgroundColor: hex }}
                 />
-                <span className="text-xs text-gray-500">{def.label}</span>
+                <span className="text-xs text-slate-400">{def.label}</span>
               </label>
             )
           })}
@@ -160,7 +160,7 @@ export default function ProceduralMapSlot({
 
       {/* Expanded params */}
       {map && isExpanded && (
-        <div className="ml-16 space-y-1 pl-2 border-l border-gray-700">
+        <div className="ml-16 space-y-1 pl-2 border-l border-blue-100/60">
           {GENERATOR_PARAMS[map.variant].map(def => {
             if (def.type === 'color') {
               const colorVal = (map.params[def.key as keyof ProceduralMapParams] as [number, number, number] | undefined) ?? (def.default as [number, number, number])
@@ -178,7 +178,7 @@ export default function ProceduralMapSlot({
               const hex = toHex(colorVal)
               return (
                 <div key={def.key} className="flex items-center gap-2">
-                  <label className="text-xs text-gray-500 w-20 shrink-0">{def.label}</label>
+                  <label className="text-xs text-slate-400 w-20 shrink-0">{def.label}</label>
                   <label className="relative block shrink-0 cursor-pointer">
                     <input
                       type="color"
@@ -187,7 +187,7 @@ export default function ProceduralMapSlot({
                       className="sr-only"
                     />
                     <span
-                      className="block w-10 h-7 rounded border-2 border-gray-600 hover:border-blue-400 transition-colors shadow-inner"
+                      className="block w-10 h-7 rounded border-2 border-blue-100 hover:border-blue-400 transition-colors shadow-inner"
                       style={{ backgroundColor: hex }}
                     />
                   </label>
@@ -199,7 +199,7 @@ export default function ProceduralMapSlot({
                       if (/^#[0-9a-fA-F]{6}$/.test(v)) handleParamChange(def.key as keyof ProceduralMapParams, fromHex(v))
                     }}
                     maxLength={7}
-                    className="w-20 px-1.5 py-1 text-xs font-mono rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none tracking-wider"
+                    className="w-20 px-1.5 py-1 text-xs font-mono rounded border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none tracking-wider"
                   />
                 </div>
               )
@@ -208,7 +208,7 @@ export default function ProceduralMapSlot({
             const numVal = (map.params[def.key as keyof ProceduralMapParams] as number | undefined) ?? (def.default as number)
             return (
               <div key={def.key} className="flex items-center gap-2">
-                <label className="text-xs text-gray-500 w-20 shrink-0">{def.label}</label>
+                <label className="text-xs text-slate-400 w-20 shrink-0">{def.label}</label>
                 <input
                   type="range"
                   min={def.min}
@@ -218,14 +218,14 @@ export default function ProceduralMapSlot({
                   onChange={e => handleParamChange(def.key as keyof ProceduralMapParams, parseFloat(e.target.value))}
                   className="flex-1"
                 />
-                <span className="text-xs text-gray-500 w-8 text-right">{numVal.toFixed(def.step < 1 ? 2 : 0)}</span>
+                <span className="text-xs text-slate-400 w-8 text-right">{numVal.toFixed(def.step < 1 ? 2 : 0)}</span>
               </div>
             )
           })}
 
           {/* Resolution selector */}
           <div className="flex items-center gap-2">
-            <label className="text-xs text-gray-500 w-20 shrink-0">Resolution</label>
+            <label className="text-xs text-slate-400 w-20 shrink-0">Resolution</label>
             <select
               value={map.resolution ?? 512}
               onChange={e => onChange({ ...map, resolution: parseInt(e.target.value) as 256 | 512 | 1024 })}

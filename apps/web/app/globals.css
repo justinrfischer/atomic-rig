@@ -1,26 +1,212 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* ─── Design Tokens ─────────────────────────────────────────── */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Brand palette */
+  --color-page-bg: #f8faff;
+  --color-electric-blue: #3b82f6;
+  --color-indigo-deep: #1a1f35;
+  --color-charcoal-blue: #1e2433;
+  --color-soft-blue-btn: rgba(59, 130, 246, 0.15);
+  --color-glass-border: rgba(59, 130, 246, 0.4);
+
+  /* Semantic surface */
+  --color-surface: rgba(255, 255, 255, 0.7);
+  --color-surface-raised: rgba(255, 255, 255, 0.5);
+  --color-border-subtle: rgba(59, 130, 246, 0.15);
+  --color-border-default: rgba(59, 130, 246, 0.3);
+
+  /* Text */
+  --color-text-primary: #1a1f35;
+  --color-text-muted: #64748b;
+  --color-text-faint: #94a3b8;
+
+  /* Status */
+  --color-success: #10b981;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-ai: #3b82f6;
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "Courier New", monospace;
+
+  /* Radius */
+  --radius-panel: 2.5rem;  /* 40px — tall floating panels */
+  --radius-pill:  2rem;    /* 32px — navbar / bottom bar */
+  --radius-card:  2rem;    /* 32px — library bit cards */
+  --radius-input: 0.75rem; /* 12px — inputs, selects */
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* ─── Base ───────────────────────────────────────────────────── */
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-page-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  overflow: hidden;
+}
+
+/* ─── Viewport grid background ──────────────────────────────── */
+.viewport-grid {
+  background-size: 40px 40px;
+  background-image:
+    linear-gradient(to right,  rgba(59, 130, 246, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(59, 130, 246, 0.05) 1px, transparent 1px);
+}
+
+/* ─── Glass panel ────────────────────────────────────────────── */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  box-shadow:
+    0 0 20px rgba(59, 130, 246, 0.08),
+    0 10px 40px rgba(0, 0, 0, 0.08);
+}
+
+/* ─── Glass pill (navbar / bottom bar) ──────────────────────── */
+.glass-pill {
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(255,255,255,0.8) inset;
+}
+
+/* ─── Neon icon ──────────────────────────────────────────────── */
+.neon-icon {
+  color: #3b82f6;
+  filter: drop-shadow(0 0 6px rgba(59, 130, 246, 0.55));
+  transition: filter 0.2s ease;
+}
+.neon-icon-sm {
+  color: #3b82f6;
+  filter: drop-shadow(0 0 4px rgba(59, 130, 246, 0.4));
+}
+.neon-icon-orange {
+  color: #f97316;
+  filter: drop-shadow(0 0 4px rgba(249, 115, 22, 0.4));
+}
+
+/* ─── Blue glow button ───────────────────────────────────────── */
+.blue-glow-btn {
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.15);
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+.blue-glow-btn:hover {
+  box-shadow: 0 0 24px rgba(59, 130, 246, 0.3);
+  transform: translateY(-1px);
+}
+
+/* ─── Active tab style ───────────────────────────────────────── */
+.tab-active {
+  background: #ffffff;
+  color: #1a1f35;
+  font-weight: 700;
+  box-shadow: 0 2px 12px rgba(59, 130, 246, 0.15);
+}
+
+/* ─── Part/bit card preview area ─────────────────────────────── */
+.part-preview {
+  background: radial-gradient(
+    circle at center,
+    rgba(255,255,255,1) 0%,
+    rgba(240,244,255,0.8) 100%
+  );
+  transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.library-item:hover .part-preview {
+  transform: scale(1.04) rotate(1.5deg);
+}
+.inner-shadow-blue {
+  box-shadow: inset 0 2px 12px rgba(59, 130, 246, 0.18);
+}
+
+/* ─── Tree rows (Outliner) ───────────────────────────────────── */
+.tree-row {
+  transition: background-color 0.15s ease;
+  cursor: pointer;
+}
+.tree-row:hover {
+  background-color: rgba(59, 130, 246, 0.06);
+}
+.tree-row.selected {
+  background-color: rgba(59, 130, 246, 0.13);
+}
+.tree-row.multi-selected {
+  background-color: rgba(59, 130, 246, 0.07);
+}
+
+/* ─── Custom scrollbars ──────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(59, 130, 246, 0.2);
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(59, 130, 246, 0.4);
+}
+
+/* ─── Custom range inputs ────────────────────────────────────── */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: rgba(59, 130, 246, 0.18);
+  border-radius: 5px;
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: #3b82f6;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 0 6px rgba(59, 130, 246, 0.4);
+  cursor: pointer;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  background: #3b82f6;
+  border-radius: 50%;
+  border: 2px solid white;
+  cursor: pointer;
+}
+
+/* ─── Tooltip ────────────────────────────────────────────────── */
+.rm-tooltip {
+  visibility: hidden;
+  opacity: 0;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  background: rgba(26, 31, 53, 0.95);
+  backdrop-filter: blur(4px);
+  color: white;
+  border-radius: 8px;
+  font-size: 10px;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+  z-index: 100;
+  pointer-events: none;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  font-family: var(--font-display);
+}
+.rm-tooltip-parent:hover .rm-tooltip {
+  visibility: visible;
+  opacity: 1;
 }

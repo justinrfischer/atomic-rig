@@ -312,15 +312,15 @@ export default function BitUploadModal({
   if (!open) return null
   
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-gray-900 rounded-lg shadow-xl border border-gray-700 w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-blue-950/20 backdrop-blur-sm">
+      <div className="glass-panel rounded-[2rem] w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4 shadow-xl">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-700">
-          <h2 className="text-xl font-semibold text-white">Upload Custom Bit</h2>
+        <div className="flex items-center justify-between p-6 border-b border-blue-100/40">
+          <h2 className="text-base font-semibold text-slate-800">Upload Custom Bit</h2>
           <button
             onClick={onClose}
             disabled={uploading}
-            className="text-gray-400 hover:text-white transition-colors disabled:opacity-50"
+            className="text-slate-400 hover:text-slate-700 transition-colors disabled:opacity-50"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -337,21 +337,21 @@ export default function BitUploadModal({
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
-              className={`border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-colors ${
+              className={`border-2 border-dashed rounded-2xl p-12 text-center cursor-pointer transition-colors ${
                 isDragging
-                  ? 'border-blue-500 bg-blue-500/10'
-                  : 'border-gray-600 hover:border-gray-500 hover:bg-gray-800/50'
+                  ? 'border-blue-500 bg-blue-100/30'
+                  : 'border-blue-200 hover:border-blue-400 hover:bg-blue-50/30'
               }`}
             >
               <div className="flex flex-col items-center space-y-3">
-                <svg className="w-16 h-16 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-16 h-16 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                 </svg>
                 <div>
-                  <p className="text-lg text-white font-medium">Drop .glb file here</p>
-                  <p className="text-sm text-gray-400 mt-1">or click to browse</p>
+                  <p className="text-lg text-slate-700 font-medium">Drop .glb file here</p>
+                  <p className="text-sm text-slate-400 mt-1">or click to browse</p>
                 </div>
-                <p className="text-xs text-gray-500">Maximum file size: 10 MB</p>
+                <p className="text-xs text-slate-400">Maximum file size: 10 MB</p>
               </div>
               <input
                 ref={fileInputRef}
@@ -365,19 +365,19 @@ export default function BitUploadModal({
           
           {/* Selected File */}
           {file && !uploading && (
-            <div className="flex items-center justify-between p-4 bg-gray-800 rounded-lg border border-gray-700">
+            <div className="flex items-center justify-between p-4 bg-blue-50/60 rounded-2xl border border-blue-100">
               <div className="flex items-center space-x-3">
                 <svg className="w-8 h-8 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
                 <div>
-                  <p className="text-white font-medium">{file.name}</p>
-                  <p className="text-sm text-gray-400">{(file.size / (1024 * 1024)).toFixed(2)} MB</p>
+                  <p className="text-slate-800 font-medium">{file.name}</p>
+                  <p className="text-sm text-slate-500">{(file.size / (1024 * 1024)).toFixed(2)} MB</p>
                 </div>
               </div>
               <button
                 onClick={() => setFile(null)}
-                className="text-gray-400 hover:text-red-500 transition-colors"
+                className="text-slate-400 hover:text-red-500 transition-colors"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -391,41 +391,41 @@ export default function BitUploadModal({
             <div className="space-y-4">
               {/* Name */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-slate-600 mb-2">
                   Name <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   value={formData.name}
                   onChange={(e) => handleInputChange('name', e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-800 text-white rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
+                  className="w-full px-3 py-2 bg-white/60 border border-blue-200 text-slate-800 rounded-xl focus:border-blue-400 focus:outline-none"
                   placeholder="e.g., Heavy Armor Chest Plate"
                 />
               </div>
               
               {/* Description */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-slate-600 mb-2">
                   Description
                 </label>
                 <textarea
                   value={formData.description}
                   onChange={(e) => handleInputChange('description', e.target.value)}
                   rows={3}
-                  className="w-full px-3 py-2 bg-gray-800 text-white rounded border border-gray-700 focus:border-blue-500 focus:outline-none resize-none"
+                  className="w-full px-3 py-2 bg-white/60 border border-blue-200 text-slate-800 rounded-xl focus:border-blue-400 focus:outline-none resize-none"
                   placeholder="Optional description of this bit..."
                 />
               </div>
               
               {/* Category */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-slate-600 mb-2">
                   Category <span className="text-red-500">*</span>
                 </label>
                 <select
                   value={formData.category}
                   onChange={(e) => handleInputChange('category', e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-800 text-white rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
+                  className="w-full px-3 py-2 bg-white/60 border border-blue-200 text-slate-800 rounded-xl focus:border-blue-400 focus:outline-none"
                 >
                   {CATEGORIES.map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
@@ -436,14 +436,14 @@ export default function BitUploadModal({
               {/* Custom Category (if Other selected) */}
               {formData.category === 'Other' && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                  <label className="block text-sm font-medium text-slate-600 mb-2">
                     Custom Category <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={formData.customCategory}
                     onChange={(e) => handleInputChange('customCategory', e.target.value)}
-                    className="w-full px-3 py-2 bg-gray-800 text-white rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
+                    className="w-full px-3 py-2 bg-white/60 border border-blue-200 text-slate-800 rounded-xl focus:border-blue-400 focus:outline-none"
                     placeholder="e.g., Jetpacks, Wings, etc."
                   />
                 </div>
@@ -451,27 +451,27 @@ export default function BitUploadModal({
               
               {/* Tags */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-slate-600 mb-2">
                   Tags
                 </label>
                 <input
                   type="text"
                   value={formData.tags}
                   onChange={(e) => handleInputChange('tags', e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-800 text-white rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
+                  className="w-full px-3 py-2 bg-white/60 border border-blue-200 text-slate-800 rounded-xl focus:border-blue-400 focus:outline-none"
                   placeholder="sci-fi, armor, weapon (comma-separated)"
                 />
               </div>
               
               {/* Preferred Joint Types */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-3">
+                <label className="block text-sm font-medium text-slate-600 mb-3">
                   Preferred Joint Types
                 </label>
-                <div className="space-y-3 max-h-64 overflow-y-auto bg-gray-800 rounded border border-gray-700 p-4">
+                <div className="space-y-3 max-h-64 overflow-y-auto bg-blue-50/40 rounded-2xl border border-blue-100 p-4">
                   {Object.entries(JOINT_TYPES_GROUPED).map(([group, joints]) => (
                     <div key={group}>
-                      <p className="text-xs font-semibold text-gray-400 uppercase mb-2">{group}</p>
+                      <p className="text-xs font-semibold text-slate-500 uppercase mb-2">{group}</p>
                       <div className="grid grid-cols-2 gap-2">
                         {joints.map(joint => (
                           <label key={joint} className="flex items-center space-x-2 cursor-pointer">
@@ -479,9 +479,9 @@ export default function BitUploadModal({
                               type="checkbox"
                               checked={formData.preferredJointTypes.includes(joint)}
                               onChange={() => toggleJointType(joint)}
-                              className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
+                              className="w-4 h-4 text-blue-600 bg-white border-blue-300 rounded focus:ring-blue-400"
                             />
-                            <span className="text-sm text-gray-300">{joint}</span>
+                            <span className="text-sm text-slate-700">{joint}</span>
                           </label>
                         ))}
                       </div>
@@ -496,16 +496,16 @@ export default function BitUploadModal({
           {uploading && (
             <div className="space-y-4">
               <div className="space-y-2">
-                <div className="w-full bg-gray-800 rounded-full h-3 overflow-hidden">
+                <div className="w-full bg-blue-100/60 rounded-full h-3 overflow-hidden">
                   <div
                     className="bg-blue-500 h-full transition-all duration-300 ease-out"
                     style={{ width: `${progress}%` }}
                   />
                 </div>
-                <p className="text-center text-sm text-gray-300">
+                <p className="text-center text-sm text-slate-600">
                   {statusMessage}
                 </p>
-                <p className="text-center text-xs text-gray-500">
+                <p className="text-center text-xs text-slate-400">
                   {Math.round(progress)}% complete
                 </p>
               </div>
@@ -514,18 +514,18 @@ export default function BitUploadModal({
         </div>
         
         {/* Footer */}
-        <div className="flex items-center justify-end space-x-3 p-6 border-t border-gray-700">
+        <div className="flex items-center justify-end space-x-3 p-6 border-t border-blue-100/40">
           <button
             onClick={onClose}
             disabled={uploading}
-            className="px-4 py-2 text-gray-300 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 text-sm text-slate-600 hover:text-slate-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Cancel
           </button>
           <button
             onClick={handleUpload}
             disabled={!file || uploading || !formData.name.trim()}
-            className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+            className="blue-glow-btn px-6 py-2 rounded-full text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {uploading ? 'Uploading...' : 'Upload'}
           </button>

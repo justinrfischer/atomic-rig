@@ -76,28 +76,28 @@ function ContextMenu({
       <>
         <div className="fixed inset-0 z-40" onClick={onClose} />
         <div
-          className="fixed z-50 bg-gray-800 border border-gray-700 rounded shadow-lg py-1 min-w-[180px]"
-          style={{ left: x, top: y }}
+          className="fixed z-50 rounded-2xl shadow-lg py-2 min-w-[180px]"
+          style={{ left: x, top: y, background: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', border: '1px solid rgba(59,130,246,0.25)', boxShadow: '0 8px 30px rgba(59,130,246,0.12)' }}
         >
           <button
             onClick={() => handleAction(() => selectBitsByBoneSubtree(objectId))}
-            className="w-full px-3 py-1.5 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+            className="w-full px-4 py-2 text-left text-xs text-slate-700 hover:bg-blue-50/60 flex items-center gap-2 transition-colors"
           >
-            <Box className="w-4 h-4" />
+            <Box className="w-3.5 h-3.5 neon-icon-sm" />
             Select Subtree Bits
           </button>
           
           {onSaveSubtreeAsCollection && (
             <>
-              <div className="h-px bg-gray-700 my-1" />
+              <div className="h-px bg-blue-100/60 my-1 mx-3" />
               <button
                 onClick={() => {
                   onSaveSubtreeAsCollection(objectId)
                   onClose()
                 }}
-                className="w-full px-3 py-1.5 text-left text-sm text-green-400 hover:bg-gray-700 flex items-center gap-2"
+                className="w-full px-4 py-2 text-left text-xs text-emerald-600 hover:bg-blue-50/60 flex items-center gap-2 transition-colors"
               >
-                <Copy className="w-4 h-4" />
+                <Copy className="w-3.5 h-3.5" />
                 Save as Collection
               </button>
             </>
@@ -119,52 +119,52 @@ function ContextMenu({
       />
       
       <div
-        className="fixed z-50 bg-gray-800 border border-gray-700 rounded shadow-lg py-1 min-w-[160px]"
-        style={{ left: x, top: y }}
+        className="fixed z-50 rounded-2xl shadow-lg py-2 min-w-[160px]"
+        style={{ left: x, top: y, background: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', border: '1px solid rgba(59,130,246,0.25)', boxShadow: '0 8px 30px rgba(59,130,246,0.12)' }}
       >
         <button
           onClick={() => handleAction(() => toggleObjectVisibility(objectId))}
-          className="w-full px-3 py-1.5 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+          className="w-full px-4 py-2 text-left text-xs text-slate-700 hover:bg-blue-50/60 flex items-center gap-2 transition-colors"
         >
-          {isHidden ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+          {isHidden ? <Eye className="w-3.5 h-3.5 neon-icon-sm" /> : <EyeOff className="w-3.5 h-3.5 neon-icon-sm" />}
           {isHidden ? 'Show' : 'Hide'}
         </button>
         
         <button
           onClick={() => handleAction(() => toggleObjectLock(objectId))}
-          className="w-full px-3 py-1.5 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+          className="w-full px-4 py-2 text-left text-xs text-slate-700 hover:bg-blue-50/60 flex items-center gap-2 transition-colors"
         >
-          {isLocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+          {isLocked ? <Unlock className="w-3.5 h-3.5 neon-icon-sm" /> : <Lock className="w-3.5 h-3.5 neon-icon-sm" />}
           {isLocked ? 'Unlock' : 'Lock'}
         </button>
         
-        <div className="h-px bg-gray-700 my-1" />
+        <div className="h-px bg-blue-100/60 my-1 mx-3" />
         
         <button
           onClick={handleDuplicate}
-          className="w-full px-3 py-1.5 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+          className="w-full px-4 py-2 text-left text-xs text-slate-700 hover:bg-blue-50/60 flex items-center gap-2 transition-colors"
         >
-          <Copy className="w-4 h-4" />
+          <Copy className="w-3.5 h-3.5 neon-icon-sm" />
           Duplicate
         </button>
         
         <button
           onClick={() => handleAction(() => mirrorBit(objectId, 'leftToRight', true))}
-          className="w-full px-3 py-1.5 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+          className="w-full px-4 py-2 text-left text-xs text-slate-700 hover:bg-blue-50/60 flex items-center gap-2 transition-colors"
         >
-          <Repeat className="w-4 h-4" />
+          <Repeat className="w-3.5 h-3.5 neon-icon-sm" />
           Mirror L to R
         </button>
         
         <button
           onClick={() => handleAction(() => mirrorBit(objectId, 'rightToLeft', true))}
-          className="w-full px-3 py-1.5 text-left text-sm text-gray-300 hover:bg-gray-700 flex items-center gap-2"
+          className="w-full px-4 py-2 text-left text-xs text-slate-700 hover:bg-blue-50/60 flex items-center gap-2 transition-colors"
         >
-          <Repeat className="w-4 h-4" />
+          <Repeat className="w-3.5 h-3.5 neon-icon-sm" />
           Mirror R to L
         </button>
         
-        <div className="h-px bg-gray-700 my-1" />
+        <div className="h-px bg-blue-100/60 my-1 mx-3" />
         
         <button
           onClick={() => handleAction(() => {
@@ -172,9 +172,9 @@ function ContextMenu({
               removeBit(objectId)
             }
           })}
-          className="w-full px-3 py-1.5 text-left text-sm text-red-400 hover:bg-gray-700 flex items-center gap-2"
+          className="w-full px-4 py-2 text-left text-xs text-red-500 hover:bg-red-50/60 flex items-center gap-2 transition-colors"
         >
-          <Trash2 className="w-4 h-4" />
+          <Trash2 className="w-3.5 h-3.5" />
           Delete
         </button>
       </div>
@@ -236,12 +236,12 @@ function TreeNode({
   return (
     <div>
       <div
-        className={`flex items-center gap-1 px-2 py-1 hover:bg-gray-800/50 cursor-pointer group ${
-          isSelected ? SELECTION_CONFIG.outliner.primaryBg + ' ' + SELECTION_CONFIG.outliner.primaryHover : ''
+        className={`tree-row flex items-center gap-1 px-2 py-1.5 cursor-pointer group ${
+          isSelected ? 'selected' : ''
         } ${
-          isMultiSelected && !isSelected ? SELECTION_CONFIG.outliner.secondaryBg + ' ' + SELECTION_CONFIG.outliner.secondaryHover : ''
+          isMultiSelected && !isSelected ? 'multi-selected' : ''
         } ${
-          isDragOver ? 'bg-green-600/30 outline outline-1 outline-green-500/50' : ''
+          isDragOver ? '!bg-blue-100/80 outline outline-1 outline-blue-400/50' : ''
         }`}
         style={{ paddingLeft: `${level * 16 + 8}px` }}
         onClick={(e) => onSelect(e)}
@@ -261,25 +261,25 @@ function TreeNode({
               className="hover:bg-gray-700 rounded"
             >
               {isExpanded ? (
-                <ChevronDown className="w-3 h-3 text-gray-400" />
+                <ChevronDown className="w-3 h-3 text-slate-400" />
               ) : (
-                <ChevronRight className="w-3 h-3 text-gray-400" />
+                <ChevronRight className="w-3 h-3 text-slate-400" />
               )}
             </button>
           )}
         </div>
         
         {/* Icon */}
-        <Icon className={`w-4 h-4 ${
-          type === 'bit' ? 'text-orange-400' :
-          type === 'bone' ? 'text-blue-400' :
-          type === 'avatar' ? 'text-green-400' :
-          'text-gray-400'
+        <Icon className={`w-3.5 h-3.5 ${
+          type === 'bit' ? 'neon-icon-orange' :
+          type === 'bone' ? 'neon-icon-sm' :
+          type === 'avatar' ? 'text-emerald-500' :
+          'text-slate-400'
         }`} />
         
         {/* Label */}
-        <span className={`flex-1 text-sm ${
-          isHidden ? 'text-gray-600 line-through' : 'text-gray-300'
+        <span className={`flex-1 text-xs font-medium ${
+          isHidden ? 'text-slate-300 line-through' : 'text-slate-700'
         }`}>
           {label}
         </span>
@@ -291,13 +291,13 @@ function TreeNode({
               e.stopPropagation()
               toggleObjectVisibility(id)
             }}
-            className="p-0.5 hover:bg-gray-700 rounded"
+            className="p-0.5 hover:bg-blue-50 rounded"
             title={isHidden ? 'Show' : 'Hide'}
           >
             {isHidden ? (
-              <EyeOff className="w-3 h-3 text-gray-500" />
+              <EyeOff className="w-3 h-3 text-slate-400" />
             ) : (
-              <Eye className="w-3 h-3 text-gray-400" />
+              <Eye className="w-3 h-3 text-slate-400" />
             )}
           </button>
           
@@ -306,13 +306,13 @@ function TreeNode({
               e.stopPropagation()
               toggleObjectLock(id)
             }}
-            className="p-0.5 hover:bg-gray-700 rounded"
+            className="p-0.5 hover:bg-blue-50 rounded"
             title={isLocked ? 'Unlock' : 'Lock'}
           >
             {isLocked ? (
-              <Lock className="w-3 h-3 text-orange-400" />
+              <Lock className="w-3 h-3 neon-icon-orange" />
             ) : (
-              <Unlock className="w-3 h-3 text-gray-400" />
+              <Unlock className="w-3 h-3 text-slate-400" />
             )}
           </button>
         </div>
@@ -327,7 +327,11 @@ function TreeNode({
 /**
  * Scene Outliner Component
  */
-export default function SceneOutliner() {
+interface SceneOutlinerProps {
+  externalSearchQuery?: string
+}
+
+export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProps = {}) {
   const {
     placedBits,
     avatarName,
@@ -342,7 +346,8 @@ export default function SceneOutliner() {
     selectedInstanceIds
   } = useAvatarStore()
   
-  const [searchQuery, setSearchQuery] = useState('')
+  const [internalSearchQuery, setInternalSearchQuery] = useState('')
+  const searchQuery = externalSearchQuery ?? internalSearchQuery
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(
     new Set(['scene', 'avatar'])
   )
@@ -515,22 +520,19 @@ export default function SceneOutliner() {
   }
   
   return (
-    <div className="h-full bg-gray-900 border-b border-gray-800 flex flex-col">
+    <div className="h-full flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="px-3 py-2 border-b border-gray-800 flex items-center justify-between flex-shrink-0">
-        <div className="text-xs font-medium text-gray-500 uppercase tracking-wide">
-          Outliner
-        </div>
-        
-        <div className="flex items-center gap-2">
+      <div className="px-5 py-2 flex items-center justify-between flex-shrink-0">
+        <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: '#94a3b8' }}>Scene</span>
+        <div className="flex items-center gap-1">
           {/* View Mode Toggle */}
           <div className="flex gap-1">
             <button
               onClick={() => setOutlinerViewMode('flat')}
-              className={`px-2 py-1 text-xs rounded ${
+              className={`w-7 h-7 rounded-xl flex items-center justify-center transition-colors ${
                 outlinerViewMode === 'flat'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                  ? 'bg-blue-100/80 text-blue-600'
+                  : 'text-slate-400 hover:bg-blue-50'
               }`}
               title="Flat view"
             >
@@ -538,10 +540,10 @@ export default function SceneOutliner() {
             </button>
             <button
               onClick={() => setOutlinerViewMode('hierarchy')}
-              className={`px-2 py-1 text-xs rounded ${
+              className={`w-7 h-7 rounded-xl flex items-center justify-center transition-colors ${
                 outlinerViewMode === 'hierarchy'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                  ? 'bg-blue-100/80 text-blue-600'
+                  : 'text-slate-400 hover:bg-blue-50'
               }`}
               title="Hierarchy view"
             >
@@ -552,27 +554,29 @@ export default function SceneOutliner() {
           {/* Collapse Button */}
           <button
             onClick={toggleRightOutliner}
-            className="p-1 hover:bg-gray-800 rounded"
+            className="w-7 h-7 rounded-xl flex items-center justify-center text-slate-400 hover:bg-blue-50 transition-colors"
             title="Collapse Outliner"
           >
-            <ChevronUp className="w-4 h-4 text-gray-500" />
+            <ChevronUp className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
       
       {/* Search */}
+      {!externalSearchQuery && (
       <div className="px-3 py-2 border-b border-gray-800 flex-shrink-0">
         <div className="relative">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-500" />
           <input
             type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            value={internalSearchQuery}
+            onChange={(e) => setInternalSearchQuery(e.target.value)}
             placeholder="Search..."
             className="w-full pl-7 pr-2 py-1 text-xs bg-gray-800 text-white rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
           />
         </div>
       </div>
+      )}
       
       {/* Tree */}
       <div className="flex-1 overflow-y-auto">
@@ -656,8 +660,8 @@ export default function SceneOutliner() {
       </div>
       
       {/* Stats Footer */}
-      <div className="px-3 py-2 border-t border-gray-800 text-xs text-gray-500 flex-shrink-0">
-        {placedBits.length} bits • {boneNames.length} bones
+      <div className="px-5 py-2.5 border-t border-blue-100/50 text-[10px] font-bold uppercase tracking-widest flex-shrink-0" style={{ color: '#94a3b8' }}>
+        {placedBits.length} bits · {boneNames.length} bones
       </div>
       
       {/* Context Menu */}

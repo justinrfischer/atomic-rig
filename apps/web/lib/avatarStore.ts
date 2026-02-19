@@ -134,6 +134,8 @@ interface AvatarStore {
   updateBitPosition: (instanceId: string, position: [number, number, number]) => void
   updateBitScale: (instanceId: string, scale: [number, number, number]) => void
   updateBitRotation: (instanceId: string, rotation: [number, number, number]) => void
+  /** Batch update position+rotation+scale in a single store write (prevents 3× re-renders per drag frame). */
+  updateBitTransform: (instanceId: string, position: [number, number, number], rotation: [number, number, number], scale: [number, number, number]) => void
   
   // Actions - Avatar Management (NEW for Phase 2)
   setAvatarName: (name: string) => void
@@ -545,6 +547,16 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       placedBits: afterState,
       isDirty: true
     })
+  },
+
+  updateBitTransform: (instanceId, position, rotation, scale) => {
+    const beforeState = get().placedBits
+    const afterState = beforeState.map(bit =>
+      bit.id === instanceId
+        ? { ...bit, transform: { position, rotation, scale }, isDirty: false }
+        : bit
+    )
+    set({ placedBits: afterState, isDirty: true })
   },
   
   // Avatar Management Actions

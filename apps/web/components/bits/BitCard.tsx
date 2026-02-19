@@ -9,9 +9,9 @@ interface BitCardProps {
 
 export function BitCard({ bit, onDelete }: BitCardProps) {
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden hover:border-gray-700 transition-all duration-200 hover:shadow-lg hover:shadow-blue-900/20 group">
+    <div className="glass-pill rounded-[1.5rem] overflow-hidden border border-blue-100/40 hover:border-blue-300 transition-all duration-200 hover:shadow-lg hover:shadow-blue-200/40 group">
       {/* Thumbnail */}
-      <div className="aspect-square bg-gray-800 relative overflow-hidden">
+      <div className="aspect-square bg-blue-50 relative overflow-hidden">
         {bit.thumbnailPath ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -23,7 +23,7 @@ export function BitCard({ bit, onDelete }: BitCardProps) {
           <div className="w-full h-full flex items-center justify-center">
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              className="h-16 w-16 text-gray-600"
+              className="h-16 w-16 text-slate-300"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -46,11 +46,11 @@ export function BitCard({ bit, onDelete }: BitCardProps) {
 
         {/* Category & Tags */}
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className="text-xs bg-gray-800 px-2 py-1 rounded text-gray-300 capitalize">
+          <span className="text-xs bg-blue-100/70 text-blue-700 px-2 py-1 rounded-full capitalize">
             {bit.category}
           </span>
           {bit.tags && bit.tags.length > 0 && (
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-slate-400">
               {bit.tags.slice(0, 2).join(", ")}
               {bit.tags.length > 2 && ` +${bit.tags.length - 2}`}
             </span>
@@ -59,14 +59,14 @@ export function BitCard({ bit, onDelete }: BitCardProps) {
 
         {/* Description */}
         {bit.description && (
-          <p className="text-sm text-gray-400 mb-4 line-clamp-2">
+          <p className="text-sm text-slate-500 mb-4 line-clamp-2">
             {bit.description}
           </p>
         )}
 
         {/* Metadata */}
         {bit.vertexCount && (
-          <div className="text-xs text-gray-500 mb-4">
+          <div className="text-xs text-slate-400 mb-4">
             {bit.vertexCount.toLocaleString()} vertices
           </div>
         )}
@@ -74,7 +74,7 @@ export function BitCard({ bit, onDelete }: BitCardProps) {
         {/* Action button */}
         <button
           onClick={() => onDelete(bit.id)}
-          className="w-full px-3 py-2 bg-red-600/10 hover:bg-red-600/20 text-red-400 text-sm rounded transition-colors flex items-center justify-center gap-2"
+          className="w-full px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm rounded-xl transition-colors flex items-center justify-center gap-2"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"

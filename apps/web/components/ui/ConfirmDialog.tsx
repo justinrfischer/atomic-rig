@@ -30,17 +30,17 @@ export function ConfirmDialog({
   if (!isOpen) return null
   
   const confirmButtonClass = confirmVariant === 'danger'
-    ? 'bg-red-600 hover:bg-red-700'
-    : 'bg-blue-600 hover:bg-blue-700'
+    ? 'bg-red-500 hover:bg-red-600 text-white'
+    : 'blue-glow-btn'
   
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl max-w-md w-full mx-4 p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-blue-950/20 backdrop-blur-sm">
+      <div className="glass-panel rounded-[2rem] max-w-md w-full mx-4 p-6 shadow-xl">
         {/* Header */}
         <div className="flex items-start gap-3 mb-4">
-          <div className="flex-shrink-0 w-10 h-10 bg-yellow-500/20 rounded-full flex items-center justify-center">
+          <div className="flex-shrink-0 w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
             <svg 
-              className="w-5 h-5 text-yellow-400" 
+              className="w-5 h-5 text-yellow-500" 
               fill="none" 
               stroke="currentColor" 
               viewBox="0 0 24 24"
@@ -54,10 +54,10 @@ export function ConfirmDialog({
             </svg>
           </div>
           <div className="flex-1">
-            <h2 className="text-xl font-semibold text-white">
+            <h2 className="text-base font-semibold text-slate-800">
               {title}
             </h2>
-            <p className="text-sm text-zinc-400 mt-2">
+            <p className="text-sm text-slate-500 mt-2">
               {message}
             </p>
           </div>
@@ -67,13 +67,13 @@ export function ConfirmDialog({
         <div className="flex gap-3 mt-6">
           <button
             onClick={onCancel}
-            className="flex-1 bg-zinc-800 hover:bg-zinc-700 text-white font-medium px-4 py-2.5 rounded-md transition-colors"
+            className="flex-1 px-4 py-2 rounded-full text-sm text-slate-600 hover:bg-slate-100 transition-colors"
           >
             {cancelText}
           </button>
           <button
             onClick={onConfirm}
-            className={`flex-1 ${confirmButtonClass} text-white font-medium px-4 py-2.5 rounded-md transition-colors`}
+            className={`flex-1 ${confirmButtonClass} px-4 py-2 rounded-full text-sm font-medium transition-colors`}
           >
             {confirmText}
           </button>

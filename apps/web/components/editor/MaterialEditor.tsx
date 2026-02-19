@@ -9,6 +9,7 @@ import type {
   RGBColor,
   ProceduralMap,
 } from '@/lib/materialTypes'
+import { defaultChannels } from '@/lib/materialTypes'
 import MaterialChannelRow from './MaterialChannelRow'
 import ProceduralMapSlot from './ProceduralMapSlot'
 
@@ -41,7 +42,7 @@ function ColorPicker({
 
   return (
     <div className="space-y-1">
-      {label && <label className="text-xs text-gray-500">{label}</label>}
+      {label && <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{label}</label>}
       <div className="flex items-center gap-2">
         {/* Large dominant swatch */}
         <label className={`relative block shrink-0 cursor-pointer ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
@@ -53,7 +54,7 @@ function ColorPicker({
             className="sr-only"
           />
           <span
-            className="block w-12 h-10 rounded-md border-2 border-gray-600 hover:border-blue-400 transition-colors shadow-inner"
+            className="block w-12 h-10 rounded-xl border-2 border-blue-100 hover:border-blue-400 transition-colors shadow-inner"
             style={{ backgroundColor: hex }}
           />
         </label>
@@ -67,7 +68,7 @@ function ColorPicker({
           }}
           disabled={disabled}
           maxLength={7}
-          className={`w-24 px-2 py-1.5 text-xs font-mono rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none tracking-wider ${disabled ? 'opacity-50' : ''}`}
+          className={`w-24 px-2 py-1.5 text-xs font-mono rounded-xl border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none tracking-wider ${disabled ? 'opacity-50' : ''}`}
         />
       </div>
     </div>
@@ -87,15 +88,15 @@ function SubSection({
 }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
-    <div className="border-b border-gray-800/60">
+    <div className="border-b border-blue-100/40">
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-full px-2 py-1.5 flex items-center gap-1.5 text-xs font-semibold text-gray-400 hover:text-gray-300 uppercase tracking-wide transition-colors"
+        className="w-full px-4 py-2 flex items-center gap-1.5 text-[10px] font-bold text-slate-400 hover:text-slate-600 uppercase tracking-widest transition-colors"
       >
         {open ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
         {title}
       </button>
-      {open && <div className="px-2 pb-3 space-y-3">{children}</div>}
+      {open && <div className="px-4 pb-3 space-y-3">{children}</div>}
     </div>
   )
 }
@@ -120,7 +121,17 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
   const [showSaveInput, setShowSaveInput] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
 
-  const ch = instance.material
+  // Merge stored material with defaults so legacy instances missing sub-channels
+  // (e.g. albedo, roughness) don't crash with "Cannot read properties of undefined".
+  const _defaults = defaultChannels(instance.material?.presetId ?? null)
+  const ch: MaterialChannels = { ..._defaults, ...instance.material,
+    albedo:    { ..._defaults.albedo,    ...instance.material?.albedo },
+    roughness: { ..._defaults.roughness, ...instance.material?.roughness },
+    metalness: { ..._defaults.metalness, ...instance.material?.metalness },
+    normal:    { ..._defaults.normal,    ...instance.material?.normal },
+    ao:        { ..._defaults.ao,        ...instance.material?.ao },
+    emission:  { ..._defaults.emission,  ...instance.material?.emission },
+  }
 
   // Shorthand: update a single top-level channel key (partial merge)
   function update(patch: Partial<MaterialChannels>) {
@@ -145,14 +156,14 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
   return (
     <div className="space-y-0">
       {/* ── Preset / Saved row ─────────────────────────────────────────────── */}
-      <div className="px-2 py-3 space-y-2 border-b border-gray-800">
+      <div className="px-4 py-3 space-y-2 border-b border-blue-100/50">
         {/* Preset */}
         <div className="space-y-1">
-          <label className="text-xs text-gray-500">Preset</label>
+          <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Preset</label>
           <select
             value={ch.presetId ?? 'default'}
             onChange={e => handlePresetChange(e.target.value)}
-            className="w-full px-2 py-1.5 text-sm rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none"
+            className="w-full px-3 py-1.5 text-xs rounded-xl border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none"
           >
             <option value="default">Default (Original)</option>
             <optgroup label="Metals">
@@ -178,17 +189,15 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
           </select>
         </div>
 
-        {/* Saved materials — always visible */}
+        {/* Saved materials */}
         <div className="space-y-1">
-          <label className="text-xs text-gray-500">Saved Materials</label>
+          <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Saved Materials</label>
           <div className="flex gap-1">
             <select
               value=""
-              onChange={e => {
-                if (e.target.value) applyCustomMaterial(instance.id, e.target.value)
-              }}
+              onChange={e => { if (e.target.value) applyCustomMaterial(instance.id, e.target.value) }}
               disabled={savedMaterials.length === 0}
-              className="flex-1 px-2 py-1.5 text-sm rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none disabled:opacity-50"
+              className="flex-1 px-3 py-1.5 text-xs rounded-xl border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none disabled:opacity-50"
             >
               <option value="">{savedMaterials.length === 0 ? 'No saved materials' : 'Apply saved…'}</option>
               {savedMaterials.map(m => (
@@ -200,14 +209,10 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
           {savedMaterials.length > 0 && (
             <div className="space-y-0.5 mt-1">
               {savedMaterials.map(m => (
-                <div key={m.id} className="flex items-center justify-between text-xs text-gray-400">
+                <div key={m.id} className="flex items-center justify-between text-xs text-slate-500">
                   <span className="truncate">{m.name}</span>
-                  <button
-                    onClick={() => deleteCustomMaterial(m.id)}
-                    className="text-red-400 hover:text-red-300 ml-2 shrink-0"
-                  >
-                    ×
-                  </button>
+                  <button onClick={() => deleteCustomMaterial(m.id)}
+                    className="text-red-400 hover:text-red-500 ml-2 shrink-0">×</button>
                 </div>
               ))}
             </div>
@@ -224,15 +229,15 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
               onKeyDown={e => e.key === 'Enter' && handleSave()}
               placeholder="Material name…"
               autoFocus
-              className="flex-1 px-2 py-1 text-xs rounded border bg-gray-800 text-white border-gray-700 focus:border-blue-500 focus:outline-none"
+              className="flex-1 px-3 py-1.5 text-xs rounded-xl border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none"
             />
-            <button onClick={handleSave} className="text-xs text-blue-400 hover:text-blue-300 px-1">Save</button>
-            <button onClick={() => setShowSaveInput(false)} className="text-xs text-gray-500 hover:text-gray-400 px-1">✕</button>
+            <button onClick={handleSave} className="text-xs text-blue-500 hover:text-blue-600 px-1 font-semibold">Save</button>
+            <button onClick={() => setShowSaveInput(false)} className="text-xs text-slate-400 hover:text-slate-600 px-1">✕</button>
           </div>
         ) : (
           <button
             onClick={() => setShowSaveInput(true)}
-            className="text-xs text-blue-400 hover:text-blue-300"
+            className="text-xs text-blue-500 hover:text-blue-600 font-semibold"
           >
             + Save current as material
           </button>
@@ -280,7 +285,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
 
       <SubSection title="Normal Map">
         <div className="flex items-center gap-2">
-          <label className="text-xs text-gray-500 w-16 shrink-0">Scale</label>
+          <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 w-16 shrink-0">Scale</label>
           <input
             type="range"
             min={0}
@@ -290,7 +295,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
             onChange={e => update({ normal: { ...ch.normal, scale: parseFloat(e.target.value) } })}
             className="flex-1"
           />
-          <span className="text-xs text-gray-400 w-8 text-right">{ch.normal.scale.toFixed(2)}</span>
+          <span className="text-xs text-slate-500 w-8 text-right">{ch.normal.scale.toFixed(2)}</span>
         </div>
         <ProceduralMapSlot
           channelLabel="Normal Map"
@@ -301,7 +306,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
 
       <SubSection title="Ambient Occlusion">
         <div className="flex items-center gap-2">
-          <label className="text-xs text-gray-500 w-16 shrink-0">Intensity</label>
+          <label className="text-xs text-[10px] font-bold uppercase tracking-widest text-slate-400 w-16 shrink-0">Intensity</label>
           <input
             type="range"
             min={0}
@@ -311,7 +316,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
             onChange={e => update({ ao: { ...ch.ao, intensity: parseFloat(e.target.value) } })}
             className="flex-1"
           />
-          <span className="text-xs text-gray-400 w-8 text-right">{ch.ao.intensity.toFixed(2)}</span>
+          <span className="text-xs text-slate-500 w-8 text-right">{ch.ao.intensity.toFixed(2)}</span>
         </div>
         <ProceduralMapSlot
           channelLabel="AO Map"
@@ -327,7 +332,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
           onChange={color => update({ emission: { ...ch.emission, color } })}
         />
         <div className="flex items-center gap-2">
-          <label className="text-xs text-gray-500 w-16 shrink-0">Intensity</label>
+          <label className="text-xs text-[10px] font-bold uppercase tracking-widest text-slate-400 w-16 shrink-0">Intensity</label>
           <input
             type="range"
             min={0}
@@ -337,7 +342,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
             onChange={e => update({ emission: { ...ch.emission, intensity: parseFloat(e.target.value) } })}
             className="flex-1"
           />
-          <span className="text-xs text-gray-400 w-8 text-right">{ch.emission.intensity.toFixed(2)}</span>
+          <span className="text-xs text-slate-500 w-8 text-right">{ch.emission.intensity.toFixed(2)}</span>
         </div>
         <ProceduralMapSlot
           channelLabel="Emission Map"
@@ -347,17 +352,17 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
       </SubSection>
 
       {/* ── Advanced ───────────────────────────────────────────────────────── */}
-      <div className="border-t border-gray-700 mt-1">
+      <div className="border-t border-blue-100/40 mt-1">
         <button
           onClick={() => setAdvancedOpen(o => !o)}
-          className="w-full px-2 py-2 flex items-center gap-1.5 text-xs font-semibold text-gray-400 hover:text-gray-300 uppercase tracking-wide transition-colors"
+          className="w-full px-2 py-2 flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-slate-600 uppercase tracking-widest transition-colors"
         >
           {advancedOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
           Advanced
         </button>
 
         {advancedOpen && (
-          <div className="space-y-0 border-t border-gray-800">
+          <div className="space-y-0 border-t border-blue-100/40">
 
             {/* Clearcoat */}
             <SubSection title="Clearcoat">
@@ -370,7 +375,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
                 onChange={(v) => update({ clearcoat: { value: v, roughness: ch.clearcoat?.roughness ?? 0.1 } })}
               />
               <div className="flex items-center gap-2">
-                <label className="text-xs text-gray-500 w-16 shrink-0">CC Rough</label>
+                <label className="text-xs text-[10px] font-bold uppercase tracking-widest text-slate-400 w-16 shrink-0">CC Rough</label>
                 <input
                   type="range"
                   min={0}
@@ -380,14 +385,14 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
                   onChange={e => update({ clearcoat: { value: ch.clearcoat?.value ?? 0, roughness: parseFloat(e.target.value) } })}
                   className="flex-1"
                 />
-                <span className="text-xs text-gray-400 w-8 text-right">{(ch.clearcoat?.roughness ?? 0).toFixed(2)}</span>
+                <span className="text-xs text-slate-500 w-8 text-right">{(ch.clearcoat?.roughness ?? 0).toFixed(2)}</span>
               </div>
             </SubSection>
 
             {/* Transmission */}
             <SubSection title="Transmission / Glass">
               <div className="flex items-center gap-2">
-                <label className="text-xs text-gray-500 w-16 shrink-0">Transmission</label>
+                <label className="text-xs text-[10px] font-bold uppercase tracking-widest text-slate-400 w-16 shrink-0">Transmission</label>
                 <input
                   type="range"
                   min={0}
@@ -405,10 +410,10 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
                   }
                   className="flex-1"
                 />
-                <span className="text-xs text-gray-400 w-8 text-right">{(ch.transmission?.value ?? 0).toFixed(2)}</span>
+                <span className="text-xs text-slate-500 w-8 text-right">{(ch.transmission?.value ?? 0).toFixed(2)}</span>
               </div>
               <div className="flex items-center gap-2">
-                <label className="text-xs text-gray-500 w-16 shrink-0">IOR</label>
+                <label className="text-xs text-[10px] font-bold uppercase tracking-widest text-slate-400 w-16 shrink-0">IOR</label>
                 <input
                   type="range"
                   min={1.0}
@@ -426,10 +431,10 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
                   }
                   className="flex-1"
                 />
-                <span className="text-xs text-gray-400 w-8 text-right">{(ch.transmission?.ior ?? 1.5).toFixed(2)}</span>
+                <span className="text-xs text-slate-500 w-8 text-right">{(ch.transmission?.ior ?? 1.5).toFixed(2)}</span>
               </div>
               <div className="flex items-center gap-2">
-                <label className="text-xs text-gray-500 w-16 shrink-0">Thickness</label>
+                <label className="text-xs text-[10px] font-bold uppercase tracking-widest text-slate-400 w-16 shrink-0">Thickness</label>
                 <input
                   type="range"
                   min={0}
@@ -447,7 +452,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
                   }
                   className="flex-1"
                 />
-                <span className="text-xs text-gray-400 w-8 text-right">{(ch.transmission?.thickness ?? 0).toFixed(2)}</span>
+                <span className="text-xs text-slate-500 w-8 text-right">{(ch.transmission?.thickness ?? 0).toFixed(2)}</span>
               </div>
             </SubSection>
 
@@ -461,7 +466,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
                 }
               />
               <div className="flex items-center gap-2">
-                <label className="text-xs text-gray-500 w-16 shrink-0">Roughness</label>
+                <label className="text-xs text-[10px] font-bold uppercase tracking-widest text-slate-400 w-16 shrink-0">Roughness</label>
                 <input
                   type="range"
                   min={0}
@@ -473,7 +478,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
                   }
                   className="flex-1"
                 />
-                <span className="text-xs text-gray-400 w-8 text-right">{(ch.sheen?.roughness ?? 0.5).toFixed(2)}</span>
+                <span className="text-xs text-slate-500 w-8 text-right">{(ch.sheen?.roughness ?? 0.5).toFixed(2)}</span>
               </div>
               {ch.sheen && (
                 <button
@@ -488,7 +493,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
             {/* Iridescence */}
             <SubSection title="Iridescence">
               <div className="flex items-center gap-2">
-                <label className="text-xs text-gray-500 w-16 shrink-0">Strength</label>
+                <label className="text-xs text-[10px] font-bold uppercase tracking-widest text-slate-400 w-16 shrink-0">Strength</label>
                 <input
                   type="range"
                   min={0}
@@ -500,10 +505,10 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
                   }
                   className="flex-1"
                 />
-                <span className="text-xs text-gray-400 w-8 text-right">{(ch.iridescence?.value ?? 0).toFixed(2)}</span>
+                <span className="text-xs text-slate-500 w-8 text-right">{(ch.iridescence?.value ?? 0).toFixed(2)}</span>
               </div>
               <div className="flex items-center gap-2">
-                <label className="text-xs text-gray-500 w-16 shrink-0">IOR</label>
+                <label className="text-xs text-[10px] font-bold uppercase tracking-widest text-slate-400 w-16 shrink-0">IOR</label>
                 <input
                   type="range"
                   min={1.0}
@@ -515,7 +520,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
                   }
                   className="flex-1"
                 />
-                <span className="text-xs text-gray-400 w-8 text-right">{(ch.iridescence?.ior ?? 1.3).toFixed(2)}</span>
+                <span className="text-xs text-slate-500 w-8 text-right">{(ch.iridescence?.ior ?? 1.3).toFixed(2)}</span>
               </div>
             </SubSection>
 

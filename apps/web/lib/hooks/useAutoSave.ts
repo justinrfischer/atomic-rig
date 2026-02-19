@@ -53,6 +53,11 @@ export function useAutoSave(options: UseAutoSaveOptions = {}): UseAutoSaveReturn
   const [storageUsage, setStorageUsage] = useState(0)
   
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
+  // Track isSaving in a ref so performSave (called inside a setInterval callback)
+  // can check the current value without isSaving needing to be in the effect deps.
+  // Having isSaving in the deps caused the interval to be recreated on every save
+  // cycle (setIsSaving true→false), which reset the 60-second countdown each time.
+  const isSavingRef = useRef(false)
   
   // Get store state
   const isDirty = useAvatarStore((state) => state.isDirty)
@@ -67,11 +72,13 @@ export function useAutoSave(options: UseAutoSaveOptions = {}): UseAutoSaveReturn
    * Perform auto-save operation
    */
   const performSave = async () => {
-    // Skip if already saving or not dirty
-    if (isSaving || !isDirty) {
+    // Skip if already saving or not dirty — read from ref so this works inside
+    // a setInterval callback without a stale closure on isSaving.
+    if (isSavingRef.current || !isDirty) {
       return
     }
     
+    isSavingRef.current = true
     setIsSaving(true)
     
     try {
@@ -114,6 +121,7 @@ export function useAutoSave(options: UseAutoSaveOptions = {}): UseAutoSaveReturn
         onError(errorMessage)
       }
     } finally {
+      isSavingRef.current = false
       setIsSaving(false)
     }
   }
@@ -152,7 +160,7 @@ export function useAutoSave(options: UseAutoSaveOptions = {}): UseAutoSaveReturn
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, intervalMs, isDirty, isSaving])
+  }, [enabled, intervalMs, isDirty])
   
   // Cleanup interval on unmount
   useEffect(() => {

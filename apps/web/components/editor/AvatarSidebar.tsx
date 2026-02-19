@@ -98,30 +98,30 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/50 z-40 transition-opacity duration-300"
+        className="fixed inset-0 bg-blue-950/20 backdrop-blur-sm z-40 transition-opacity duration-300"
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* Sidebar Panel */}
       <div
-        className="fixed top-0 left-0 h-full w-full sm:w-[350px] md:w-[300px] bg-zinc-900 border-r border-zinc-700 z-50 transform transition-transform duration-300 ease-out flex flex-col"
+        className="fixed top-0 left-0 h-full w-full sm:w-[350px] md:w-[300px] bg-white/90 backdrop-blur-xl border-r border-blue-200/60 z-50 transform transition-transform duration-300 ease-out flex flex-col shadow-xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="sidebar-title"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-700 bg-zinc-800/50">
-          <h2 id="sidebar-title" className="text-lg font-semibold text-white">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-blue-100/40 bg-white/50">
+          <h2 id="sidebar-title" className="text-base font-semibold text-slate-800">
             Quick Load
           </h2>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-zinc-700 rounded-lg transition-colors"
+            className="p-2 hover:bg-slate-100 rounded-xl transition-colors"
             aria-label="Close sidebar"
           >
             <svg
-              className="w-5 h-5 text-zinc-400"
+              className="w-5 h-5 text-slate-400"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -140,9 +140,9 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           {avatars.length === 0 ? (
             <div className="text-center py-12 px-4">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-zinc-800 flex items-center justify-center">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-blue-50/80 flex items-center justify-center">
                 <svg
-                  className="w-8 h-8 text-zinc-600"
+                  className="w-8 h-8 text-slate-300"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -155,8 +155,8 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
                   />
                 </svg>
               </div>
-              <p className="text-zinc-400 text-sm mb-2">No Avatars Yet</p>
-              <p className="text-zinc-500 text-xs">
+              <p className="text-slate-500 text-sm mb-2">No Avatars Yet</p>
+              <p className="text-slate-400 text-xs">
                 Save your first avatar to see it here
               </p>
             </div>
@@ -166,10 +166,10 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
                 key={avatar.avatarId}
                 onClick={() => handleAvatarClick(avatar.avatarId, avatar.name)}
                 disabled={isLoading}
-                className="w-full flex items-center gap-3 p-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed group"
+                className="w-full flex items-center gap-3 p-3 rounded-2xl bg-blue-50/60 hover:bg-blue-100/50 border border-blue-100/40 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed group"
               >
                 {/* Thumbnail */}
-                <div className="w-12 h-12 rounded-md bg-zinc-700 flex-shrink-0 overflow-hidden">
+                <div className="w-12 h-12 rounded-xl bg-blue-100 flex-shrink-0 overflow-hidden">
                   {avatar.thumbnail ? (
                     <img
                       src={avatar.thumbnail}
@@ -179,7 +179,7 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
                       <svg
-                        className="w-6 h-6 text-zinc-500"
+                        className="w-6 h-6 text-slate-300"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -197,15 +197,15 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
 
                 {/* Info */}
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-sm font-medium text-white truncate group-hover:text-blue-400 transition-colors">
+                  <h3 className="text-sm font-medium text-slate-800 truncate group-hover:text-blue-500 transition-colors">
                     {avatar.name}
                   </h3>
                   <div className="flex items-center gap-2 mt-1">
-                    <span className="text-xs text-zinc-400">
+                    <span className="text-xs text-slate-500">
                       {avatar.bitCount} {avatar.bitCount === 1 ? 'bit' : 'bits'}
                     </span>
-                    <span className="text-xs text-zinc-500">•</span>
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-xs text-slate-400">•</span>
+                    <span className="text-xs text-slate-400">
                       {formatDistanceToNow(new Date(avatar.lastModified), { addSuffix: true })}
                     </span>
                   </div>
@@ -214,7 +214,7 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
                 {/* Loading Spinner */}
                 {loadingAvatarId === avatar.avatarId && (
                   <div className="flex-shrink-0">
-                    <div className="animate-spin rounded-full h-5 w-5 border-2 border-zinc-600 border-t-blue-500" />
+                    <div className="animate-spin rounded-full h-5 w-5 border-2 border-blue-100 border-t-blue-500" />
                   </div>
                 )}
               </button>
@@ -223,10 +223,10 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
         </div>
 
         {/* Footer */}
-        <div className="border-t border-zinc-700 p-3 bg-zinc-800/50">
+        <div className="border-t border-blue-100/40 p-3 bg-white/50">
           <button
             onClick={handleSeeAllClick}
-            className="w-full py-2.5 px-4 rounded-lg bg-zinc-700 hover:bg-zinc-600 text-white text-sm font-medium transition-colors"
+            className="w-full py-2.5 px-4 blue-glow-btn rounded-full text-sm font-medium transition-colors"
           >
             See All Avatars
           </button>
