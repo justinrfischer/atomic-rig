@@ -20,9 +20,13 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // If a publishable key isn't present at build time (e.g., missing env var on Vercel),
-  // avoid rendering ClerkProvider to prevent prerender-time failures.
-  const hasClerkKey = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.CLERK_PUBLISHABLE_KEY)
+  // Resolve the publishable key from either env var name.
+  // Vercel projects may use CLERK_PUBLISHABLE_KEY (no NEXT_PUBLIC_ prefix) for build-time
+  // availability; we forward it explicitly so ClerkProvider can use it even without the
+  // NEXT_PUBLIC_ variant being set.
+  const clerkPublishableKey =
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.CLERK_PUBLISHABLE_KEY
+  const hasClerkKey = Boolean(clerkPublishableKey)
 
   const inner = (
     <html lang="en">
@@ -54,7 +58,7 @@ export default function RootLayout({
   }
 
   return (
-    <ClerkProvider>
+    <ClerkProvider publishableKey={clerkPublishableKey}>
       {inner}
     </ClerkProvider>
   );

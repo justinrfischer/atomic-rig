@@ -405,14 +405,20 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           {/* Clerk Authentication */}
           <div className="border-l border-blue-100 pl-3">
             <SignedOut>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 bg-blue-50/80 rounded-full px-2 py-0.5 ring-1 ring-blue-200/70">
                 <SignInButton mode="modal">
-                  <button className="px-3 py-1 text-slate-600 hover:text-slate-800 text-sm transition-colors">
+                  <button
+                    data-testid="navbar-sign-in"
+                    className="px-3 py-1 text-blue-600 hover:text-blue-800 font-medium text-sm transition-colors"
+                  >
                     Sign In
                   </button>
                 </SignInButton>
                 <SignUpButton mode="modal">
-                  <button className="px-3 py-1 blue-glow-btn text-sm rounded-full transition-colors">
+                  <button
+                    data-testid="navbar-sign-up"
+                    className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-full transition-colors shadow-sm shadow-blue-300/60"
+                  >
                     Sign Up
                   </button>
                 </SignUpButton>
