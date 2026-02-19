@@ -9,9 +9,11 @@ import {
   Settings,
   Store,
   Brush,
+  FolderOpen,
 } from "lucide-react";
 import { AvatarGrid } from "@/components/avatars/AvatarGrid";
 import { BitGrid } from "@/components/bits/BitGrid";
+import BitCollectionGrid from "@/components/bits/BitCollectionGrid";
 import BitUploadModal from "@/components/editor/BitUploadModal";
 import {
   listAvatars,
@@ -21,11 +23,17 @@ import {
   type AvatarSummary,
 } from "@/lib/avatarCollection";
 import { loadUserBitsClient, type BitDefinition } from "@/lib/bitCatalog";
+import {
+  listCollections,
+  deleteCollection,
+  invalidateCollectionsCache,
+} from "@/lib/bitCollectionManager";
+import { type BitCollectionSummary } from "@/lib/bitCollectionSchema";
 import { exportAvatarJSON } from "@/lib/avatarExport";
 import { toast } from "sonner";
 import { v4 as uuidv4 } from "uuid";
 
-type TabType = "avatars" | "bits";
+type TabType = "avatars" | "bits" | "collections";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -47,6 +55,11 @@ export default function ProfilePage() {
   const [isLoadingBits, setIsLoadingBits] = useState(true);
   const [showUploadModal, setShowUploadModal] = useState(false);
 
+  // Collections state
+  const [collections, setCollections] = useState<BitCollectionSummary[]>([]);
+  const [collectionSearchTerm, setCollectionSearchTerm] = useState("");
+  const [isLoadingCollections, setIsLoadingCollections] = useState(true);
+
   // Load avatars
   useEffect(() => {
     loadAvatarsData();
@@ -55,6 +68,11 @@ export default function ProfilePage() {
   // Load bits
   useEffect(() => {
     loadBitsData();
+  }, []);
+
+  // Load collections
+  useEffect(() => {
+    loadCollectionsData();
   }, []);
 
   // Load saved sort preferences
@@ -96,6 +114,19 @@ export default function ProfilePage() {
       toast.error("Failed to load bits");
     } finally {
       setIsLoadingBits(false);
+    }
+  };
+
+  const loadCollectionsData = async () => {
+    setIsLoadingCollections(true);
+    try {
+      const loaded = await listCollections();
+      setCollections(loaded);
+    } catch (error) {
+      console.error("Failed to load collections:", error);
+      toast.error("Failed to load collections");
+    } finally {
+      setIsLoadingCollections(false);
     }
   };
 
@@ -210,6 +241,22 @@ export default function ProfilePage() {
     setShowUploadModal(false);
   };
 
+  const handleDeleteCollection = async (collection: BitCollectionSummary) => {
+    const confirmed = window.confirm(
+      `Delete collection "${collection.name}"? This cannot be undone.`
+    );
+    if (!confirmed) return;
+    try {
+      await deleteCollection(collection.id);
+      invalidateCollectionsCache();
+      setCollections((prev) => prev.filter((c) => c.id !== collection.id));
+      toast.success("Collection deleted");
+    } catch (error) {
+      console.error("Failed to delete collection:", error);
+      toast.error("Failed to delete collection");
+    }
+  };
+
   const handleUploadClick = () => {
     if (!user) {
       toast.error("Sign in required", {
@@ -280,7 +327,7 @@ export default function ProfilePage() {
         onSuccess={handleUploadSuccess}
       />
 
-      <div className="min-h-screen bg-[#f8faff] flex">
+      <div className="h-screen bg-[#f8faff] flex overflow-hidden">
         {/* Left Sidebar */}
         <aside className="w-56 bg-white/80 backdrop-blur-xl border-r border-blue-100/60 flex flex-col">
           {/* Logo */}
@@ -417,12 +464,18 @@ export default function ProfilePage() {
                       </span>
                       <span className="text-slate-500 ml-2">Custom Bits</span>
                     </div>
+                    <div>
+                      <span className="text-2xl font-semibold text-slate-800">
+                        {collections.length}
+                      </span>
+                      <span className="text-slate-500 ml-2">Collections</span>
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* Tabs */}
-              <div className="mb-8">
+              <div className="mb-6">
                 <div className="flex gap-8 border-b border-blue-100/40">
                   <button
                     onClick={() => setActiveTab("avatars")}
@@ -450,10 +503,25 @@ export default function ProfilePage() {
                       <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600"></div>
                     )}
                   </button>
+                  <button
+                    onClick={() => setActiveTab("collections")}
+                    className={`pb-4 px-2 font-medium transition-colors relative ${
+                      activeTab === "collections"
+                        ? "text-slate-800"
+                        : "text-slate-500 hover:text-slate-700"
+                    }`}
+                  >
+                    Collections
+                    {activeTab === "collections" && (
+                      <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600"></div>
+                    )}
+                  </button>
                 </div>
               </div>
 
               {/* Tab Content */}
+              <div className="pb-8">
+
               {activeTab === "avatars" && (
                 <div>
                   {/* Controls */}
@@ -626,6 +694,51 @@ export default function ProfilePage() {
                   )}
                 </div>
               )}
+
+              {activeTab === "collections" && (
+                <div>
+                  {/* Controls */}
+                  <div className="flex flex-col sm:flex-row gap-4 mb-8">
+                    <div className="flex-1">
+                      <input
+                        type="text"
+                        placeholder="Search collections..."
+                        value={collectionSearchTerm}
+                        onChange={(e) => setCollectionSearchTerm(e.target.value)}
+                        className="w-full bg-white/60 border border-blue-200 rounded-xl px-4 py-2 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Empty state when no collections exist at all */}
+                  {!isLoadingCollections && collections.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-center">
+                      <FolderOpen className="h-24 w-24 text-slate-300 mb-6" />
+                      <h2 className="text-2xl font-bold mb-2 text-slate-800">No Collections Yet</h2>
+                      <p className="text-slate-500 mb-6 max-w-md">
+                        Select bits on your avatar in the editor, then save them as a collection to reuse across builds.
+                      </p>
+                      <button
+                        onClick={() => router.push("/")}
+                        className="blue-glow-btn px-8 py-3 rounded-full font-medium"
+                      >
+                        Open Editor
+                      </button>
+                    </div>
+                  ) : (
+                    <BitCollectionGrid
+                      collections={collections}
+                      loading={isLoadingCollections}
+                      searchQuery={collectionSearchTerm}
+                      onApply={() => {}}
+                      onMirrorApply={() => {}}
+                      onDelete={handleDeleteCollection}
+                    />
+                  )}
+                </div>
+              )}
+
+              </div>{/* end tab content */}
             </div>
           </SignedIn>
         </main>
