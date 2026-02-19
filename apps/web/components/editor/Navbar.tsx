@@ -15,6 +15,7 @@ import { importAvatarJSON, validateImportedAvatar } from '@/lib/avatarImport'
 import { hydrateStoreAsync } from '@/lib/avatarSerializer'
 import { saveAvatarToCollection } from '@/lib/avatarCollection'
 import { generateThumbnailFromViewport } from '@/lib/thumbnailGenerator'
+import ExportGLBModal from '@/components/editor/ExportGLBModal'
 
 interface NavbarProps {
   isSaving?: boolean
@@ -44,6 +45,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const [showNewAvatarDialog, setShowNewAvatarDialog] = useState(false)
   const [showShortcutsDialog, setShowShortcutsDialog] = useState(false)
   const [showSidebar, setShowSidebar] = useState(false)
+  const [showExportGLBModal, setShowExportGLBModal] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [isEditingName, setIsEditingName] = useState(false)
   const [editedName, setEditedName] = useState(avatarName)
@@ -366,6 +368,12 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         className="hidden"
       />
       
+      {/* Export GLB Modal */}
+      <ExportGLBModal
+        isOpen={showExportGLBModal}
+        onClose={() => setShowExportGLBModal(false)}
+      />
+      
       <nav className="h-14 bg-gray-950 border-b border-gray-800 flex items-center px-4">
       <div className="flex items-center gap-6">
         <h1 className="text-xl font-bold text-white">RoboMill</h1>
@@ -534,6 +542,19 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
               </svg>
               <span>Export</span>
             </>
+          )}
+        </button>
+        <button
+          onClick={() => setShowExportGLBModal(true)}
+          className="px-3 py-1 bg-indigo-700 hover:bg-indigo-600 text-white text-sm rounded transition-colors flex items-center gap-1.5"
+          title="Download avatar as GLB (VRChat, Unity, etc.)"
+        >
+          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Download GLB</span>
+          {process.env.NEXT_PUBLIC_ENABLE_GLB_EXPORT !== 'true' && (
+            <span className="ml-0.5 text-xs bg-yellow-500 text-black px-1 rounded font-semibold">PRO</span>
           )}
         </button>
         

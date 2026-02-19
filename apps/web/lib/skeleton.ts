@@ -114,6 +114,13 @@ export function getBoneObject(boneName: string): ThreeBone | Object3D | null {
 }
 
 /**
+ * Get the full bone objects map — used by GLB export to build a THREE.Skeleton
+ */
+export function getBoneObjects(): Map<string, ThreeBone | Object3D> {
+  return boneObjects
+}
+
+/**
  * Clear bone object references (cleanup)
  */
 export function clearBoneObjects() {

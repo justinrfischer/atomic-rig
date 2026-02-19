@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { initializeSkeleton, getActiveSkeleton, setBoneObjects, getBoneObject, type SkeletonData } from '@/lib/skeleton'
+import { setSkeletonGLTFScene } from '@/lib/glbExport'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { Vector3, Quaternion, SkinnedMesh, Object3D, Matrix4 } from 'three'
 import { ThreeEvent, useLoader, useFrame } from '@react-three/fiber'
@@ -58,6 +59,7 @@ export default function Skeleton({
     // Cleanup on unmount
     return () => {
       AnimationManager.dispose()
+      setSkeletonGLTFScene(null)
     }
   }, [])
   
@@ -123,6 +125,9 @@ export default function Skeleton({
     
     // Store bone objects synchronously
     setBoneObjects(boneObjectMap)
+    
+    // Register the GLTF scene for GLB export
+    setSkeletonGLTFScene(gltf.scene)
     
     // Find the root object to attach animations to
     // Since there's no SkinnedMesh, we'll use the scene root with bones

@@ -1,0 +1,36 @@
+/**
+ * Generic GLB Export Target
+ *
+ * Pass-through preset with no platform-specific transforms.
+ * Useful for importing into custom pipelines (Blender, Unity, etc.).
+ */
+
+import type { ExportTarget } from './index'
+import { estimateTriangleCount } from '../exportFormatter'
+import type { ValidationResult } from '../validators/vrchat'
+
+const genericValidator = (): ValidationResult => ({
+  valid: true,
+  errors: [],
+  warnings: [],
+})
+
+export const genericTarget: ExportTarget = {
+  id: 'generic',
+  label: 'Generic GLB',
+  description: 'Raw GLB export with no platform transforms. Import into Blender, Unity, or any GLTF-compatible tool.',
+  platform: 'generic',
+  formatters: [estimateTriangleCount],
+  validator: genericValidator,
+  exportOptions: {
+    binary: true,
+    embedImages: true,
+    animations: true,
+  },
+  limits: {
+    triangles: Infinity,
+    bones: Infinity,
+    skinnedMeshes: Infinity,
+    materials: Infinity,
+  },
+}
