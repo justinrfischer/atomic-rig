@@ -258,12 +258,12 @@ function TreeNode({
                 e.stopPropagation()
                 onToggleExpand()
               }}
-              className="hover:bg-gray-700 rounded"
+              className="hover:bg-blue-100/70 rounded transition-colors"
             >
               {isExpanded ? (
-                <ChevronDown className="w-3 h-3 text-slate-400" />
+                <ChevronDown className="w-3 h-3 text-blue-400" />
               ) : (
-                <ChevronRight className="w-3 h-3 text-slate-400" />
+                <ChevronRight className="w-3 h-3 text-blue-400" />
               )}
             </button>
           )}
@@ -564,15 +564,15 @@ export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProp
       
       {/* Search */}
       {!externalSearchQuery && (
-      <div className="px-3 py-2 border-b border-gray-800 flex-shrink-0">
+      <div className="px-3 py-2 border-b border-blue-100/50 flex-shrink-0">
         <div className="relative">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-500" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400 pointer-events-none" />
           <input
             type="text"
             value={internalSearchQuery}
             onChange={(e) => setInternalSearchQuery(e.target.value)}
             placeholder="Search..."
-            className="w-full pl-7 pr-2 py-1 text-xs bg-gray-800 text-white rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
+            className="w-full pl-7 pr-2 py-1.5 text-xs bg-white/50 text-slate-700 placeholder:text-slate-400 rounded-xl border border-blue-100 focus:border-blue-400 focus:bg-white focus:outline-none transition-colors"
           />
         </div>
       </div>
