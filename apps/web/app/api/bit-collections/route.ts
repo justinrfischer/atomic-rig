@@ -15,7 +15,7 @@ export async function GET() {
     const { userId } = await auth()
 
     if (!userId) {
-      return NextResponse.json({ collections: [] })
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
     }
 
     const supabase = getSupabaseAdmin()
@@ -162,7 +162,7 @@ export async function POST(request: NextRequest) {
         )
       }
       console.error('[bit-collections API] Create error:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: 'Failed to create collection' }, { status: 500 })
     }
 
     console.log('[bit-collections API] Successfully inserted collection:', {

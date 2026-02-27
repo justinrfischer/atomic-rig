@@ -105,7 +105,7 @@ export async function PUT(
         )
       }
       console.error('[bit-collections API] Update error:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: 'Failed to update collection' }, { status: 500 })
     }
 
     return NextResponse.json({ collection })
@@ -140,7 +140,7 @@ export async function DELETE(
 
     if (error) {
       console.error('[bit-collections API] Delete error:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: 'Failed to delete collection' }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })

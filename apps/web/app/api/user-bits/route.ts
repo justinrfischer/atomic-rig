@@ -17,8 +17,7 @@ export async function GET() {
     console.log('[user-bits API] userId from Clerk:', userId)
     
     if (!userId) {
-      // If not authenticated, return empty array (not an error)
-      return NextResponse.json({ bits: [] })
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 })
     }
     
     // Get admin client

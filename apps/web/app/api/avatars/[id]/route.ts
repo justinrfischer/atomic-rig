@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { supabase } from '@/lib/supabase'
+import { getSupabaseAdmin } from '@/lib/supabase'
 
 // GET /api/avatars/[id] - Get single avatar
 export async function GET(
@@ -10,15 +10,15 @@ export async function GET(
   try {
     const { userId } = await auth()
     const { id } = await params
-    
-    const { data: avatar, error } = await supabase
+
+    const { data: avatar, error } = await getSupabaseAdmin()
       .from('avatars')
       .select('*')
       .eq('id', id)
       .single()
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 404 })
+      return NextResponse.json({ error: 'Avatar not found' }, { status: 404 })
     }
 
     // Check if user owns avatar or if it's public
@@ -49,7 +49,7 @@ export async function PUT(
     const body = await request.json()
     const { name, description, data, thumbnail_url, is_public } = body
 
-    const { data: avatar, error } = await supabase
+    const { data: avatar, error } = await getSupabaseAdmin()
       .from('avatars')
       .update({
         name,
@@ -65,7 +65,7 @@ export async function PUT(
 
     if (error) {
       console.error('Supabase error:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: 'Failed to update avatar' }, { status: 500 })
     }
 
     return NextResponse.json({ avatar })
@@ -88,7 +88,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Human, your login session expired. This typically happens after the browser has been open for a while. Refresh and try again.' }, { status: 401 })
     }
 
-    const { error } = await supabase
+    const { error } = await getSupabaseAdmin()
       .from('avatars')
       .delete()
       .eq('id', id)
@@ -96,7 +96,7 @@ export async function DELETE(
 
     if (error) {
       console.error('Supabase error:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: 'Failed to delete avatar' }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })

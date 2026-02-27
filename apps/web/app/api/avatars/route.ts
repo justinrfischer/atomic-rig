@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { supabase } from '@/lib/supabase'
+import { getSupabaseAdmin } from '@/lib/supabase'
 
 // GET /api/avatars - List user's avatars
 export async function GET(request: NextRequest) {
@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Human, your login session expired. This typically happens after the browser has been open for a while. Refresh and try again.' }, { status: 401 })
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await getSupabaseAdmin()
       .from('avatars')
       .select('*')
       .eq('user_id', userId)
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('Supabase error:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: 'Failed to fetch avatars' }, { status: 500 })
     }
 
     return NextResponse.json({ avatars: data })
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Name and data are required' }, { status: 400 })
     }
 
-    const { data: avatar, error } = await supabase
+    const { data: avatar, error } = await getSupabaseAdmin()
       .from('avatars')
       .insert({
         user_id: userId,
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('Supabase error:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: 'Failed to create avatar' }, { status: 500 })
     }
 
     return NextResponse.json({ avatar }, { status: 201 })

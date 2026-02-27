@@ -1,9 +1,15 @@
 import { NextResponse } from 'next/server'
+import { auth } from '@clerk/nextjs/server'
 import { getStorageUsage } from '@/lib/storage'
 
-// GET /api/storage-usage - Check current storage usage
+// GET /api/storage-usage - Check current storage usage (requires auth)
 export async function GET() {
   try {
+    const { userId } = await auth()
+    if (!userId) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
+    }
+
     const usage = await getStorageUsage()
 
     // Check if we should alert
