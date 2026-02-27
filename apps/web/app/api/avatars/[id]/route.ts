@@ -17,7 +17,7 @@ export async function GET(
       .eq('id', id)
       .single() as { data: Avatar | null, error: unknown }
 
-    if (error) {
+    if (error || !avatar) {
       return NextResponse.json({ error: 'Avatar not found' }, { status: 404 })
     }
 
@@ -63,7 +63,7 @@ export async function PUT(
       .select()
       .single() as { data: Avatar | null, error: unknown }
 
-    if (error) {
+    if (error || !avatar) {
       console.error('Supabase error:', error)
       return NextResponse.json({ error: 'Failed to update avatar' }, { status: 500 })
     }

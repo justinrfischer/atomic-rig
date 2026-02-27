@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
       .select()
       .single() as { data: Avatar | null, error: unknown }
 
-    if (error) {
+    if (error || !avatar) {
       console.error('Supabase error:', error)
       return NextResponse.json({ error: 'Failed to create avatar' }, { status: 500 })
     }
