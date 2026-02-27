@@ -5,7 +5,7 @@
 #   1. Install Modal: pip install modal
 #   2. Authenticate: modal token new
 #   3. Create secrets:
-#      modal secret create robomill-supabase \
+#      modal secret create atomicrig-supabase \
 #        SUPABASE_URL=https://your-project.supabase.co \
 #        SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 #

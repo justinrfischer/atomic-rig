@@ -95,13 +95,15 @@ export async function fetchCollection(id: string): Promise<BitCollectionSchema> 
  * @param description - Collection description
  * @param instanceIds - Instance IDs of bits to include (from placedBits)
  * @param tags - Optional tags for filtering
+ * @param thumbnail - Optional data URL thumbnail (PNG/WebP with alpha preferred)
  * @returns The created collection summary
  */
 export async function saveSelectionAsCollection(
   name: string,
   description: string,
   instanceIds: string[],
-  tags: string[] = []
+  tags: string[] = [],
+  thumbnail: string | null = null
 ): Promise<BitCollectionSummary> {
   const store = useAvatarStore.getState()
   
@@ -139,7 +141,7 @@ export async function saveSelectionAsCollection(
     rootBone,
     bits,
     tags,
-    thumbnail: null,
+    thumbnail,
     createdDate: now,
     lastModified: now
   }
@@ -181,12 +183,11 @@ export async function saveSelectionAsCollection(
     rootBone,
     bitCount: bits.length,
     tags,
-    thumbnail: null,
+    thumbnail,
     createdDate: now,
     lastModified: now
   }
 }
-
 /**
  * Apply a collection to the current avatar
  * 

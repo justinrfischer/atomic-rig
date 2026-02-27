@@ -70,6 +70,15 @@ export type Collection = {
   updated_at: string
 }
 
+/**
+ * Returns the admin Supabase client cast to `any`.
+ * Use this in API routes that interact with tables not yet present in the
+ * generated Supabase schema (e.g., marketplace tables before the migration
+ * has been run and types regenerated with `supabase gen types`).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const getSupabaseAdminAny = (): any => getSupabaseAdmin()
+
 // Helper functions for avatar operations
 export async function saveAvatar(avatar: Omit<Avatar, 'id' | 'created_at' | 'updated_at'>) {
   const { data, error } = await supabase

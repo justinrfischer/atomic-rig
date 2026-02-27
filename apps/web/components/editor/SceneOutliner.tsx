@@ -389,7 +389,7 @@ export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProp
   
   // Drag-and-drop handlers for placing bits on bones
   const handleBoneDragOver = (e: React.DragEvent, boneName: string) => {
-    if (e.dataTransfer.types.includes('application/robomill-bit')) {
+    if (e.dataTransfer.types.includes('application/atomicrig-bit')) {
       e.preventDefault()
       e.dataTransfer.dropEffect = 'copy'
       setDragOverBone(boneName)
@@ -406,7 +406,7 @@ export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProp
   const handleBoneDrop = (e: React.DragEvent, boneName: string) => {
     e.preventDefault()
     setDragOverBone(null)
-    const bitId = e.dataTransfer.getData('application/robomill-bit')
+    const bitId = e.dataTransfer.getData('application/atomicrig-bit')
     if (bitId) {
       placeBit(bitId, boneName)
     }
@@ -433,7 +433,15 @@ export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProp
     if (instanceIds.length === 0) {
       throw new Error('No bits selected')
     }
-    await saveSelectionAsCollection(name, description, instanceIds, tags)
+    // Capture a thumbnail from the viewport before saving
+    let thumbnail: string | null = null
+    try {
+      const { generateAvatarThumbnail } = await import('@/lib/thumbnailGenerator')
+      thumbnail = await generateAvatarThumbnail({ size: 320 })
+    } catch {
+      // thumbnail stays null — non-fatal
+    }
+    await saveSelectionAsCollection(name, description, instanceIds, tags, thumbnail)
     invalidateCollectionsCache()
     toast.success(`Saved collection "${name}" with ${instanceIds.length} bits`)
     setSaveCollectionModal({ open: false })

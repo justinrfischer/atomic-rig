@@ -16,6 +16,7 @@ import {
   rigidSkinParentedMeshes,
 } from '../exportFormatter'
 import { vrchatValidator, vrchatParentedValidator } from '../validators/vrchat'
+import { buildVRChatPatches } from '../skeletonPatcher'
 
 // ---------------------------------------------------------------------------
 // VRChat PC
@@ -48,6 +49,8 @@ export const vrchatPCTarget: ExportTarget = {
     skinnedMeshes: 16,
     materials: 32,
   },
+  patches: buildVRChatPatches(),
+  recommendedPose: 'a-pose',
 }
 
 // ---------------------------------------------------------------------------
@@ -82,6 +85,8 @@ export const vrchatQuestTarget: ExportTarget = {
     skinnedMeshes: 2,
     materials: 4,
   },
+  patches: buildVRChatPatches(),
+  recommendedPose: 'a-pose',
 }
 
 // ---------------------------------------------------------------------------
@@ -121,4 +126,6 @@ export const vrchatQuestParentedTarget: ExportTarget = {
     skinnedMeshes: 2,
     materials: 4,
   },
+  patches: buildVRChatPatches(),
+  recommendedPose: 'a-pose',
 }

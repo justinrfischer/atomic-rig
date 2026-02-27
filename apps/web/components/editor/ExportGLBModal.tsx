@@ -15,6 +15,9 @@ import { useAvatarStore } from '@/lib/avatarStore'
 import { exportAvatarGLB, downloadGLB } from '@/lib/glbExport'
 import { EXPORT_TARGETS } from '@/lib/exportTargets/index'
 import type { ValidationIssue } from '@/lib/validators/vrchat'
+import { matchingPatches, applySkeletonPatches } from '@/lib/skeletonPatcher'
+import { getBoneObjects } from '@/lib/skeleton'
+import { POSE_DEFINITIONS, type PoseId } from '@/lib/skeletonPoser'
 
 // ---------------------------------------------------------------------------
 // Feature flag — bypass paid gate during development
@@ -67,8 +70,22 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
   const [validation, setValidation] = useState<ValidationState>(emptyValidation)
   const [isExporting, setIsExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [isPatching, setIsPatching] = useState(false)
+  // Default bind pose — pre-select the target's recommendation (A-pose for VRChat)
+  const [poseId, setPoseId] = useState<PoseId>(
+    EXPORT_TARGETS.find((t) => t.id === 'vrchat-pc')?.recommendedPose ?? 'a-pose'
+  )
 
   const selectedTarget = EXPORT_TARGETS.find((t) => t.id === selectedTargetId) ?? EXPORT_TARGETS[0]
+
+  // Determine which currently-failing errors have an available auto-fix patch.
+  const fixablePatches = (() => {
+    const targetPatches = selectedTarget.patches ?? []
+    if (targetPatches.length === 0 || validation.errors.length === 0) return []
+    const errorRuleIds = validation.errors.map((e) => e.rule)
+    return matchingPatches(targetPatches, errorRuleIds)
+  })()
+  const hasFixableErrors = fixablePatches.length > 0
 
   // Run validation preview whenever the modal opens or the target changes.
   // Does NOT depend on placedBits/avatarName directly — reads from refs instead
@@ -80,16 +97,17 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
     const result = await exportAvatarGLB(placedBitsRef.current, {
       targetId: selectedTargetId,
       avatarName: avatarNameRef.current,
+      poseId,
     })
 
     setValidation({
-      errors: result.errors.map((msg) => ({ rule: 'export', message: msg, severity: 'error' as const })),
-      warnings: result.warnings.map((msg) => ({ rule: 'export', message: msg, severity: 'warning' as const })),
+      errors: result.errors,
+      warnings: result.warnings,
       formatterWarnings: [],
       ran: true,
       running: false,
     })
-  }, [selectedTargetId])  // placedBits/avatarName intentionally excluded — read via refs above
+  }, [selectedTargetId, poseId])  // placedBits/avatarName intentionally excluded — read via refs above
 
   // Re-run validation when modal opens or target changes
   useEffect(() => {
@@ -115,6 +133,21 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
   // Handlers
   // -------------------------------------------------------------------------
 
+  const handleAutoFix = async () => {
+    if (!hasFixableErrors || isPatching) return
+    setIsPatching(true)
+    try {
+      const boneMap = getBoneObjects() as Map<string, import('three').Object3D>
+      const changed = applySkeletonPatches(boneMap, fixablePatches)
+      if (changed > 0) {
+        // Re-validate with the updated skeleton
+        await runValidation()
+      }
+    } finally {
+      setIsPatching(false)
+    }
+  }
+
   const handleDownload = async () => {
     if (!canDownload) return
 
@@ -125,13 +158,14 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
       const result = await exportAvatarGLB(placedBitsRef.current, {
         targetId: selectedTargetId,
         avatarName: avatarNameRef.current,
+        poseId,
       })
 
       if (result.success && result.blob) {
         downloadGLB(result.blob, avatarName)
         onClose()
       } else {
-        setExportError(result.errors.join('\n') || 'Export failed for an unknown reason.')
+        setExportError(result.errors.map((e) => e.message).join('\n') || 'Export failed for an unknown reason.')
       }
     } catch (err) {
       setExportError(err instanceof Error ? err.message : String(err))
@@ -173,7 +207,12 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
             </label>
             <select
               value={selectedTargetId}
-              onChange={(e) => setSelectedTargetId(e.target.value)}
+              onChange={(e) => {
+                const newTarget = EXPORT_TARGETS.find((t) => t.id === e.target.value)
+                setSelectedTargetId(e.target.value)
+                // Auto-select the recommended pose for the new target
+                if (newTarget?.recommendedPose) setPoseId(newTarget.recommendedPose)
+              }}
               className="w-full bg-white/60 border border-blue-200 text-slate-800 text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-400"
             >
               {EXPORT_TARGETS.map((t) => (
@@ -183,6 +222,45 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
               ))}
             </select>
             <p className="mt-1.5 text-xs text-slate-400">{selectedTarget.description}</p>
+          </div>
+
+          {/* Bind pose selector */}
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-sm font-medium text-slate-600">Bind Pose</span>
+              {selectedTarget.recommendedPose && (
+                <span className="text-[10px] font-medium px-1.5 py-0.5 bg-violet-100 text-violet-600 rounded-full leading-none">
+                  {POSE_DEFINITIONS[selectedTarget.recommendedPose].recommendedBy ?? 'Recommended'} prefers{' '}
+                  {POSE_DEFINITIONS[selectedTarget.recommendedPose].label}
+                </span>
+              )}
+            </div>
+            <div className="flex gap-2">
+              {(Object.values(POSE_DEFINITIONS) as typeof POSE_DEFINITIONS[PoseId][]).map((pose) => {
+                const isSelected = poseId === pose.id
+                return (
+                  <button
+                    key={pose.id}
+                    onClick={() => setPoseId(pose.id)}
+                    className={`flex-1 rounded-xl border px-3 py-2 text-left transition-colors ${
+                      isSelected
+                        ? 'border-blue-400 bg-blue-50 text-slate-800'
+                        : 'border-blue-100 bg-white/60 text-slate-500 hover:border-blue-300 hover:text-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold">{pose.label}</span>
+                      {selectedTarget.recommendedPose === pose.id && (
+                        <svg className="w-3 h-3 text-violet-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[10px] leading-snug text-slate-400">{pose.description}</p>
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           {/* Validation panel */}
@@ -207,6 +285,33 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
                 </button>
               )}
             </div>
+
+            {/* Auto-fix banner — shown when at least one error has a known structural fix */}
+            {hasFixableErrors && !isPatching && (
+              <div className="mb-2 flex items-center justify-between bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2">
+                <p className="text-xs text-amber-700">
+                  {fixablePatches.length === 1
+                    ? '1 bone hierarchy issue can be fixed automatically.'
+                    : `${fixablePatches.length} bone hierarchy issues can be fixed automatically.`}
+                  {' '}World-space transforms are preserved.
+                </p>
+                <button
+                  onClick={handleAutoFix}
+                  className="ml-3 shrink-0 px-3 py-1 text-xs font-medium bg-amber-500 hover:bg-amber-600 text-white rounded-full transition-colors"
+                >
+                  Auto-fix
+                </button>
+              </div>
+            )}
+            {isPatching && (
+              <div className="mb-2 flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2 text-xs text-amber-700">
+                <svg className="animate-spin w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+                Applying fixes…
+              </div>
+            )}
 
             <div className="bg-blue-50/60 border border-blue-100 rounded-2xl divide-y divide-blue-100 max-h-52 overflow-y-auto">
               {!validation.ran && !validation.running && (

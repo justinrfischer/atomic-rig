@@ -25,7 +25,7 @@ except ImportError:
 
 # -- Modal App & Image --
 
-app = modal.App("robomill-sam3d")
+app = modal.App("atomicrig-sam3d")
 
 # Build the container image with all dependencies
 sam3d_image = (
@@ -74,8 +74,8 @@ sam3d_image = (
 )
 
 # Secrets (set via `modal secret create`)
-supabase_secret = modal.Secret.from_name("robomill-supabase")
-api_token_secret = modal.Secret.from_name("robomill-api-token")
+supabase_secret = modal.Secret.from_name("atomicrig-supabase")
+api_token_secret = modal.Secret.from_name("atomicrig-api-token")
 
 
 # -- Helper Functions --

@@ -169,7 +169,15 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
     if (instanceIds.length === 0) {
       throw new Error('No bits selected. Select bits in the outliner first.')
     }
-    await saveSelectionAsCollection(name, description, instanceIds, tags)
+    // Capture a thumbnail from the viewport before saving
+    let thumbnail: string | null = null
+    try {
+      const { generateAvatarThumbnail } = await import('@/lib/thumbnailGenerator')
+      thumbnail = await generateAvatarThumbnail({ size: 320 })
+    } catch {
+      // thumbnail stays null — non-fatal
+    }
+    await saveSelectionAsCollection(name, description, instanceIds, tags, thumbnail)
     invalidateCollectionsCache()
     await loadCollections()
     toast.success(`Saved collection "${name}" with ${instanceIds.length} bits`)
@@ -277,7 +285,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
                 onClick={() => handleBitClick(bit)}
                 draggable
                 onDragStart={(e) => {
-                  e.dataTransfer.setData('application/robomill-bit', bit.id)
+                  e.dataTransfer.setData('application/atomicrig-bit', bit.id)
                   e.dataTransfer.effectAllowed = 'copy'
                   // Create a small drag image (40x40)
                   const dragEl = document.createElement('div')

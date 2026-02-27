@@ -77,7 +77,7 @@ export default function ProfilePage() {
 
   // Load saved sort preferences
   useEffect(() => {
-    const savedAvatarSort = localStorage.getItem("robomill_sort_preference");
+    const savedAvatarSort = localStorage.getItem("atomicrig_sort_preference");
     if (
       savedAvatarSort &&
       ["lastModified", "name", "bitCount"].includes(savedAvatarSort)
@@ -85,7 +85,7 @@ export default function ProfilePage() {
       setAvatarSortBy(savedAvatarSort as typeof avatarSortBy);
     }
 
-    const savedBitSort = localStorage.getItem("robomill_bits_sort_preference");
+    const savedBitSort = localStorage.getItem("atomicrig_bits_sort_preference");
     if (savedBitSort && ["name", "category"].includes(savedBitSort)) {
       setBitSortBy(savedBitSort as typeof bitSortBy);
     }
@@ -202,7 +202,7 @@ export default function ProfilePage() {
 
   const handleAvatarSortChange = (newSort: typeof avatarSortBy) => {
     setAvatarSortBy(newSort);
-    localStorage.setItem("robomill_sort_preference", newSort);
+    localStorage.setItem("atomicrig_sort_preference", newSort);
   };
 
   // Bit handlers
@@ -269,7 +269,7 @@ export default function ProfilePage() {
 
   const handleBitSortChange = (newSort: typeof bitSortBy) => {
     setBitSortBy(newSort);
-    localStorage.setItem("robomill_bits_sort_preference", newSort);
+    localStorage.setItem("atomicrig_bits_sort_preference", newSort);
   };
 
   // Filter and sort avatars
@@ -332,7 +332,7 @@ export default function ProfilePage() {
         <aside className="w-56 bg-white/80 backdrop-blur-xl border-r border-blue-100/60 flex flex-col">
           {/* Logo */}
           <div className="p-6 border-b border-blue-100/40">
-            <h1 className="text-2xl font-bold text-slate-800">RoboMill</h1>
+            <h1 className="text-2xl font-bold text-slate-800">Atomic Rig</h1>
           </div>
 
           {/* Navigation */}

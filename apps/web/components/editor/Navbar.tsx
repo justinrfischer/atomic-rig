@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { toast } from 'sonner'
 import Link from 'next/link'
-import { SignInButton, SignUpButton, SignedIn, SignedOut, UserButton } from '@clerk/nextjs'
+import { SignInButton, SignUpButton, SignedIn, SignedOut, UserButton, useAuth } from '@clerk/nextjs'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { KeyboardShortcutsDialog } from '@/components/ui/KeyboardShortcutsDialog'
@@ -13,7 +13,7 @@ import { serializeAvatar } from '@/lib/avatarSerializer'
 import { importAvatarJSON, validateImportedAvatar } from '@/lib/avatarImport'
 import { hydrateStoreAsync } from '@/lib/avatarSerializer'
 import { saveAvatarToCollection } from '@/lib/avatarCollection'
-import { generateThumbnailFromViewport } from '@/lib/thumbnailGenerator'
+import { generateAvatarThumbnail } from '@/lib/thumbnailGenerator'
 import ExportGLBModal from '@/components/editor/ExportGLBModal'
 import NavMenu from '@/components/editor/NavMenu'
 
@@ -24,6 +24,12 @@ interface NavbarProps {
 }
 
 export default function Navbar({ isSaving = false, lastSaveTime = null, storageUsage = 0 }: NavbarProps) {
+  // Subscribe to Clerk auth state directly so the React Compiler (reactCompiler: true)
+  // doesn't memoize away the re-render that happens when Clerk.js finishes loading.
+  // Without this, SignedIn/SignedOut/UserButton stay invisible until something else
+  // triggers a re-render (e.g. clicking Quick Load).
+  const { isLoaded: _clerkLoaded } = useAuth()
+
   const avatarName = useAvatarStore((state) => state.avatarName)
   const setAvatarName = useAvatarStore((state) => state.setAvatarName)
   const isDirty = useAvatarStore((state) => state.isDirty)
@@ -59,8 +65,8 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
     setIsSavingToCollection(true)
     
     try {
-      // Generate thumbnail from viewport
-      const thumbnail = await generateThumbnailFromViewport()
+      // Generate square thumbnail with alpha from viewport
+      const thumbnail = await generateAvatarThumbnail()
       
       // Update metadata with thumbnail
       const updatedMetadata = {
@@ -346,9 +352,9 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         onClose={() => setShowExportGLBModal(false)}
       />
       
-      <nav className="fixed top-6 left-6 z-50 glass-pill rounded-full flex items-center gap-1 px-4 h-12">
+      <nav className="fixed top-2 sm:top-6 left-2 sm:left-6 right-2 sm:right-auto z-50 glass-pill rounded-full flex items-center gap-1 px-3 sm:px-4 h-10 sm:h-12">
         {/* ── Brand ── */}
-        <h1 className="text-lg font-bold text-slate-800 pr-2 border-r border-blue-100">RoboMill</h1>
+        <h1 className="text-lg font-bold text-slate-800 pr-2 border-r border-blue-100">Atomic Rig</h1>
 
         {/* ── Hamburger menu (all tools) ── */}
         <NavMenu
@@ -383,7 +389,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
           </svg>
-          Quick Load
+          <span className="hidden sm:inline">Quick Load</span>
         </button>
 
         {/* ── right-side items ── */}
@@ -398,7 +404,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
               </svg>
-              My Profile
+              <span className="hidden sm:inline">My Profile</span>
             </Link>
           </SignedIn>
 

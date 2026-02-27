@@ -28,12 +28,12 @@ export async function POST(request: NextRequest) {
     }
     
     // Upload thumbnail to catalog-thumbnails folder
-    const thumbnailFileName = `catalog/${bitId}.jpg`
+    const thumbnailFileName = `catalog/${bitId}.png`
     
     const { data: uploadData, error: uploadError } = await supabaseAdmin.storage
       .from('thumbnails')
       .upload(thumbnailFileName, thumbnail, {
-        contentType: 'image/jpeg',
+        contentType: 'image/png',
         upsert: true // Replace if exists
       })
     

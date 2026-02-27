@@ -12,6 +12,8 @@
 
 import type { ComponentFormatter } from '../exportFormatter'
 import type { ValidationResult } from '../validators/vrchat'
+import type { SkeletonPatch } from '../skeletonPatcher'
+import type { PoseId } from '../skeletonPoser'
 
 // ---------------------------------------------------------------------------
 // Core types
@@ -46,6 +48,16 @@ export interface ExportTarget {
   validator: ValidatorFn
   exportOptions: GLTFExporterOptions
   limits: ExportLimits
+  /**
+   * Optional structural patches that can fix skeleton issues for this target.
+   * Populated by targets that know their specific hierarchy requirements.
+   */
+  patches?: SkeletonPatch[]
+  /**
+   * The bind pose this target works best with.  Shown as a default in the
+   * export modal and respected by the GLB export pipeline.
+   */
+  recommendedPose?: PoseId
 }
 
 // ---------------------------------------------------------------------------

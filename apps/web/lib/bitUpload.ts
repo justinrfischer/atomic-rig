@@ -146,52 +146,106 @@ export async function generateThumbnail(fileBuffer: ArrayBuffer): Promise<Blob> 
         try {
           const scene = gltf.scene
           
-          // Create offscreen renderer with doubled resolution
-          const width = 640  // Doubled from 320
-          const height = 480 // Doubled from 240
+          // Create offscreen renderer with square resolution and alpha
+          const width = 512
+          const height = 512
           const renderer = new THREE.WebGLRenderer({ 
             antialias: true, 
             alpha: true,
             preserveDrawingBuffer: true
           })
           renderer.setSize(width, height)
-          renderer.setClearColor(0x1a1a1a, 1) // Dark gray background
+          renderer.setPixelRatio(2) // Crisp 2x
+          renderer.setClearColor(0x000000, 0) // Fully transparent background
           
-          // Create camera
-          const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 1000)
-          
-          // Calculate bounding box and center camera on model
+          // Create camera — square canvas so aspect ratio is 1, fovY = 45°
+          const fovYDeg = 45
+          const camera = new THREE.PerspectiveCamera(fovYDeg, 1, 0.01, 1000)
+
+          // Compute bounding box
           const box = new THREE.Box3().setFromObject(scene)
           const center = new THREE.Vector3()
-          const size = new THREE.Vector3()
           box.getCenter(center)
-          box.getSize(size)
-          
-          // Position camera to maximize object size (tighter framing)
-          // Calculate distance to fill ~90% of viewport
-          const maxDim = Math.max(size.x, size.y, size.z)
-          const fov = camera.fov * (Math.PI / 180)
-          const cameraDistance = Math.abs(maxDim / Math.tan(fov / 2)) * 0.75 // Reduced from 1.1 to 0.75 for tighter framing
-          
-          camera.position.set(
-            center.x + cameraDistance * 0.7,
-            center.y + cameraDistance * 0.5,
-            center.z + cameraDistance * 0.7
-          )
+
+          // ── Exact bounding-box fill ─────────────────────────────────────────
+          // Camera direction: classic 3/4 product-shot angle
+          const viewDir = new THREE.Vector3(1, 0.75, 1).normalize()
+          const worldUp  = new THREE.Vector3(0, 1, 0)
+
+          // Build an orthonormal camera basis
+          const camRight = new THREE.Vector3()
+            .crossVectors(viewDir, worldUp)
+            .normalize()
+          // Recompute up so it's truly perpendicular to viewDir
+          const camUp = new THREE.Vector3()
+            .crossVectors(camRight, viewDir)
+            .normalize()
+
+          // Half-extents of the frustum at depth 1 (aspect = 1)
+          const halfH = Math.tan((fovYDeg * Math.PI) / 180 / 2)
+          const halfW = halfH // aspect = 1
+
+          // Iterate all 8 AABB corners and compute the minimum camera pullback D
+          // such that every corner projects inside [-1, 1] NDC on both axes.
+          //
+          // For a corner `p`, relative to center:
+          //   dot_d = projection onto viewDir  (depth component)
+          //   dot_r = projection onto camRight (horizontal component, D-independent)
+          //   dot_u = projection onto camUp    (vertical component,   D-independent)
+          //
+          // In-frustum requires:  D  >= dot_d + |dot_r| / halfW
+          //                        D  >= dot_d + |dot_u| / halfH
+          let D = 0
+          const { min: bmin, max: bmax } = box
+          for (const x of [bmin.x, bmax.x]) {
+            for (const y of [bmin.y, bmax.y]) {
+              for (const z of [bmin.z, bmax.z]) {
+                const rel = new THREE.Vector3(x - center.x, y - center.y, z - center.z)
+                const dotD = rel.dot(viewDir)
+                const dotR = rel.dot(camRight)
+                const dotU = rel.dot(camUp)
+                D = Math.max(D, dotD + Math.abs(dotR) / halfW)
+                D = Math.max(D, dotD + Math.abs(dotU) / halfH)
+              }
+            }
+          }
+          D *= 1.005 // 0.5% margin — prevents exact-edge clipping artefacts
+
+          camera.position.copy(center).addScaledVector(viewDir, D)
           camera.lookAt(center)
+          camera.near = D * 0.01
+          camera.far  = D * 10
+          camera.updateProjectionMatrix()
           
-          // Add lighting
-          const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
-          scene.add(ambientLight)
+          // Three-point light rig for crisp product-shot look
+          const lightScene = new THREE.Scene()
           
-          const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8)
-          directionalLight.position.set(5, 10, 7.5)
-          scene.add(directionalLight)
+          // Key light — warm, from upper-right
+          const keyLight = new THREE.DirectionalLight(0xfff5e0, 1.4)
+          keyLight.position.set(5, 8, 6)
+          lightScene.add(keyLight)
+          
+          // Fill light — cool, from left
+          const fillLight = new THREE.DirectionalLight(0xd0e8ff, 0.5)
+          fillLight.position.set(-6, 4, 3)
+          lightScene.add(fillLight)
+          
+          // Rim light — from behind/below
+          const rimLight = new THREE.DirectionalLight(0xffffff, 0.35)
+          rimLight.position.set(0, -3, -6)
+          lightScene.add(rimLight)
+          
+          // Ambient fill
+          const ambientLight = new THREE.AmbientLight(0xffffff, 0.4)
+          lightScene.add(ambientLight)
+          
+          // Move model into light scene for rendering
+          lightScene.add(scene)
           
           // Render
-          renderer.render(scene, camera)
+          renderer.render(lightScene, camera)
           
-          // Convert canvas to blob
+          // Convert canvas to PNG blob (preserves alpha)
           const canvas = renderer.domElement
           canvas.toBlob(
             (blob) => {
@@ -204,8 +258,7 @@ export async function generateThumbnail(fileBuffer: ArrayBuffer): Promise<Blob> 
                 reject(new Error('Failed to generate thumbnail blob'))
               }
             },
-            'image/jpeg',
-            0.8
+            'image/png'
           )
         } catch (error) {
           reject(new Error(`Failed to generate thumbnail: ${error instanceof Error ? error.message : 'Unknown error'}`))
@@ -235,7 +288,7 @@ export async function uploadToSupabase(
     const timestamp = Date.now()
     const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
     const modelFileName = `${userId}/${timestamp}_${sanitizedFileName}`
-    const thumbnailFileName = `${userId}/${timestamp}_${sanitizedFileName.replace('.glb', '.jpg')}`
+    const thumbnailFileName = `${userId}/${timestamp}_${sanitizedFileName.replace('.glb', '.png')}`
     
     // 1. Analyze model
     console.log('Analyzing model...')
@@ -263,7 +316,7 @@ export async function uploadToSupabase(
     const { data: thumbnailData, error: thumbnailError } = await supabase.storage
       .from('thumbnails')
       .upload(thumbnailFileName, thumbnailBlob, {
-        contentType: 'image/jpeg',
+        contentType: 'image/png',
         upsert: false
       })
     

@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'RoboMill Docs - The Manual',
+  title: 'Atomic Rig Docs - The Manual',
   description: 'Documentation for building awesome robot avatars',
 };
 
@@ -96,7 +96,7 @@ export default function DocsPage() {
               <span className="text-3xl">🤖</span>
               <div>
                 <h1 className="text-2xl font-bold text-gray-900">
-                  RoboMill Documentation
+                  Atomic Rig Documentation
                 </h1>
                 <p className="text-sm text-gray-500">
                   Everything you need to build amazing robot avatars
@@ -239,7 +239,7 @@ export default function DocsPage() {
             <div className="flex items-center justify-center gap-2 text-gray-400">
               <span className="text-sm">Built with</span>
               <span className="text-red-500">❤️</span>
-              <span className="text-sm">by the RoboMill team</span>
+              <span className="text-sm">by the Atomic Rig team</span>
             </div>
             <div className="flex items-center justify-center gap-2 text-xs text-gray-400">
               <span className="w-2 h-2 bg-green-500 rounded-full"></span>

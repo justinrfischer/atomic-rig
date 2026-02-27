@@ -9,7 +9,7 @@ export default function SentryTestPage() {
   }
 
   const captureMessage = () => {
-    Sentry.captureMessage('Test message from RoboMill', 'info')
+    Sentry.captureMessage('Test message from Atomic Rig', 'info')
     alert('Message sent to Sentry - check your dashboard')
   }
 

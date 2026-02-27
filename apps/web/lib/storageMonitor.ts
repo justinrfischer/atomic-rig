@@ -155,7 +155,7 @@ export function clearOldAutoSaveBackups(): number {
     // Find all backup keys
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)
-      if (key && key.startsWith('robomill_autosave_backup_')) {
+      if (key && key.startsWith('atomicrig_autosave_backup_')) {
         backupKeys.push(key)
       }
     }
@@ -277,13 +277,13 @@ export function getStorageRecommendations(): string[] {
   const breakdown = getStorageBreakdown()
   
   // Check avatar collection size
-  const avatarSize = breakdown.get('robomill_avatar') || 0
+  const avatarSize = breakdown.get('atomicrig_avatar') || 0
   if (avatarSize > usage.used * 0.5) {
     recommendations.push('Delete old avatars from the gallery')
   }
   
   // Check auto-save backups
-  const autoSaveSize = breakdown.get('robomill_autosave') || 0
+  const autoSaveSize = breakdown.get('atomicrig_autosave') || 0
   if (autoSaveSize > usage.used * 0.2) {
     recommendations.push('Clear old auto-save backups')
   }

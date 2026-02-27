@@ -7,8 +7,8 @@
 import type { Avatar } from './avatarSchema'
 
 // localStorage keys
-const AUTOSAVE_KEY = 'robomill_autosave_v1'
-const AUTOSAVE_BACKUP_KEY = 'robomill_autosave_backup'
+const AUTOSAVE_KEY = 'atomicrig_autosave_v1'
+const AUTOSAVE_BACKUP_KEY = 'atomicrig_autosave_backup'
 
 /**
  * Auto-save wrapper containing avatar data and metadata
@@ -181,7 +181,7 @@ export function clearLocalStorage(): void {
 /**
  * Get localStorage usage information
  * 
- * Calculates approximate storage usage for RoboMill data
+ * Calculates approximate storage usage for Atomic Rig data
  * 
  * @returns Storage usage stats
  */

@@ -58,7 +58,7 @@ export default function ThumbnailGeneratorTest() {
         if (uploadToSupabase) {
           const uploadFormData = new FormData()
           uploadFormData.append('bitId', bit.id)
-          uploadFormData.append('thumbnail', thumbnailBlob, `${bit.id}.jpg`)
+          uploadFormData.append('thumbnail', thumbnailBlob, `${bit.id}.png`)
 
           const uploadResponse = await fetch('/api/update-catalog-thumbnails', {
             method: 'POST',

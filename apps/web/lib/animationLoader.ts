@@ -51,6 +51,7 @@ export interface AnimationFile {
  * List of available animation files
  */
 export const ANIMATION_FILES: AnimationFile[] = [
+  { name: 'T-Pose', path: '/models/animations/T-Pose.fbx' },
   { name: 'Idle', path: '/models/animations/idle.fbx' },
   { name: 'Idle 2', path: '/models/animations/idle (2).fbx' },
   { name: 'Idle 3', path: '/models/animations/idle (3).fbx' },

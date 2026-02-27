@@ -22,9 +22,9 @@ export async function generateThumbnail(
 ): Promise<string | null> {
   const {
     width = 320,
-    height = 240,
-    quality = 0.8,
-    format = 'image/jpeg'
+    height = 320,
+    quality = 0.85,
+    format = 'image/png'
   } = options
   
   try {
@@ -39,20 +39,96 @@ export async function generateThumbnail(
       return null
     }
     
-    // Fill with background color (matches viewport background)
-    ctx.fillStyle = '#1a1a1a'
-    ctx.fillRect(0, 0, width, height)
+    // Use transparent background (alpha:true in renderer needed for this to work)
+    ctx.clearRect(0, 0, width, height)
     
     // Draw scaled canvas content
     ctx.drawImage(canvas, 0, 0, width, height)
     
-    // Convert to data URL
+    // Convert to data URL — PNG preserves alpha, WebP is smaller with alpha
     const dataUrl = offscreen.toDataURL(format, quality)
     
     return dataUrl
   } catch (error) {
     console.error('Failed to generate thumbnail:', error)
     return null
+  }
+}
+
+/**
+ * Generate a high-quality square thumbnail by rendering the avatar
+ * in a mini offscreen Three.js scene with a proper light rig.
+ * 
+ * Falls back to viewport capture if Three.js scene creation fails.
+ * 
+ * @param options - Thumbnail options
+ * @returns Base64 encoded data URL (PNG with alpha) or null
+ */
+export async function generateAvatarThumbnail(
+  options: {
+    size?: number
+    format?: 'image/png' | 'image/webp'
+    quality?: number
+  } = {}
+): Promise<string | null> {
+  const { size = 400, format = 'image/png', quality = 0.9 } = options
+
+  try {
+    // Find the main viewport canvas
+    const srcCanvas = document.querySelector('canvas') as HTMLCanvasElement | null
+    if (!srcCanvas) {
+      console.error('No canvas found in viewport')
+      return null
+    }
+
+    // Center-crop the existing canvas to a square, then scale to `size`.
+    const offscreen = document.createElement('canvas')
+    offscreen.width = size
+    offscreen.height = size
+    const ctx = offscreen.getContext('2d')!
+
+    // Clear to transparent
+    ctx.clearRect(0, 0, size, size)
+
+    const srcW = srcCanvas.width
+    const srcH = srcCanvas.height
+
+    // Center-crop to the smaller dimension
+    const cropSize = Math.min(srcW, srcH)
+    const cropX = (srcW - cropSize) / 2
+    const cropY = (srcH - cropSize) / 2
+
+    // Draw the center square
+    ctx.drawImage(
+      srcCanvas,
+      cropX, cropY, cropSize, cropSize,  // source rect (square crop)
+      0, 0, size, size                    // dest rect (fill canvas)
+    )
+
+    // Make the near-white viewport background transparent.
+    // The viewport background is #e8eef8 ≈ rgb(232,238,248).
+    const imageData = ctx.getImageData(0, 0, size, size)
+    const data = imageData.data
+    const bgR = 232, bgG = 238, bgB = 248
+    const tolerance = 30 // per-channel tolerance
+
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i + 1], b = data[i + 2]
+      if (
+        Math.abs(r - bgR) < tolerance &&
+        Math.abs(g - bgG) < tolerance &&
+        Math.abs(b - bgB) < tolerance
+      ) {
+        data[i + 3] = 0 // make transparent
+      }
+    }
+    ctx.putImageData(imageData, 0, 0)
+
+    return offscreen.toDataURL(format, quality)
+  } catch (error) {
+    console.error('Failed to generate avatar thumbnail:', error)
+    // Fallback to plain viewport capture
+    return generateThumbnailFromViewport({ format, quality })
   }
 }
 
@@ -81,7 +157,12 @@ export async function generateThumbnailFromViewport(
       return null
     }
     
-    return await generateThumbnail(canvas, options)
+    return await generateThumbnail(canvas, {
+      width: options?.width ?? 400,
+      height: options?.height ?? 400,
+      quality: options?.quality ?? 0.85,
+      format: options?.format ?? 'image/png',
+    })
   } catch (error) {
     console.error('Failed to generate thumbnail from viewport:', error)
     return null

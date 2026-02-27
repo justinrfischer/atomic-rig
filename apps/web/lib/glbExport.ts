@@ -17,6 +17,8 @@ import type { BitInstance } from './avatarStore'
 import { getBoneObject, getBoneObjects, getActiveSkeleton } from './skeleton'
 import { applyFormatters, type ExportComponent } from './exportFormatter'
 import { getExportTarget } from './exportTargets/index'
+import type { ValidationIssue } from './validators/vrchat'
+import { applyPose, restoreSnapshot, type PoseId, type BoneSnapshot } from './skeletonPoser'
 
 // ---------------------------------------------------------------------------
 // Skeleton scene registry — set by Skeleton.tsx after GLTF loads
@@ -40,13 +42,32 @@ export interface GLBExportOptions {
   /** Export target ID — e.g. 'vrchat-pc'. Looked up from EXPORT_TARGETS registry. */
   targetId: string
   avatarName: string
+  /**
+   * Bind pose to bake into the GLB.  If omitted the skeleton is exported in
+   * whatever pose it is currently in.  VRChat requires A-pose or T-pose;
+   * use the export target's `recommendedPose` field to pick the right default.
+   */
+  poseId?: PoseId
 }
 
 export interface GLBExportResult {
   success: boolean
-  warnings: string[]
-  errors: string[]
+  /** Blocking issues — download is prevented until all are resolved */
+  errors: ValidationIssue[]
+  /** Non-blocking notes (performance warnings, etc.) */
+  warnings: ValidationIssue[]
   blob?: Blob
+}
+
+// ---------------------------------------------------------------------------
+// Internal helpers — produce typed ValidationIssues for system-level failures
+// (e.g. skeleton not loaded) that are outside the normal validator pipeline.
+// ---------------------------------------------------------------------------
+function sysErr(message: string): ValidationIssue {
+  return { rule: 'system', message, severity: 'error' }
+}
+function sysWarn(message: string): ValidationIssue {
+  return { rule: 'system', message, severity: 'warning' }
 }
 
 /**
@@ -69,7 +90,7 @@ export async function exportAvatarGLB(
     return {
       success: false,
       warnings: [],
-      errors: [`Unknown export target: "${targetId}". Available targets: vrchat-pc, vrchat-quest, generic.`],
+      errors: [sysErr(`Unknown export target: "${targetId}". Available targets: vrchat-pc, vrchat-quest, generic.`)],
     }
   }
 
@@ -81,7 +102,7 @@ export async function exportAvatarGLB(
     return {
       success: false,
       warnings: [],
-      errors: ['Skeleton scene is not loaded. Open the editor and wait for the skeleton to finish loading.'],
+      errors: [sysErr('Skeleton scene is not loaded. Open the editor and wait for the skeleton to finish loading.')],
     }
   }
 
@@ -90,10 +111,25 @@ export async function exportAvatarGLB(
     return {
       success: false,
       warnings: [],
-      errors: ['Skeleton data is not initialised. Please wait for the editor to finish loading.'],
+      errors: [sysErr('Skeleton data is not initialised. Please wait for the editor to finish loading.')],
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Apply bind pose to live skeleton
+  //
+  // Must happen BEFORE the SkinnedMesh synthesis so that the boneInverse
+  // matrices (bind matrices) capture the posed state.  The finally block below
+  // restores every bone that was touched after the GLB is serialised.
+  // -------------------------------------------------------------------------
+  let poseSnapshot: BoneSnapshot | null = null
+  if (options.poseId) {
+    const liveBones = getBoneObjects() as Map<string, THREE.Object3D>
+    poseSnapshot = await applyPose(liveBones, options.poseId)
+    console.log(`[glbExport] Applied ${options.poseId} to live skeleton (${poseSnapshot.size} bones modified).`)
+  }
+
+  try {
   // -------------------------------------------------------------------------
   // Find or synthesise the SkinnedMesh that carries the shared skeleton.
   //
@@ -132,7 +168,7 @@ export async function exportAvatarGLB(
       return {
         success: false,
         warnings: [],
-        errors: ['No bones found in skeleton scene. Make sure the editor has finished loading the skeleton before exporting.'],
+        errors: [sysErr('No bones found in skeleton scene. Make sure the editor has finished loading the skeleton before exporting.')],
       }
     }
 
@@ -232,10 +268,10 @@ export async function exportAvatarGLB(
     return {
       success: false,
       warnings: [
-        ...formatterWarnings,
-        ...validation.warnings.map((w) => w.message),
+        ...formatterWarnings.map(sysWarn),
+        ...validation.warnings,
       ],
-      errors: validation.errors.map((e) => e.message),
+      errors: validation.errors,
     }
   }
 
@@ -313,8 +349,8 @@ export async function exportAvatarGLB(
     return {
       success: true,
       warnings: [
-        ...formatterWarnings,
-        ...validation.warnings.map((w) => w.message),
+        ...formatterWarnings.map(sysWarn),
+        ...validation.warnings,
       ],
       errors: [],
       blob,
@@ -323,8 +359,16 @@ export async function exportAvatarGLB(
     const message = err instanceof Error ? err.message : String(err)
     return {
       success: false,
-      warnings: formatterWarnings,
-      errors: [`GLTFExporter failed: ${message}`],
+      warnings: formatterWarnings.map(sysWarn),
+      errors: [sysErr(`GLTFExporter failed: ${message}`)],
+    }
+  }
+
+  } finally {
+    // Restore every bone rotated by applyPose so the live scene is unchanged.
+    if (poseSnapshot) {
+      restoreSnapshot(getBoneObjects() as Map<string, THREE.Object3D>, poseSnapshot)
+      console.log('[glbExport] Restored live skeleton to pre-pose state.')
     }
   }
 }

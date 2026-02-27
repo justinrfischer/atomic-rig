@@ -29,8 +29,8 @@ interface CollectionIndex {
 }
 
 // localStorage keys
-const COLLECTION_INDEX_KEY = 'robomill_collection_index'
-const AVATAR_KEY_PREFIX = 'robomill_avatar_'
+const COLLECTION_INDEX_KEY = 'atomicrig_collection_index'
+const AVATAR_KEY_PREFIX = 'atomicrig_avatar_'
 
 /**
  * Get avatar localStorage key

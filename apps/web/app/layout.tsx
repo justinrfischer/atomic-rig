@@ -11,7 +11,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "RoboMill - Avatar Editor",
+  title: "Atomic Rig - Avatar Editor",
   description: "Create and customize 3D robot avatars",
 };
 

@@ -35,8 +35,8 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const title = docTitles[params.slug as keyof typeof docTitles] || 'Documentation';
   return {
-    title: `${title} - RoboMill Docs`,
-    description: `RoboMill documentation: ${title}`,
+    title: `${title} - Atomic Rig Docs`,
+    description: `Atomic Rig documentation: ${title}`,
   };
 }
 

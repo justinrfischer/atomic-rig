@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
           price_data: {
             currency: 'usd',
             product_data: {
-              name: `RoboMill ${pack.name}`,
+              name: `Atomic Rig ${pack.name}`,
               description: `${pack.credits} 3D generation credits`,
             },
             unit_amount: Math.round(pack.priceUsd * 100), // cents

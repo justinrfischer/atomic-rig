@@ -213,12 +213,12 @@ function DragDropPlacement() {
     if (!canvas) return
     
     const handleDragEnter = (e: DragEvent) => {
-      if (!e.dataTransfer?.types.includes('application/robomill-bit')) return
+      if (!e.dataTransfer?.types.includes('application/atomicrig-bit')) return
       e.preventDefault()
     }
     
     const handleDragOver = (e: DragEvent) => {
-      if (!e.dataTransfer?.types.includes('application/robomill-bit')) return
+      if (!e.dataTransfer?.types.includes('application/atomicrig-bit')) return
       e.preventDefault()
       e.dataTransfer.dropEffect = 'copy'
       
@@ -236,7 +236,7 @@ function DragDropPlacement() {
     
     const handleDrop = (e: DragEvent) => {
       e.preventDefault()
-      const bitId = e.dataTransfer?.getData('application/robomill-bit')
+      const bitId = e.dataTransfer?.getData('application/atomicrig-bit')
       
       if (!bitId) return
       
@@ -741,7 +741,50 @@ export default function Viewport() {
         </div>
       )}
       
-      <div ref={canvasRef} className="w-full h-full">
+      {/* Touch transform mode strip — shown on small screens below the viewport controls */}
+      <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-10 flex gap-2 md:hidden">
+        <button
+          onTouchStart={(e) => { e.preventDefault(); setTransformMode('translate') }}
+          className={`w-12 h-12 rounded-2xl flex items-center justify-center text-sm shadow-lg border transition-colors ${
+            transformMode === 'translate'
+              ? 'bg-blue-500 text-white border-blue-400'
+              : 'bg-white/80 text-slate-600 border-blue-100'
+          }`}
+          title="Move (W)"
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+          </svg>
+        </button>
+        <button
+          onTouchStart={(e) => { e.preventDefault(); setTransformMode('rotate') }}
+          className={`w-12 h-12 rounded-2xl flex items-center justify-center text-sm shadow-lg border transition-colors ${
+            transformMode === 'rotate'
+              ? 'bg-blue-500 text-white border-blue-400'
+              : 'bg-white/80 text-slate-600 border-blue-100'
+          }`}
+          title="Rotate (E)"
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+        <button
+          onTouchStart={(e) => { e.preventDefault(); setTransformMode('scale') }}
+          className={`w-12 h-12 rounded-2xl flex items-center justify-center text-sm shadow-lg border transition-colors ${
+            transformMode === 'scale'
+              ? 'bg-blue-500 text-white border-blue-400'
+              : 'bg-white/80 text-slate-600 border-blue-100'
+          }`}
+          title="Scale (R)"
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+          </svg>
+        </button>
+      </div>
+
+      <div ref={canvasRef} className="w-full h-full" style={{ touchAction: 'none' }}>
         <Canvas key={canvasKeyRef.current} {...canvasProps}>
         <SceneClearColor />
         {/* Lighting */}
@@ -808,8 +851,14 @@ export default function Viewport() {
           infiniteGrid
         />
         
-        {/* Controls */}
-        <OrbitControls ref={orbitControlsRef} makeDefault />
+        {/* Controls — one-finger: rotate, two-finger: dolly+pan */}
+        <OrbitControls
+          ref={orbitControlsRef}
+          makeDefault
+          enablePan={true}
+          enableZoom={true}
+          enableRotate={true}
+        />
         
         {/* Drag-drop from BitLibrary onto viewport */}
         <DragDropPlacement />
