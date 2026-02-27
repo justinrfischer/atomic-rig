@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { getSupabaseAdmin } from '@/lib/supabase'
+import { getSupabaseAdmin, type Avatar } from '@/lib/supabase'
 
 // GET /api/avatars/[id] - Get single avatar
 export async function GET(
@@ -15,7 +15,7 @@ export async function GET(
       .from('avatars')
       .select('*')
       .eq('id', id)
-      .single()
+      .single() as { data: Avatar | null, error: unknown }
 
     if (error) {
       return NextResponse.json({ error: 'Avatar not found' }, { status: 404 })
@@ -61,7 +61,7 @@ export async function PUT(
       .eq('id', id)
       .eq('user_id', userId) // Ensure user owns the avatar
       .select()
-      .single()
+      .single() as { data: Avatar | null, error: unknown }
 
     if (error) {
       console.error('Supabase error:', error)

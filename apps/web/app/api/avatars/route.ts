@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { getSupabaseAdmin } from '@/lib/supabase'
+import { getSupabaseAdmin, type Avatar } from '@/lib/supabase'
 
 // GET /api/avatars - List user's avatars
 export async function GET(request: NextRequest) {
@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
       .from('avatars')
       .select('*')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false })
+      .order('created_at', { ascending: false }) as { data: Avatar[] | null, error: unknown }
 
     if (error) {
       console.error('Supabase error:', error)
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
         is_public: is_public || false
       })
       .select()
-      .single()
+      .single() as { data: Avatar | null, error: unknown }
 
     if (error) {
       console.error('Supabase error:', error)
