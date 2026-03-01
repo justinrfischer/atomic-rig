@@ -928,6 +928,37 @@ async function main() {
     process.exit(0)
   }
 
+  // When force-reseeding, wipe existing seed rows first to avoid UNIQUE conflicts
+  if (process.env.FORCE_RESEED) {
+    console.log('\n🧹  Force re-seed: cleaning existing seed data first...')
+    const SEED_CREATOR_IDS = CREATORS.map(c => c.user_id)
+
+    // Fetch seed listing ids first (needed for FK deletes)
+    const { data: seedListings } = await supabase
+      .from('marketplace_items')
+      .select('id')
+      .contains('tags', [SEED_TAG])
+    const seedListingIds = (seedListings ?? []).map(r => r.id)
+
+    if (seedListingIds.length > 0) {
+      await supabase.from('listing_reviews').delete().in('listing_id', seedListingIds)
+      const { data: seedPurchases } = await supabase
+        .from('marketplace_purchases').select('id').in('item_id', seedListingIds)
+      const seedPurchaseIds = (seedPurchases ?? []).map(r => r.id)
+      if (seedPurchaseIds.length > 0) {
+        await supabase.from('purchase_access').delete().in('purchase_id', seedPurchaseIds)
+      }
+      await supabase.from('marketplace_purchases').delete().in('item_id', seedListingIds)
+      await supabase.from('marketplace_items').delete().in('id', seedListingIds)
+    }
+
+    await supabase.from('bits').delete().in('user_id', SEED_CREATOR_IDS)
+    await supabase.from('creator_accounts').delete().in('user_id', SEED_CREATOR_IDS)
+    // Also clean orphaned purchases where both buyer and creator are seed accounts
+    await supabase.from('marketplace_purchases').delete().in('buyer_id', SEED_CREATOR_IDS)
+    console.log('  ✓ Existing seed data removed')
+  }
+
   try {
     const urlMap = await uploadGlbs()
     await insertCreators()
