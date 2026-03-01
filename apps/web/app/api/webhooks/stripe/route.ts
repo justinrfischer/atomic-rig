@@ -9,7 +9,9 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
-import { getSupabaseAdmin } from '@/lib/supabase'
+import { clerkClient } from '@clerk/nextjs/server'
+import { getSupabaseAdmin, getSupabaseAdminAny } from '@/lib/supabase'
+import { getTierFromPriceId } from '@/lib/subscriptionManager'
 
 function getStripe() {
   if (!process.env.STRIPE_SECRET_KEY) {
@@ -59,6 +61,88 @@ export async function POST(request: NextRequest) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session
 
+        // ── Marketplace purchase ─────────────────────────────────────────────
+        if (session.metadata?.type === 'marketplace_purchase') {
+          const { listingId, buyerId, creatorId, priceUsd, platformFee, creatorPayout } =
+            session.metadata
+
+          if (!listingId || !buyerId || !creatorId) {
+            console.error('[stripe-webhook] marketplace_purchase missing metadata:', session.metadata)
+            break
+          }
+
+          const supabaseAdmin = getSupabaseAdminAny()
+          const paymentIntentId = session.payment_intent as string | null
+
+          // Insert purchase record — stripe_payment_intent_id has UNIQUE constraint
+          // so a duplicate insert will return error code 23505 (idempotency guard)
+          const { error: insertErr } = await supabaseAdmin
+            .from('marketplace_purchases')
+            .insert({
+              item_id: listingId,
+              buyer_id: buyerId,
+              creator_id: creatorId,
+              price_paid: parseFloat(priceUsd),
+              platform_fee: parseFloat(platformFee),
+              creator_payout: parseFloat(creatorPayout),
+              stripe_payment_intent_id: paymentIntentId,
+              payment_status: 'completed',
+              purchased_at: new Date().toISOString(),
+            } as any)
+
+          if (insertErr) {
+            if (insertErr.code === '23505') {
+              console.log('[stripe-webhook] Marketplace purchase already processed:', session.id)
+            } else {
+              console.error('[stripe-webhook] Failed to insert marketplace purchase:', insertErr)
+            }
+            break
+          }
+
+          // Increment listing stats (read-modify-write; acceptable at MVP scale)
+          const price = parseFloat(priceUsd)
+          const { data: itemData } = await supabaseAdmin
+            .from('marketplace_items')
+            .select('purchase_count, total_revenue')
+            .eq('id', listingId)
+            .maybeSingle()
+
+          if (itemData) {
+            await supabaseAdmin
+              .from('marketplace_items')
+              .update({
+                purchase_count: itemData.purchase_count + 1,
+                total_revenue: Number(itemData.total_revenue) + price,
+              })
+              .eq('id', listingId)
+          }
+
+          // Increment creator stats (best-effort)
+          const payout = parseFloat(creatorPayout)
+          const { data: creatorData } = await supabaseAdmin
+            .from('creator_accounts')
+            .select('total_sales, total_revenue, pending_payout')
+            .eq('user_id', creatorId)
+            .maybeSingle()
+
+          if (creatorData) {
+            await supabaseAdmin
+              .from('creator_accounts')
+              .update({
+                total_sales: creatorData.total_sales + 1,
+                total_revenue: Number(creatorData.total_revenue) + payout,
+                pending_payout: Number(creatorData.pending_payout) + payout,
+              })
+              .eq('user_id', creatorId)
+          }
+
+          console.log(
+            `[stripe-webhook] Marketplace purchase fulfilled: listing ${listingId} → buyer ${buyerId}`
+          )
+          break
+        }
+
+        // ── Credits purchase ─────────────────────────────────────────────────
         const userId = session.metadata?.userId
         const packId = session.metadata?.packId
         const credits = parseInt(session.metadata?.credits || '0', 10)
@@ -83,7 +167,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Add credits atomically
-        const { data: creditResult, error: creditError } = await supabaseAdmin
+        const { error: creditError } = await supabaseAdmin
           .rpc('add_purchased_credits' as any, {
             p_user_id: userId,
             p_credits: credits,
@@ -91,7 +175,6 @@ export async function POST(request: NextRequest) {
 
         if (creditError) {
           console.error('[stripe-webhook] Failed to add credits:', creditError)
-          // Don't return 500 — Stripe would retry. Log for manual resolution.
         }
 
         // Record the purchase
@@ -111,6 +194,50 @@ export async function POST(request: NextRequest) {
         }
 
         console.log(`[stripe-webhook] Granted ${credits} credits to user ${userId} (pack: ${packId})`)
+        break
+      }
+
+      case 'customer.subscription.created':
+      case 'customer.subscription.updated': {
+        const sub = event.data.object as Stripe.Subscription
+        const priceId = sub.items.data[0]?.price.id
+        const subUserId = sub.metadata?.userId
+
+        if (!subUserId) {
+          console.error('[stripe-webhook] Subscription missing userId in metadata:', sub.id)
+          break
+        }
+
+        const tier = getTierFromPriceId(priceId)
+        const client = await clerkClient()
+        await client.users.updateUserMetadata(subUserId, {
+          publicMetadata: {
+            tier,
+            stripeSubscriptionId: sub.id,
+            stripeCustomerId: sub.customer as string,
+          },
+        })
+        console.log(`[stripe-webhook] Set tier=${tier} for user ${subUserId} (sub: ${sub.id})`)
+        break
+      }
+
+      case 'customer.subscription.deleted': {
+        const sub = event.data.object as Stripe.Subscription
+        const subUserId = sub.metadata?.userId
+
+        if (!subUserId) {
+          console.error('[stripe-webhook] Subscription deletion missing userId in metadata:', sub.id)
+          break
+        }
+
+        const client = await clerkClient()
+        await client.users.updateUserMetadata(subUserId, {
+          publicMetadata: {
+            tier: 'free',
+            stripeSubscriptionId: null,
+          },
+        })
+        console.log(`[stripe-webhook] Downgraded user ${subUserId} to free (sub deleted: ${sub.id})`)
         break
       }
 

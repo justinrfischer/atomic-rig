@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { toast } from 'sonner'
 import Link from 'next/link'
-import { SignInButton, SignUpButton, SignedIn, SignedOut, UserButton, useAuth } from '@clerk/nextjs'
+import { SignInButton, SignUpButton, SignedIn, SignedOut, UserButton, useAuth, useUser } from '@clerk/nextjs'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { KeyboardShortcutsDialog } from '@/components/ui/KeyboardShortcutsDialog'
@@ -29,6 +29,8 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   // Without this, SignedIn/SignedOut/UserButton stay invisible until something else
   // triggers a re-render (e.g. clicking Quick Load).
   const { isLoaded: _clerkLoaded } = useAuth()
+  const { user } = useUser()
+  const subscriptionTier = (user?.publicMetadata?.tier as string | undefined) ?? 'free'
 
   const avatarName = useAvatarStore((state) => state.avatarName)
   const setAvatarName = useAvatarStore((state) => state.setAvatarName)
@@ -396,6 +398,28 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         <div className="ml-auto flex items-center gap-3">
           {/* My Profile (signed in only) */}
           <SignedIn>
+            {subscriptionTier !== 'free' && (
+              <Link
+                href="/upgrade"
+                className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                  subscriptionTier === 'dev'
+                    ? 'bg-violet-100 text-violet-700 ring-1 ring-violet-300'
+                    : 'bg-blue-100 text-blue-700 ring-1 ring-blue-300'
+                }`}
+                title={`${subscriptionTier === 'dev' ? 'Dev' : 'Pro'} plan`}
+              >
+                {subscriptionTier === 'dev' ? 'Dev' : 'Pro'}
+              </Link>
+            )}
+            {subscriptionTier === 'free' && (
+              <Link
+                href="/upgrade"
+                className="text-xs font-medium text-slate-500 hover:text-blue-600 px-2 py-0.5 rounded-full hover:bg-blue-50 transition-colors"
+                title="Upgrade your plan"
+              >
+                Upgrade
+              </Link>
+            )}
             <Link
               href="/profile"
               className="text-slate-700 hover:text-slate-900 transition-colors flex items-center gap-1.5 text-sm px-2 py-1 rounded-lg hover:bg-white/60"

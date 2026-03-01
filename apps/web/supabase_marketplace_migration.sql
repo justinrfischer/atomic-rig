@@ -67,13 +67,14 @@ CREATE TABLE IF NOT EXISTS marketplace_items (
 );
 
 -- Indexes for performance
-CREATE INDEX idx_items_creator ON marketplace_items(creator_id);
-CREATE INDEX idx_items_status ON marketplace_items(status) WHERE status = 'active';
-CREATE INDEX idx_items_type ON marketplace_items(item_type);
-CREATE INDEX idx_items_category ON marketplace_items(category);
-CREATE INDEX idx_items_created ON marketplace_items(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_items_creator ON marketplace_items(creator_id);
+CREATE INDEX IF NOT EXISTS idx_items_status ON marketplace_items(status) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_items_type ON marketplace_items(item_type);
+CREATE INDEX IF NOT EXISTS idx_items_category ON marketplace_items(category);
+CREATE INDEX IF NOT EXISTS idx_items_created ON marketplace_items(created_at DESC);
 
 -- Updated_at trigger
+DROP TRIGGER IF EXISTS update_marketplace_items_updated_at ON marketplace_items;
 CREATE TRIGGER update_marketplace_items_updated_at
   BEFORE UPDATE ON marketplace_items
   FOR EACH ROW
@@ -123,14 +124,14 @@ CREATE TABLE IF NOT EXISTS marketplace_purchases (
 );
 
 -- Indexes
-CREATE INDEX idx_purchases_buyer ON marketplace_purchases(buyer_id);
-CREATE INDEX idx_purchases_creator ON marketplace_purchases(creator_id);
-CREATE INDEX idx_purchases_item ON marketplace_purchases(item_id);
-CREATE INDEX idx_purchases_payment_intent ON marketplace_purchases(stripe_payment_intent_id);
-CREATE INDEX idx_purchases_date ON marketplace_purchases(purchased_at DESC);
+CREATE INDEX IF NOT EXISTS idx_purchases_buyer ON marketplace_purchases(buyer_id);
+CREATE INDEX IF NOT EXISTS idx_purchases_creator ON marketplace_purchases(creator_id);
+CREATE INDEX IF NOT EXISTS idx_purchases_item ON marketplace_purchases(item_id);
+CREATE INDEX IF NOT EXISTS idx_purchases_payment_intent ON marketplace_purchases(stripe_payment_intent_id);
+CREATE INDEX IF NOT EXISTS idx_purchases_date ON marketplace_purchases(purchased_at DESC);
 
 -- Prevent duplicate purchases (can't buy same item twice)
-CREATE UNIQUE INDEX idx_unique_purchase ON marketplace_purchases(buyer_id, item_id) 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_purchase ON marketplace_purchases(buyer_id, item_id) 
   WHERE payment_status = 'completed';
 
 -- ============================================================================
@@ -178,11 +179,12 @@ CREATE TABLE IF NOT EXISTS creator_accounts (
 );
 
 -- Indexes
-CREATE INDEX idx_creator_tier ON creator_accounts(creator_tier);
-CREATE INDEX idx_creator_verified ON creator_accounts(is_verified);
-CREATE INDEX idx_creator_stripe ON creator_accounts(stripe_account_id);
+CREATE INDEX IF NOT EXISTS idx_creator_tier ON creator_accounts(creator_tier);
+CREATE INDEX IF NOT EXISTS idx_creator_verified ON creator_accounts(is_verified);
+CREATE INDEX IF NOT EXISTS idx_creator_stripe ON creator_accounts(stripe_account_id);
 
 -- Updated_at trigger
+DROP TRIGGER IF EXISTS update_creator_accounts_updated_at ON creator_accounts;
 CREATE TRIGGER update_creator_accounts_updated_at
   BEFORE UPDATE ON creator_accounts
   FOR EACH ROW
@@ -215,6 +217,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS upgrade_creator_tier ON creator_accounts;
 CREATE TRIGGER upgrade_creator_tier
   BEFORE UPDATE ON creator_accounts
   FOR EACH ROW
@@ -246,9 +249,9 @@ CREATE TABLE IF NOT EXISTS bit_fingerprints (
 );
 
 -- Indexes for fast duplicate detection
-CREATE INDEX idx_fingerprints_vertex_hash ON bit_fingerprints(vertex_hash);
-CREATE INDEX idx_fingerprints_creator ON bit_fingerprints(creator_id);
-CREATE INDEX idx_fingerprints_bit ON bit_fingerprints(bit_id);
+CREATE INDEX IF NOT EXISTS idx_fingerprints_vertex_hash ON bit_fingerprints(vertex_hash);
+CREATE INDEX IF NOT EXISTS idx_fingerprints_creator ON bit_fingerprints(creator_id);
+CREATE INDEX IF NOT EXISTS idx_fingerprints_bit ON bit_fingerprints(bit_id);
 
 -- ============================================================================
 -- 5. PURCHASE_ACCESS TABLE
@@ -277,9 +280,9 @@ CREATE TABLE IF NOT EXISTS purchase_access (
 );
 
 -- Indexes for fast access checks
-CREATE INDEX idx_access_user ON purchase_access(user_id);
-CREATE INDEX idx_access_item ON purchase_access(item_type, item_id);
-CREATE INDEX idx_access_purchase ON purchase_access(purchase_id);
+CREATE INDEX IF NOT EXISTS idx_access_user ON purchase_access(user_id);
+CREATE INDEX IF NOT EXISTS idx_access_item ON purchase_access(item_type, item_id);
+CREATE INDEX IF NOT EXISTS idx_access_purchase ON purchase_access(purchase_id);
 
 -- ============================================================================
 -- 6. ROW LEVEL SECURITY (RLS) POLICIES
@@ -297,26 +300,31 @@ ALTER TABLE purchase_access ENABLE ROW LEVEL SECURITY;
 -- ============================================================================
 
 -- Anyone can view active listings
+DROP POLICY IF EXISTS "Anyone can view active marketplace items" ON marketplace_items;
 CREATE POLICY "Anyone can view active marketplace items"
   ON marketplace_items FOR SELECT
   USING (status = 'active');
 
 -- Creators can view their own items (any status)
+DROP POLICY IF EXISTS "Creators can view their own items" ON marketplace_items;
 CREATE POLICY "Creators can view their own items"
   ON marketplace_items FOR SELECT
   USING (auth.uid()::text = creator_id);
 
 -- Creators can create listings
+DROP POLICY IF EXISTS "Users can create marketplace listings" ON marketplace_items;
 CREATE POLICY "Users can create marketplace listings"
   ON marketplace_items FOR INSERT
   WITH CHECK (auth.uid()::text = creator_id);
 
 -- Creators can update their own listings
+DROP POLICY IF EXISTS "Creators can update their own listings" ON marketplace_items;
 CREATE POLICY "Creators can update their own listings"
   ON marketplace_items FOR UPDATE
   USING (auth.uid()::text = creator_id);
 
 -- Creators can delete/delist their own items
+DROP POLICY IF EXISTS "Creators can delete their own listings" ON marketplace_items;
 CREATE POLICY "Creators can delete their own listings"
   ON marketplace_items FOR DELETE
   USING (auth.uid()::text = creator_id);
@@ -326,11 +334,13 @@ CREATE POLICY "Creators can delete their own listings"
 -- ============================================================================
 
 -- Buyers can view their own purchases
+DROP POLICY IF EXISTS "Buyers can view their purchases" ON marketplace_purchases;
 CREATE POLICY "Buyers can view their purchases"
   ON marketplace_purchases FOR SELECT
   USING (auth.uid()::text = buyer_id);
 
 -- Creators can view purchases of their items
+DROP POLICY IF EXISTS "Creators can view their sales" ON marketplace_purchases;
 CREATE POLICY "Creators can view their sales"
   ON marketplace_purchases FOR SELECT
   USING (auth.uid()::text = creator_id);
@@ -343,16 +353,19 @@ CREATE POLICY "Creators can view their sales"
 -- ============================================================================
 
 -- Anyone can view creator profiles
+DROP POLICY IF EXISTS "Anyone can view creator profiles" ON creator_accounts;
 CREATE POLICY "Anyone can view creator profiles"
   ON creator_accounts FOR SELECT
   USING (TRUE);
 
 -- Users can create their own creator account
+DROP POLICY IF EXISTS "Users can create creator account" ON creator_accounts;
 CREATE POLICY "Users can create creator account"
   ON creator_accounts FOR INSERT
   WITH CHECK (auth.uid()::text = user_id);
 
 -- Users can update their own creator account
+DROP POLICY IF EXISTS "Users can update their creator account" ON creator_accounts;
 CREATE POLICY "Users can update their creator account"
   ON creator_accounts FOR UPDATE
   USING (auth.uid()::text = user_id);
@@ -369,6 +382,7 @@ CREATE POLICY "Users can update their creator account"
 -- ============================================================================
 
 -- Users can view their own access grants
+DROP POLICY IF EXISTS "Users can view their access" ON purchase_access;
 CREATE POLICY "Users can view their access"
   ON purchase_access FOR SELECT
   USING (auth.uid()::text = user_id);
@@ -400,6 +414,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS update_item_stats_trigger ON marketplace_purchases;
 CREATE TRIGGER update_item_stats_trigger
   AFTER INSERT OR UPDATE ON marketplace_purchases
   FOR EACH ROW
@@ -426,6 +441,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS update_creator_stats_trigger ON marketplace_purchases;
 CREATE TRIGGER update_creator_stats_trigger
   AFTER INSERT OR UPDATE ON marketplace_purchases
   FOR EACH ROW
@@ -436,6 +452,7 @@ CREATE TRIGGER update_creator_stats_trigger
 -- ============================================================================
 
 -- Active marketplace items with creator info
+DROP VIEW IF EXISTS active_marketplace_items;
 CREATE OR REPLACE VIEW active_marketplace_items AS
 SELECT 
   mi.*,
@@ -449,6 +466,7 @@ WHERE mi.status = 'active'
 ORDER BY mi.created_at DESC;
 
 -- Pending items for admin approval
+DROP VIEW IF EXISTS pending_approval_items;
 CREATE OR REPLACE VIEW pending_approval_items AS
 SELECT 
   mi.*,

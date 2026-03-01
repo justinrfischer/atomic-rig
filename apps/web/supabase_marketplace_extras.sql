@@ -60,6 +60,7 @@ CREATE INDEX IF NOT EXISTS idx_reviews_reviewer ON listing_reviews (reviewer_id)
 CREATE INDEX IF NOT EXISTS idx_reviews_status   ON listing_reviews (moderation_status);
 
 -- Updated_at trigger (re-uses the global helper from the main schema)
+DROP TRIGGER IF EXISTS update_listing_reviews_updated_at ON listing_reviews;
 CREATE TRIGGER update_listing_reviews_updated_at
   BEFORE UPDATE ON listing_reviews
   FOR EACH ROW
@@ -71,11 +72,13 @@ CREATE TRIGGER update_listing_reviews_updated_at
 ALTER TABLE listing_reviews ENABLE ROW LEVEL SECURITY;
 
 -- Anyone can read approved reviews
+DROP POLICY IF EXISTS "Anyone can view approved reviews" ON listing_reviews;
 CREATE POLICY "Anyone can view approved reviews"
   ON listing_reviews FOR SELECT
   USING (moderation_status = 'approved');
 
 -- Buyers can read their own reviews regardless of status
+DROP POLICY IF EXISTS "Reviewers can view their own reviews" ON listing_reviews;
 CREATE POLICY "Reviewers can view their own reviews"
   ON listing_reviews FOR SELECT
   USING (auth.uid()::text = reviewer_id);
@@ -84,6 +87,7 @@ CREATE POLICY "Reviewers can view their own reviews"
 -- INSERT is handled by service role in the API; no permissive RLS insert policy here.
 
 -- Reviewers can update their own review text/rating (re-submitting)
+DROP POLICY IF EXISTS "Reviewers can update their own reviews" ON listing_reviews;
 CREATE POLICY "Reviewers can update their own reviews"
   ON listing_reviews FOR UPDATE
   USING (auth.uid()::text = reviewer_id);
@@ -120,6 +124,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS update_listing_rating_trigger ON listing_reviews;
 CREATE TRIGGER update_listing_rating_trigger
   AFTER INSERT OR UPDATE ON listing_reviews
   FOR EACH ROW
