@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { getSupabaseAdmin, type Avatar } from '@/lib/supabase'
+import { getSupabaseAdminAny as getSupabaseAdmin, type Avatar } from '@/lib/supabase'
 
 // GET /api/avatars/[id] - Get single avatar
 export async function GET(
