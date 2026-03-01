@@ -11,7 +11,11 @@
     "test:ui": "playwright test --ui",
     "test:headed": "playwright test --headed",
     "test:unit": "vitest run",
-    "test:unit:watch": "vitest"
+    "test:unit:watch": "vitest",
+    "test:marketplace": "playwright test tests/marketplace-api.spec.ts --reporter=line",
+    "seed:marketplace": "node scripts/seed-marketplace.mjs",
+    "seed:marketplace:force": "FORCE_RESEED=1 node scripts/seed-marketplace.mjs",
+    "seed:cleanup": "node scripts/clean-marketplace-seeds.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.36.8",

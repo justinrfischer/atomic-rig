@@ -48,6 +48,7 @@ export async function GET(request: NextRequest) {
     const supabase = getSupabaseAdmin()
 
     // Base query — always filter to active listings
+    // Note: creator_accounts join is done separately (no FK constraint in schema)
     let query = supabase
       .from('marketplace_items')
       .select(
@@ -56,8 +57,7 @@ export async function GET(request: NextRequest) {
         preview_images, tags, source, commercial_use,
         compatible_platforms, platform_stats,
         purchase_count, average_rating, review_count,
-        created_at,
-        creator_accounts ( display_name, is_verified )
+        created_at
         `,
         { count: 'exact' }
       )
@@ -118,23 +118,54 @@ export async function GET(request: NextRequest) {
     }
 
     // --- Pagination ---
-    query = query.range(offset, offset + limit - 1)
-
-    const { data, count, error } = await query
+    // Run the paginated query. If offset is beyond the last row, Supabase
+    // returns PGRST103. We handle it by returning an empty result set.
+    const { data, count, error } = await query.range(offset, offset + limit - 1)
 
     if (error) {
+      // PGRST103 = "Requested range not satisfiable" (page is beyond last row)
+      if (error.code === 'PGRST103') {
+        // Run a count-only query to get the real total so callers can adjust
+        const { count: realCount } = await supabase
+          .from('marketplace_items')
+          .select('*', { count: 'exact', head: true })
+          .eq('status', 'active')
+        const emptyResult: BrowseResult = {
+          listings: [],
+          total: realCount ?? 0,
+          page,
+          limit,
+          hasMore: false,
+        }
+        return NextResponse.json(emptyResult, {
+          headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },
+        })
+      }
       console.error('[marketplace/browse] Supabase error:', error)
       return NextResponse.json({ error: 'Failed to fetch listings' }, { status: 500 })
     }
 
     const total = count ?? 0
 
+    // Fetch creator account info separately (no FK in schema — must use a manual join)
+    const creatorIds = [...new Set((data ?? []).map((r: any) => r.creator_id as string))]
+    const creatorMap: Record<string, { display_name?: string; is_verified?: boolean }> = {}
+    if (creatorIds.length > 0) {
+      const { data: creators } = await supabase
+        .from('creator_accounts')
+        .select('user_id, display_name, is_verified')
+        .in('user_id', creatorIds)
+      for (const c of creators ?? []) {
+        creatorMap[c.user_id] = { display_name: c.display_name, is_verified: c.is_verified }
+      }
+    }
+
     const listings: MarketplaceListingCard[] = (data ?? []).map((row: any) => ({
       id: row.id,
       itemType: row.item_type,
       creatorId: row.creator_id,
-      creatorName: row.creator_accounts?.display_name ?? undefined,
-      creatorVerified: row.creator_accounts?.is_verified ?? false,
+      creatorName: creatorMap[row.creator_id]?.display_name ?? undefined,
+      creatorVerified: creatorMap[row.creator_id]?.is_verified ?? false,
       title: row.title,
       priceUsd: Number(row.price_usd),
       previewImages: row.preview_images ?? [],
