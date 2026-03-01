@@ -20,6 +20,7 @@ const isPublicRoute = createRouteMatcher([
   '/api/webhooks/(.*)',           // Stripe webhooks — Stripe calls these directly
   '/api/marketplace/browse(.*)', // Public marketplace browsing
   '/api/sentry-test(.*)',        // Sentry diagnostic
+  '/marketplace(.*)',            // Marketplace browse pages — public
 ])
 
 // ---------------------------------------------------------------------------

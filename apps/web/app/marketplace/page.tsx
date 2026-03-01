@@ -49,7 +49,7 @@ async function fetchListings(searchParams: SearchParams): Promise<BrowseResult> 
   }
 
   const data = await res.json()
-  return data.result ?? { listings: [], total: 0, page: 1, limit: 24, hasMore: false }
+  return data ?? { listings: [], total: 0, page: 1, limit: 24, hasMore: false }
 }
 
 async function BrowseResults({ searchParams }: { searchParams: SearchParams }) {
