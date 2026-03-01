@@ -241,3 +241,63 @@ export async function loadUserBitsClient(): Promise<BitDefinition[]> {
     return []
   }
 }
+
+/**
+ * Load purchased marketplace bits for client-side use.
+ * Calls /api/marketplace/purchases (auth required) and resolves model URLs
+ * for each purchased listing so they can be placed in the editor like normal bits.
+ */
+export async function loadPurchasedBitsClient(): Promise<BitDefinition[]> {
+  try {
+    const res = await fetch('/api/marketplace/purchases')
+    if (!res.ok) return []
+
+    const { purchases } = await res.json()
+    if (!Array.isArray(purchases) || purchases.length === 0) return []
+
+    const bits: BitDefinition[] = []
+
+    await Promise.allSettled(
+      purchases.map(async (purchase: any) => {
+        const listing = purchase.listing
+        if (!listing) return
+
+        // Fetch full listing to get modelUrls
+        try {
+          const detailRes = await fetch(`/api/marketplace/listings/${listing.id}`)
+          if (!detailRes.ok) return
+          const { listing: full } = await detailRes.json()
+          const modelUrls: Record<string, string> = full?.modelUrls ?? full?.model_urls ?? {}
+          const modelPath = modelUrls['generic'] ?? Object.values(modelUrls)[0] ?? ''
+          if (!modelPath) return
+
+          bits.push({
+            id: `mkt-purchased-${listing.id}`,
+            name: listing.title,
+            modelPath,
+            category: listing.tags?.[0] ?? 'details',
+            attachmentType: 'any',
+            description: `Purchased from marketplace`,
+            thumbnailPath: listing.previewImages?.[0],
+            isCustom: true,
+            source: 'marketplace',
+          })
+        } catch {
+          // skip this listing — non-fatal
+        }
+      })
+    )
+
+    // Register purchased bits in cache so getBit() can resolve them
+    bits.forEach(b => {
+      if (!customBitsCache.find(c => c.id === b.id)) {
+        customBitsCache.push(b)
+      }
+    })
+
+    return bits
+  } catch (error) {
+    console.error('Failed to load purchased bits:', error)
+    return []
+  }
+}

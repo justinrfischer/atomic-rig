@@ -2,13 +2,14 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useUser } from '@clerk/nextjs'
-import { getAllBits, loadUserBitsClient, type BitDefinition } from '@/lib/bitCatalog'
+import { getAllBits, loadUserBitsClient, loadPurchasedBitsClient, type BitDefinition } from '@/lib/bitCatalog'
 import { useAvatarStore } from '@/lib/avatarStore'
 import BitUploadModal from './BitUploadModal'
 import BitCollectionGrid from '../bits/BitCollectionGrid'
 import SaveCollectionModal from '../bits/SaveCollectionModal'
 import CollectionConflictOverlay, { type ConflictMode } from '../bits/CollectionConflictOverlay'
 import PublishListingModal from '../marketplace/PublishListingModal'
+import LibraryStore from './LibraryStore'
 import { toast } from 'sonner'
 import {
   listCollections,
@@ -20,7 +21,7 @@ import {
 } from '@/lib/bitCollectionManager'
 import type { BitCollectionSummary } from '@/lib/bitCollectionSchema'
 
-type LibraryView = 'bits' | 'collections'
+type LibraryView = 'my-bits' | 'store' | 'collections'
 
 interface BitLibraryProps {
   externalSearchQuery?: string
@@ -29,13 +30,16 @@ interface BitLibraryProps {
 
 export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLibraryProps = {}) {
   const { isSignedIn, user } = useUser()
-  const [libraryView, setLibraryView] = useState<LibraryView>('bits')
+  const [libraryView, setLibraryView] = useState<LibraryView>('my-bits')
   const [selectedCategory, setSelectedCategory] = useState<string>('Temporary')
   const [internalSearchQuery, setInternalSearchQuery] = useState('')
   const searchQuery = externalSearchQuery ?? internalSearchQuery
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [showSaveCollectionModal, setShowSaveCollectionModal] = useState(false)
+  // Custom bits: user-uploaded + trial marketplace bits registered this session
   const [customBits, setCustomBits] = useState<BitDefinition[]>([])
+  // Purchased bits: marketplace bits whose payment is completed (persisted via Supabase)
+  const [purchasedBits, setPurchasedBits] = useState<BitDefinition[]>([])
   
   // Collection state
   const [collections, setCollections] = useState<BitCollectionSummary[]>([])
@@ -48,14 +52,23 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
   const [sellCollection, setSellCollection] = useState<BitCollectionSummary | null>(null)
   
   const categories = ['Temporary', 'Foundation', 'Joints', 'Plating', 'Specialized', 'Details']
-  // Combine built-in bits with custom bits from state
-  const allBits = [...getAllBits().filter(b => !b.isCustom), ...customBits]
-  const { selectBitForPlacement, selectedBitId, startDraggingBit, stopDraggingBit, selectedInstanceIds, collectionConflictPreference, setCollectionConflictPreference } = useAvatarStore()
+
+  // Starter bits (built-in catalog) and uploaded bits (user's custom bits, excluding trial marketplace)
+  const starterBits = getAllBits().filter(b => !b.isCustom)
+  const uploadedBits = customBits.filter(b => b.source !== 'marketplace')
+
+  const { selectBitForPlacement, selectedBitId, startDraggingBit, stopDraggingBit, selectedInstanceIds, collectionConflictPreference, setCollectionConflictPreference, placedBits } = useAvatarStore()
+
+  // Cart badge: unpurchased marketplace bits currently on the avatar
+  const unpurchasedCount = placedBits.filter(b => b.marketplaceItemId && !b.isPurchased).length
   
-  // Load user bits on mount
+  // Load user bits and purchased bits on mount
   useEffect(() => {
     loadUserBitsClient().then(bits => setCustomBits(bits))
-  }, [])
+    if (isSignedIn) {
+      loadPurchasedBitsClient().then(bits => setPurchasedBits(bits))
+    }
+  }, [isSignedIn])
   
   // Load collections when switching to collections view
   const loadCollections = useCallback(async () => {
@@ -75,14 +88,25 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
       loadCollections()
     }
   }, [libraryView, loadCollections])
-  
-  // Filter bits based on category and search
-  const filteredBits = allBits.filter(bit => {
+
+  // Called by LibraryStore when a trial marketplace bit is ready to be placed
+  const handleRegisterTrialBit = useCallback((bit: BitDefinition) => {
+    setCustomBits(prev => {
+      if (prev.find(b => b.id === bit.id)) return prev
+      return [...prev, bit]
+    })
+  }, [])
+
+  // Filter bits for the My Bits tab
+  const allMyBits = [...starterBits, ...uploadedBits]
+  const filteredBits = allMyBits.filter(bit => {
     const matchesCategory = selectedCategory === 'Temporary' || bit.category === selectedCategory.toLowerCase()
-    const matchesSearch = bit.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    const matchesSearch = bit.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           bit.description.toLowerCase().includes(searchQuery.toLowerCase())
     return matchesCategory && matchesSearch
   })
+  const filteredStarter = filteredBits.filter(b => !b.isCustom)
+  const filteredUploaded = filteredBits.filter(b => b.isCustom)
   
   const handleBitClick = (bit: BitDefinition) => {
     selectBitForPlacement(bit.id)
@@ -188,26 +212,40 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
   return (
     <div className="flex flex-col h-full overflow-hidden relative">
       <div className="px-5 pt-2 pb-3 flex-shrink-0">
-        {/* View Toggle: Bits / Collections */}
+        {/* View Toggle: My Bits / Store / Collections */}
         <div className="flex gap-1 p-1 rounded-2xl border border-blue-100/60" style={{ background: 'rgba(239,246,255,0.5)' }}>
           <button
-            onClick={() => setLibraryView('bits')}
-            className={`flex-1 py-2 px-2 rounded-xl text-[11px] transition-all duration-200 ${
-              libraryView === 'bits' ? 'tab-active' : 'text-slate-500 hover:text-slate-700'
+            onClick={() => setLibraryView('my-bits')}
+            className={`flex-1 py-2 px-1 rounded-xl text-[10px] transition-all duration-200 ${
+              libraryView === 'my-bits' ? 'tab-active' : 'text-slate-500 hover:text-slate-700'
             }`}
           >
-            Bits
+            My Bits
+          </button>
+          <button
+            onClick={() => setLibraryView('store')}
+            className={`flex-1 py-2 px-1 rounded-xl text-[10px] transition-all duration-200 relative ${
+              libraryView === 'store' ? 'tab-active' : 'text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            Store
+            {unpurchasedCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-amber-500 text-white text-[8px] font-bold rounded-full flex items-center justify-center">
+                {unpurchasedCount}
+              </span>
+            )}
           </button>
           <button
             onClick={() => setLibraryView('collections')}
-            className={`flex-1 py-2 px-2 rounded-xl text-[11px] transition-all duration-200 ${
+            className={`flex-1 py-2 px-1 rounded-xl text-[10px] transition-all duration-200 ${
               libraryView === 'collections' ? 'tab-active' : 'text-slate-500 hover:text-slate-700'
             }`}
           >
-            Collections
+            Sets
           </button>
         </div>
 
+        {/* Collections: Save selection button */}
         {libraryView === 'collections' && (
           <button
             onClick={() => {
@@ -230,40 +268,243 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
             Save Selection ({selectedInstanceIds.size})
           </button>
         )}
-        
-        {!externalSearchQuery && (
-        <input
-          type="text"
-          placeholder={libraryView === 'bits' ? 'Search bits...' : 'Search collections...'}
-          value={internalSearchQuery}
-          onChange={(e) => setInternalSearchQuery(e.target.value)}
-          className="w-full px-3 py-2 bg-white/60 text-slate-700 text-sm rounded-xl border border-blue-200 focus:border-blue-400 focus:outline-none"
-        />
+
+        {/* Search input for My Bits and Collections */}
+        {libraryView !== 'store' && !externalSearchQuery && (
+          <input
+            type="text"
+            placeholder={libraryView === 'my-bits' ? 'Search bits...' : 'Search collections...'}
+            value={internalSearchQuery}
+            onChange={e => setInternalSearchQuery(e.target.value)}
+            className="mt-2.5 w-full px-3 py-2 bg-white/60 text-slate-700 text-sm rounded-xl border border-blue-200 focus:border-blue-400 focus:outline-none"
+          />
         )}
       </div>
-      
-      {/* Category Tabs (bits view only) */}
-      {libraryView === 'bits' && (
-        <div className="flex overflow-x-auto px-5 gap-1 pb-2 flex-shrink-0" style={{ scrollbarWidth: 'none' }}>
-          {categories.map(cat => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest rounded-full whitespace-nowrap transition-all flex-shrink-0 ${
-                selectedCategory === cat
-                  ? 'bg-blue-100/80 text-blue-700 border border-blue-200'
-                  : 'text-slate-400 hover:text-slate-600 border border-transparent hover:border-blue-100'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
+
+      {/* ── STORE TAB ─────────────────────────────────────────────────────── */}
+      {libraryView === 'store' && (
+        <LibraryStore onRegisterBit={handleRegisterTrialBit} />
       )}
-      
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto px-5 py-3">
-        {libraryView === 'collections' ? (
+
+      {/* ── MY BITS TAB ───────────────────────────────────────────────────── */}
+      {libraryView === 'my-bits' && (
+        <>
+          {/* Category pills */}
+          <div className="flex overflow-x-auto px-5 gap-1 pb-2 flex-shrink-0" style={{ scrollbarWidth: 'none' }}>
+            {categories.map(cat => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest rounded-full whitespace-nowrap transition-all flex-shrink-0 ${
+                  selectedCategory === cat
+                    ? 'bg-blue-100/80 text-blue-700 border border-blue-200'
+                    : 'text-slate-400 hover:text-slate-600 border border-transparent hover:border-blue-100'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {/* Content */}
+          <div className="flex-1 overflow-y-auto px-5 py-3 space-y-5">
+            {/* Starter section */}
+            {filteredStarter.length > 0 && (
+              <div>
+                <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mb-2">Starter</p>
+                <div className="grid grid-cols-2 gap-3">
+                  {filteredStarter.map(bit => (
+                    <div
+                      key={bit.id}
+                      onClick={() => handleBitClick(bit)}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('application/atomicrig-bit', bit.id)
+                        e.dataTransfer.effectAllowed = 'copy'
+                        const dragEl = document.createElement('div')
+                        dragEl.style.cssText = 'width:40px;height:40px;border-radius:6px;background:#1e40af;display:flex;align-items:center;justify-content:center;color:white;font-size:20px;position:fixed;left:-100px;top:-100px;pointer-events:none;'
+                        if (bit.thumbnailPath) {
+                          const img = document.createElement('img')
+                          img.src = bit.thumbnailPath
+                          img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:6px;'
+                          dragEl.appendChild(img)
+                        } else {
+                          dragEl.textContent = '📦'
+                        }
+                        document.body.appendChild(dragEl)
+                        e.dataTransfer.setDragImage(dragEl, 20, 20)
+                        requestAnimationFrame(() => document.body.removeChild(dragEl))
+                        startDraggingBit(bit.id)
+                      }}
+                      onDragEnd={() => stopDraggingBit()}
+                      className={`part-preview aspect-square rounded-[28px] cursor-grab active:cursor-grabbing transition-all flex items-center justify-center overflow-hidden relative ${
+                        selectedBitId === bit.id ? 'ring-2 ring-blue-400 bg-blue-50/80' : 'hover:scale-[1.03]'
+                      }`}
+                      title={`${bit.name} — drag onto the skeleton to place`}
+                    >
+                      {bit.thumbnailPath ? (
+                        <img src={bit.thumbnailPath} alt={bit.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-4xl">📦</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* My Uploads section */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">My Uploads</p>
+                <button
+                  onClick={() => {
+                    if (!isSignedIn) {
+                      toast.error('Sign in required', { description: 'Please sign in to upload custom bits' })
+                      return
+                    }
+                    setShowUploadModal(true)
+                  }}
+                  className="text-[9px] font-semibold text-blue-500 hover:text-blue-700 transition-colors"
+                >
+                  + Upload
+                </button>
+              </div>
+              {filteredUploaded.length === 0 ? (
+                <button
+                  onClick={() => {
+                    if (!isSignedIn) {
+                      toast.error('Sign in required', { description: 'Please sign in to upload custom bits' })
+                      return
+                    }
+                    setShowUploadModal(true)
+                  }}
+                  className="w-full py-6 border-2 border-dashed border-slate-200 rounded-2xl text-xs text-slate-400 hover:border-blue-200 hover:text-blue-400 transition-colors"
+                >
+                  Upload your first bit
+                </button>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  {filteredUploaded.map(bit => (
+                    <div
+                      key={bit.id}
+                      onClick={() => handleBitClick(bit)}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('application/atomicrig-bit', bit.id)
+                        e.dataTransfer.effectAllowed = 'copy'
+                        const dragEl = document.createElement('div')
+                        dragEl.style.cssText = 'width:40px;height:40px;border-radius:6px;background:#1e40af;display:flex;align-items:center;justify-content:center;color:white;font-size:20px;position:fixed;left:-100px;top:-100px;pointer-events:none;'
+                        if (bit.thumbnailPath) {
+                          const img = document.createElement('img')
+                          img.src = bit.thumbnailPath
+                          img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:6px;'
+                          dragEl.appendChild(img)
+                        } else {
+                          dragEl.textContent = '🔧'
+                        }
+                        document.body.appendChild(dragEl)
+                        e.dataTransfer.setDragImage(dragEl, 20, 20)
+                        requestAnimationFrame(() => document.body.removeChild(dragEl))
+                        startDraggingBit(bit.id)
+                      }}
+                      onDragEnd={() => stopDraggingBit()}
+                      className={`part-preview aspect-square rounded-[28px] cursor-grab active:cursor-grabbing transition-all flex items-center justify-center overflow-hidden relative ${
+                        selectedBitId === bit.id ? 'ring-2 ring-blue-400 bg-blue-50/80' : 'hover:scale-[1.03]'
+                      }`}
+                      title={`${bit.name} — drag onto the skeleton to place`}
+                    >
+                      {bit.thumbnailPath ? (
+                        <img src={bit.thumbnailPath} alt={bit.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-4xl">🔧</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Purchased section */}
+            <div>
+              <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mb-2">Purchased</p>
+              {purchasedBits.length === 0 ? (
+                <div
+                  className="w-full py-5 rounded-2xl text-center border border-slate-200/60 cursor-pointer hover:border-blue-200 transition-colors"
+                  style={{ background: 'rgba(248,250,252,0.8)' }}
+                  onClick={() => setLibraryView('store')}
+                >
+                  <p className="text-[10px] text-slate-500 font-medium">Browse the Store</p>
+                  <p className="text-[9px] text-slate-400 mt-0.5">Purchased bits appear here</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  {purchasedBits.map(bit => (
+                    <div
+                      key={bit.id}
+                      onClick={() => handleBitClick(bit)}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('application/atomicrig-bit', bit.id)
+                        e.dataTransfer.effectAllowed = 'copy'
+                        const dragEl = document.createElement('div')
+                        dragEl.style.cssText = 'width:40px;height:40px;border-radius:6px;background:#1e40af;display:flex;align-items:center;justify-content:center;color:white;font-size:20px;position:fixed;left:-100px;top:-100px;pointer-events:none;'
+                        if (bit.thumbnailPath) {
+                          const img = document.createElement('img')
+                          img.src = bit.thumbnailPath
+                          img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:6px;'
+                          dragEl.appendChild(img)
+                        } else {
+                          dragEl.textContent = '🛒'
+                        }
+                        document.body.appendChild(dragEl)
+                        e.dataTransfer.setDragImage(dragEl, 20, 20)
+                        requestAnimationFrame(() => document.body.removeChild(dragEl))
+                        startDraggingBit(bit.id)
+                      }}
+                      onDragEnd={() => stopDraggingBit()}
+                      className={`part-preview aspect-square rounded-[28px] cursor-grab active:cursor-grabbing transition-all flex items-center justify-center overflow-hidden relative ${
+                        selectedBitId === bit.id ? 'ring-2 ring-blue-400 bg-blue-50/80' : 'hover:scale-[1.03]'
+                      }`}
+                      title={`${bit.name} — purchased`}
+                    >
+                      {bit.thumbnailPath ? (
+                        <img src={bit.thumbnailPath} alt={bit.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-4xl">🛒</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Empty state */}
+            {filteredStarter.length === 0 && filteredUploaded.length === 0 && (
+              <div className="text-center py-8">
+                <p className="text-xs text-slate-400">No bits found</p>
+              </div>
+            )}
+          </div>
+
+          {/* Placement Mode Indicator */}
+          {selectedBitId && !selectedBitId.startsWith('mkt-trial-') && (
+            <div className="px-5 py-3 border-t border-blue-100/50 flex-shrink-0">
+              <p className="text-[11px] text-blue-600 text-center font-semibold mb-2">Click a joint to place bit</p>
+              <button
+                onClick={() => useAvatarStore.getState().cancelPlacement()}
+                className="w-full py-2 text-xs text-slate-500 rounded-2xl border border-slate-200 hover:bg-slate-50 transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ── COLLECTIONS TAB ───────────────────────────────────────────────── */}
+      {libraryView === 'collections' && (
+        <div className="flex-1 overflow-y-auto px-5 py-3">
           <BitCollectionGrid
             collections={collections}
             loading={collectionsLoading}
@@ -276,82 +517,16 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
             onSell={isSignedIn ? setSellCollection : undefined}
             searchQuery={searchQuery}
           />
-        ) : filteredBits.length === 0 ? (
-          <div className="text-center py-12">
-            <p className="text-xs text-slate-400">No bits found</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3">
-            {filteredBits.map(bit => (
-              <div
-                key={bit.id}
-                onClick={() => handleBitClick(bit)}
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.setData('application/atomicrig-bit', bit.id)
-                  e.dataTransfer.effectAllowed = 'copy'
-                  // Create a small drag image (40x40)
-                  const dragEl = document.createElement('div')
-                  dragEl.style.cssText = 'width:40px;height:40px;border-radius:6px;background:#1e40af;display:flex;align-items:center;justify-content:center;color:white;font-size:20px;position:fixed;left:-100px;top:-100px;pointer-events:none;'
-                  if (bit.thumbnailPath) {
-                    const img = document.createElement('img')
-                    img.src = bit.thumbnailPath
-                    img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:6px;'
-                    dragEl.appendChild(img)
-                  } else {
-                    dragEl.textContent = bit.isCustom ? '🔧' : '📦'
-                  }
-                  document.body.appendChild(dragEl)
-                  e.dataTransfer.setDragImage(dragEl, 20, 20)
-                  requestAnimationFrame(() => document.body.removeChild(dragEl))
-                  startDraggingBit(bit.id)
-                }}
-                onDragEnd={() => {
-                  stopDraggingBit()
-                }}
-                className={`part-preview aspect-square rounded-[28px] cursor-grab active:cursor-grabbing transition-all flex items-center justify-center overflow-hidden relative ${
-                  selectedBitId === bit.id
-                    ? 'ring-2 ring-blue-400 bg-blue-50/80'
-                    : 'hover:scale-[1.03]'
-                }`}
-                title={`${bit.name} — drag onto the skeleton to place`}
-              >
-                {/* Thumbnail or placeholder */}
-                {bit.thumbnailPath ? (
-                  <img 
-                    src={bit.thumbnailPath} 
-                    alt={bit.name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-4xl">{bit.isCustom ? '🔧' : '📦'}</span>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-      
-      {/* Placement Mode Indicator */}
-      {selectedBitId && (
-        <div className="px-5 py-3 border-t border-blue-100/50 flex-shrink-0">
-          <p className="text-[11px] text-blue-600 text-center font-semibold mb-2">Click a joint to place bit</p>
-          <button
-            onClick={() => useAvatarStore.getState().cancelPlacement()}
-            className="w-full py-2 text-xs text-slate-500 rounded-2xl border border-slate-200 hover:bg-slate-50 transition-colors"
-          >
-            Cancel
-          </button>
         </div>
       )}
-      
+
       {/* Upload Modal */}
       <BitUploadModal
         open={showUploadModal}
         onClose={() => setShowUploadModal(false)}
         onSuccess={handleUploadSuccess}
       />
-      
+
       {/* Save Collection Modal */}
       <SaveCollectionModal
         open={showSaveCollectionModal}
@@ -359,7 +534,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
         onSave={handleSaveCollection}
         bitCount={selectedInstanceIds.size}
       />
-      
+
       {/* Conflict Overlay */}
       {conflictOverlay && (
         <CollectionConflictOverlay

@@ -17,6 +17,7 @@ import { generateAvatarThumbnail } from '@/lib/thumbnailGenerator'
 import ExportGLBModal from '@/components/editor/ExportGLBModal'
 import NavMenu from '@/components/editor/NavMenu'
 import PublishListingModal from '@/components/marketplace/PublishListingModal'
+import UnpurchasedBitsModal from '@/components/editor/UnpurchasedBitsModal'
 
 interface NavbarProps {
   isSaving?: boolean
@@ -56,29 +57,22 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const [showSidebar, setShowSidebar] = useState(false)
   const [showExportGLBModal, setShowExportGLBModal] = useState(false)
   const [showSellAvatarModal, setShowSellAvatarModal] = useState(false)
+  const [showUnpurchasedModal, setShowUnpurchasedModal] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
   
   /**
-   * Handle save to collection
+   * Core save logic — called after purchase gate has been cleared
    */
-  const handleSaveToCollection = async () => {
-    if (isSavingToCollection) return
-    
+  const executeSaveToCollection = async () => {
     setIsSavingToCollection(true)
-    
     try {
-      // Generate square thumbnail with alpha from viewport
       const thumbnail = await generateAvatarThumbnail()
-      
-      // Update metadata with thumbnail
       const updatedMetadata = {
         ...avatarMetadata,
         thumbnail: thumbnail || avatarMetadata.thumbnail,
       }
-      
-      // Serialize avatar
       const avatar = serializeAvatar(
         avatarId,
         avatarName,
@@ -86,24 +80,31 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         updatedMetadata,
         createdDate
       )
-      
-      // Save to collection
       saveAvatarToCollection(avatar)
-      
-      // Mark as saved
       markSaved()
-      
-      toast.success('Avatar saved', {
-        description: `${avatarName} saved to collection`
-      })
+      toast.success('Avatar saved', { description: `${avatarName} saved to collection` })
     } catch (error) {
       console.error('Save error:', error)
-      toast.error('Save failed', {
-        description: error instanceof Error ? error.message : 'Unknown error'
-      })
+      toast.error('Save failed', { description: error instanceof Error ? error.message : 'Unknown error' })
     } finally {
       setIsSavingToCollection(false)
     }
+  }
+
+  /**
+   * Handle save to collection
+   */
+  const handleSaveToCollection = async () => {
+    if (isSavingToCollection) return
+
+    // Check for unpurchased marketplace bits before saving
+    const unpurchased = placedBits.filter(b => b.marketplaceItemId && !b.isPurchased)
+    if (unpurchased.length > 0) {
+      setShowUnpurchasedModal(true)
+      return
+    }
+
+    await executeSaveToCollection()
   }
   
   /**
@@ -369,6 +370,17 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
             })
             setShowSellAvatarModal(false)
           }}
+        />
+      )}
+
+      {/* Unpurchased Bits Modal — purchase gate shown on save */}
+      {showUnpurchasedModal && (
+        <UnpurchasedBitsModal
+          onSaveReady={async () => {
+            setShowUnpurchasedModal(false)
+            await executeSaveToCollection()
+          }}
+          onCancel={() => setShowUnpurchasedModal(false)}
         />
       )}
       

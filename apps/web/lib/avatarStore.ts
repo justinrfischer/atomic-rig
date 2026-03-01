@@ -56,6 +56,12 @@ export interface BitInstance {
     jointWorldPosition?: [number, number, number]  // World position of the joint this bit is attached to
     averageChildPosition?: [number, number, number] | null  // Average world position of child joints
   }
+  // Marketplace trial fields
+  marketplaceItemId?: string  // References marketplace_items.id — set when bit was added from the Store tab
+  isPurchased?: boolean       // Whether this marketplace bit has been paid for (false = trial, true = purchased)
+  marketplaceTitle?: string   // Snapshot of listing title for display in the purchase gate modal
+  marketplacePriceUsd?: number // Snapshot of listing price for display in the purchase gate modal
+  marketplacePreviewImage?: string // Snapshot of listing preview image for display
 }
 
 /**
@@ -185,6 +191,12 @@ interface AvatarStore {
   startTransform: () => void
   endTransform: () => void
   
+  // Marketplace trial actions
+  pendingMarketplaceContext: { itemId: string; title: string; priceUsd: number; previewImage?: string } | null
+  selectBitForPlacementFromStore: (bitId: string, ctx: { itemId: string; title: string; priceUsd: number; previewImage?: string }) => void
+  markMarketplaceBitsPurchased: (itemIds: string[]) => void
+  getUnpurchasedMarketplaceBits: () => BitInstance[]
+
   // Utilities
   getBitsByJoint: (jointId: string) => BitInstance[]  // jointId is actually bone name
   clearAvatar: () => void
@@ -275,16 +287,37 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   selectedInstanceIds: new Set<string>(),
   collectionConflictPreference: null,
 
+  // Initial Marketplace Context State
+  pendingMarketplaceContext: null,
+
   // Initial Saved Materials State
   savedMaterials: [],
   
   // Placement Mode Actions
   selectBitForPlacement: (bitId) => {
-    set({ selectedBitId: bitId, selectedInstanceId: null })
+    set({ selectedBitId: bitId, selectedInstanceId: null, pendingMarketplaceContext: null })
   },
-  
+
+  selectBitForPlacementFromStore: (bitId, ctx) => {
+    set({ selectedBitId: bitId, selectedInstanceId: null, pendingMarketplaceContext: ctx })
+  },
+
+  markMarketplaceBitsPurchased: (itemIds) => {
+    set((state) => ({
+      placedBits: state.placedBits.map(bit =>
+        bit.marketplaceItemId && itemIds.includes(bit.marketplaceItemId)
+          ? { ...bit, isPurchased: true }
+          : bit
+      )
+    }))
+  },
+
+  getUnpurchasedMarketplaceBits: () => {
+    return get().placedBits.filter(b => b.marketplaceItemId && !b.isPurchased)
+  },
+
   cancelPlacement: () => {
-    set({ selectedBitId: null, hoveredJointId: null })
+    set({ selectedBitId: null, hoveredJointId: null, pendingMarketplaceContext: null })
   },
   
   // Bit Management Actions
@@ -344,6 +377,8 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       jointWorldPosition = [bone.position.x, bone.position.y, bone.position.z]
     }
     
+    const mktCtx = state.pendingMarketplaceContext
+
     const newInstance: BitInstance = {
       id: uuidv4(),
       bitId,
@@ -361,7 +396,15 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       metadata: {
         jointWorldPosition: jointWorldPosition,
         averageChildPosition: averageChildPosition
-      }
+      },
+      // Attach marketplace trial context if present
+      ...(mktCtx ? {
+        marketplaceItemId: mktCtx.itemId,
+        isPurchased: false,
+        marketplaceTitle: mktCtx.title,
+        marketplacePriceUsd: mktCtx.priceUsd,
+        marketplacePreviewImage: mktCtx.previewImage,
+      } : {})
     }
     
     const afterState = [...beforeState, newInstance]
@@ -372,6 +415,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       selectedInstanceId: newInstance.id,  // Select the newly placed bit
       hoveredJointId: null,
       isDirty: true,  // Mark as dirty
+      pendingMarketplaceContext: null,  // Clear marketplace context after placement
       history: recordAction(
         state.history,
         'placeBit',

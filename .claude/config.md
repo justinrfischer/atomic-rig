@@ -2,7 +2,7 @@
 
 ## Project Overview
 - **Project:** RoboMill - Avatar customization and animation system
-- **Tech Stack:** Next.js 16, React 18, THREE.js, Zustand, Supabase, TypeScript
+- **Tech Stack:** Next.js 16, React 19.2.3, THREE.js, Zustand, Supabase, TypeScript
 - **Target:** Deployed on Vercel
 
 ## Key Directories

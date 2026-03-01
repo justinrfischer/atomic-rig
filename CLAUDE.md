@@ -1,0 +1,78 @@
+# RoboMill — Claude Project Context
+
+## Project Overview
+**RoboMill** is a web-based modular 3D avatar builder targeting VRChat players (Phase 1) and Roblox developers (Phase 2). Users assemble avatars from "bits" on a Mixamo-compatible humanoid skeleton, then export VRChat-ready GLBs.
+
+**Stack:** Next.js 16 · React 19.2.3 · TypeScript · Three.js + React Three Fiber + Drei · Zustand · Supabase (Postgres + Storage) · Clerk (auth) · Stripe (payments) · Modal.com (GPU inference) · Upstash Redis (rate limiting) · Sentry · Vercel
+
+**Working directory for all commands:** `RoboMill-app/`
+
+## Architecture Principles — Read This First
+
+### 1. Event-Driven Transforms (NOT reactive `useEffect`)
+Transform updates flow through custom DOM events, not state subscriptions:
+```typescript
+// ✅ Correct
+window.addEventListener('avatarTransformsUpdated', handler)
+// ❌ Wrong — causes stale closures and constant re-renders
+useEffect(() => { ... }, [instance.transform.position])
+```
+
+### 2. `queueMicrotask` for Undo/Redo Sync
+After restoring state, dispatch the update event inside `queueMicrotask` so React has rendered before Three.js reads:
+```typescript
+queueMicrotask(() => window.dispatchEvent(new CustomEvent('avatarTransformsUpdated')))
+```
+
+### 3. Scene-Graph Export Priority
+All transforms and parenting must be correct in the live Three.js scene graph — not patched post-export. GLB export reads the live scene directly.
+
+### 4. Zustand Store is Source of Truth
+`lib/avatarStore.ts` (~2000 lines) is the canonical state. Components read from it; only store actions mutate it.
+
+## Key Files Quick Reference
+| File | Purpose |
+|------|---------|
+| `lib/avatarStore.ts` | Zustand store — all avatar state + actions (2000+ lines) |
+| `lib/historyManager.ts` | Undo/redo with `startTransform`/`endTransform` |
+| `lib/avatarSerializer.ts` | Save/load avatar JSON |
+| `lib/animationManager.ts` | Animation playback, speed, blending |
+| `lib/animationLoader.ts` | Load Mixamo FBX animations |
+| `components/three/TransformableBit.tsx` | Bit mesh + TransformControls integration |
+| `components/three/Viewport.tsx` | Main Three.js canvas |
+| `components/three/Skeleton.tsx` | Skeleton rig rendering |
+| `components/editor/PropertiesPanelNew.tsx` | Right-panel editor UI |
+| `components/editor/EditorContent.tsx` | Editor layout shell |
+| `app/api/` | Next.js App Router API routes (all protected by Clerk auth) |
+
+## Auth & Security Rules
+- Every mutating API route (`POST`, `PUT`, `PATCH`, `DELETE`) must call `auth()` from `@clerk/nextjs/server` and return 401 if `userId` is null
+- `getSupabaseAdmin()` bypasses RLS — always add `.eq('user_id', userId)` when using it for user-owned data
+- Stripe webhook routes must call `stripe.webhooks.constructEvent()` before processing any payload
+- Never reference Modal API keys or Stripe secret keys in client components
+- All `NEXT_PUBLIC_` env vars must be non-sensitive
+
+## Open Tasks (Feb 2026)
+
+| Task | File | Status |
+|------|------|--------|
+| Animation blending & crossfade | `.claude/tasks/01-animation-system.md` | In Progress |
+| Marketplace UI (API done, UI pending) | `.claude/tasks/02-marketplace-features.md` | In Progress |
+| Bit Collections full-stack | `.claude/tasks/07-bit-collections.md` | In Progress |
+| GLB Export (VRChat PC + Quest) | `.claude/tasks/glb-export-plan.md` | Planning |
+| Image-to-3D generation pipeline | `.claude/tasks/06-image-to-3d-generation.md` | Planning |
+| Performance optimization | `.claude/tasks/03-performance-optimization.md` | Planning |
+
+## Dev Commands
+See `.claude/commands.md` for full reference. Quick summary:
+- `npm run dev` — start local dev server (port 3000)
+- `npm run build` — production build
+- `npx vitest run` — unit tests
+- `npx playwright test` — E2E tests
+
+## Deeper Context
+- `.claude/code-patterns.md` — canonical code examples (event-driven, history, NumberInput)
+- `.claude/file-structure.md` — full key file map with TypeScript interfaces
+- `.claude/decisions.md` — why key architectural decisions were made
+- `.claude/known-issues.md` — resolved bugs and active limitatons
+- `.claude/tasks/` — detailed task specs for each feature area
