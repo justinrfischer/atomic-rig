@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import type { MarketplaceItemType, CompatiblePlatform, ListingSource } from '@/lib/types/marketplace'
 
 const ITEM_TYPES: { value: MarketplaceItemType | ''; label: string }[] = [
@@ -11,10 +11,10 @@ const ITEM_TYPES: { value: MarketplaceItemType | ''; label: string }[] = [
   { value: 'avatar', label: 'Full Avatars' },
 ]
 
-const PLATFORMS: { value: CompatiblePlatform; label: string }[] = [
-  { value: 'vrchat-pc', label: 'VRChat PC' },
-  { value: 'vrchat-quest', label: 'VRChat Quest' },
-  { value: 'generic', label: 'Generic' },
+const PLATFORMS: { value: CompatiblePlatform; label: string; detail: string }[] = [
+  { value: 'vrchat-pc', label: 'Hi-Res', detail: 'Higher polygon budget (≤70k tris). Suitable for VRChat PC, high-end viewers, and desktop platforms.' },
+  { value: 'vrchat-quest', label: 'Lo-Res', detail: 'Lower polygon budget (≤32k tris). Optimised for VRChat Quest, mobile, and low-end hardware.' },
+  { value: 'generic', label: 'Generic', detail: 'Platform-agnostic. No specific polygon budget; compatible with any viewer.' },
 ]
 
 const SORT_OPTIONS = [
@@ -24,6 +24,31 @@ const SORT_OPTIONS = [
   { value: 'price-asc', label: 'Price: Low to High' },
   { value: 'price-desc', label: 'Price: High to Low' },
 ]
+
+function PlatformTooltip() {
+  const [open, setOpen] = useState(false)
+  return (
+    <span className="relative inline-flex">
+      <button
+        type="button"
+        aria-label="Resolution info"
+        onClick={() => setOpen(o => !o)}
+        onBlur={() => setOpen(false)}
+        className="w-4 h-4 rounded-full border border-slate-300 text-slate-400 hover:border-blue-400 hover:text-blue-500 text-[10px] font-bold flex items-center justify-center transition-colors"
+      >
+        ?
+      </button>
+      {open && (
+        <div className="absolute left-5 top-0 z-50 w-56 bg-white border border-slate-200 rounded-xl shadow-lg p-3 text-xs text-slate-600 space-y-2">
+          <p className="font-semibold text-slate-700">Resolution tiers</p>
+          <p><span className="font-medium text-slate-800">Hi-Res</span> — ≤70k triangles. Best for VRChat PC, desktop viewers, and high-end hardware.</p>
+          <p><span className="font-medium text-slate-800">Lo-Res</span> — ≤32k triangles. Optimised for VRChat Quest, mobile, and performance-constrained devices.</p>
+          <p><span className="font-medium text-slate-800">Generic</span> — No polygon budget restriction. Works anywhere.</p>
+        </div>
+      )}
+    </span>
+  )
+}
 
 export default function MarketplaceFilters() {
   const router = useRouter()
@@ -107,10 +132,13 @@ export default function MarketplaceFilters() {
 
       {/* Platform */}
       <div>
-        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Platform</label>
+        <div className="flex items-center gap-1.5 mb-2">
+          <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Resolution</label>
+          <PlatformTooltip />
+        </div>
         <div className="space-y-1.5">
           {PLATFORMS.map(p => (
-            <label key={p.value} className="flex items-center gap-2 cursor-pointer group">
+            <label key={p.value} className="flex items-center gap-2 cursor-pointer group" title={p.detail}>
               <input
                 type="checkbox"
                 checked={activePlatforms.includes(p.value)}

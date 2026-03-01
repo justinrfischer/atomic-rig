@@ -414,7 +414,16 @@ function AvatarProperties() {
     showJointHandles,
     toggleSkeleton,
     toggleEnvironment,
-    toggleJointHandles
+    toggleJointHandles,
+    splatPosition,
+    splatRotation,
+    splatScale,
+    splatVisible,
+    setSplatPosition,
+    setSplatRotation,
+    setSplatScale,
+    setSplatVisible,
+    resetSplat,
   } = useAvatarStore()
   
   return (
@@ -448,15 +457,94 @@ function AvatarProperties() {
       
       <PropertySection title="Viewport Settings" defaultOpen={true}>
         <div className="space-y-3">
-          {[['Show Skeleton', showSkeleton, toggleSkeleton], ['Show Environment', showEnvironment, toggleEnvironment], ['Show Joint Handles', showJointHandles, toggleJointHandles]].map(([label, checked, toggle]) => (
-            <label key={label as string} className="flex items-center justify-between cursor-pointer">
-              <span className="text-xs text-slate-500">{label as string}</span>
-              <input type="checkbox" checked={checked as boolean} onChange={toggle as () => void}
+          {([['Show Skeleton', showSkeleton, toggleSkeleton], ['Show Environment', showEnvironment, toggleEnvironment], ['Show Joint Handles', showJointHandles, toggleJointHandles]] as [string, boolean, () => void][]).map(([label, checked, toggle]) => (
+            <label key={label} className="flex items-center justify-between cursor-pointer">
+              <span className="text-xs text-slate-500">{label}</span>
+              <input type="checkbox" checked={checked} onChange={toggle}
                 className="w-4 h-4 rounded border-blue-200 text-blue-600 accent-blue-500 cursor-pointer" />
             </label>
           ))}
         </div>
       </PropertySection>
+
+      {showEnvironment && (
+        <PropertySection title="Scene Environment" defaultOpen={true}>
+          <div className="space-y-3">
+            {/* Visibility */}
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="text-xs text-slate-500">Background Visible</span>
+              <input type="checkbox" checked={splatVisible} onChange={() => setSplatVisible(!splatVisible)}
+                className="w-4 h-4 rounded border-blue-200 text-blue-600 accent-blue-500 cursor-pointer" />
+            </label>
+
+            {/* Position */}
+            <div className="space-y-1">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Position</label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['X', 'Y', 'Z'] as const).map((axis, i) => (
+                  <div key={axis}>
+                    <label className="text-[10px] text-slate-400">{axis}</label>
+                    <input type="number" step="0.1"
+                      value={splatPosition[i].toFixed(2)}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value) || 0
+                        const next: [number, number, number] = [...splatPosition] as [number, number, number]
+                        next[i] = v
+                        setSplatPosition(next)
+                      }}
+                      className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-100 text-slate-700 rounded-lg focus:outline-none focus:border-blue-300"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Rotation */}
+            <div className="space-y-1">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Rotation (rad)</label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['X', 'Y', 'Z'] as const).map((axis, i) => (
+                  <div key={axis}>
+                    <label className="text-[10px] text-slate-400">{axis}</label>
+                    <input type="number" step="0.1"
+                      value={splatRotation[i].toFixed(2)}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value) || 0
+                        const next: [number, number, number] = [...splatRotation] as [number, number, number]
+                        next[i] = v
+                        setSplatRotation(next)
+                      }}
+                      className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-100 text-slate-700 rounded-lg focus:outline-none focus:border-blue-300"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Scale */}
+            <div className="space-y-1">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Scale</label>
+              <input type="number" step="0.1" min="0.01"
+                value={splatScale}
+                onChange={(e) => setSplatScale(parseFloat(e.target.value) || 1)}
+                className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-100 text-slate-700 rounded-lg focus:outline-none focus:border-blue-300"
+              />
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-1.5 pt-1 border-t border-blue-50">
+              <button onClick={resetSplat}
+                className="flex-1 px-2 py-1.5 text-xs bg-white/60 hover:bg-slate-100 text-slate-600 border border-blue-100 rounded-lg transition-colors">
+                Reset
+              </button>
+              <button onClick={() => setSplatRotation([splatRotation[0], splatRotation[1], (splatRotation[2] + Math.PI) % (2 * Math.PI)])}
+                className="flex-1 px-2 py-1.5 text-xs bg-white/60 hover:bg-slate-100 text-slate-600 border border-blue-100 rounded-lg transition-colors">
+                Flip 180°
+              </button>
+            </div>
+          </div>
+        </PropertySection>
+      )}
       
       <PropertySection title="Statistics" defaultOpen={false}>
         <div className="space-y-2 text-xs">

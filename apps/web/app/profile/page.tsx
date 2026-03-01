@@ -10,6 +10,7 @@ import {
   Store,
   Brush,
   FolderOpen,
+  ShoppingBag,
 } from "lucide-react";
 import { AvatarGrid } from "@/components/avatars/AvatarGrid";
 import { BitGrid } from "@/components/bits/BitGrid";
@@ -354,17 +355,21 @@ export default function ProfilePage() {
                 <span>Profile</span>
               </Link>
 
-              <button
-                disabled
-                className="flex items-center gap-3 px-3 py-2 text-slate-400 cursor-not-allowed w-full rounded-lg"
-                title="Coming Soon"
+              <Link
+                href="/marketplace"
+                className="flex items-center gap-3 px-3 py-2 text-slate-500 hover:text-slate-800 hover:bg-blue-50 rounded-lg transition-colors"
               >
                 <Store className="w-5 h-5" />
-                <span className="flex-1 text-left">Marketplace</span>
-                <span className="text-xs bg-blue-50 text-slate-500 px-2 py-0.5 rounded">
-                  Soon
-                </span>
-              </button>
+                <span>Marketplace</span>
+              </Link>
+
+              <Link
+                href="/marketplace/purchases"
+                className="flex items-center gap-3 px-3 py-2 text-slate-500 hover:text-slate-800 hover:bg-blue-50 rounded-lg transition-colors"
+              >
+                <ShoppingBag className="w-5 h-5" />
+                <span>Purchases</span>
+              </Link>
 
               <button
                 disabled

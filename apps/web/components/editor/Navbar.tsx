@@ -452,16 +452,6 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
               </Link>
             )}
             <Link
-              href="/marketplace/purchases"
-              className="text-slate-700 hover:text-slate-900 transition-colors flex items-center gap-1.5 text-sm px-2 py-1 rounded-lg hover:bg-white/60"
-              title="My Purchases"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 20H4L5 9z" />
-              </svg>
-              <span className="hidden sm:inline">Purchases</span>
-            </Link>
-            <Link
               href="/profile"
               className="text-slate-700 hover:text-slate-900 transition-colors flex items-center gap-1.5 text-sm px-2 py-1 rounded-lg hover:bg-white/60"
               title="My Profile"

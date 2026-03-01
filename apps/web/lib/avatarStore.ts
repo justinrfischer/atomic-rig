@@ -113,6 +113,17 @@ interface AvatarStore {
   showSkeleton: boolean               // Show/hide skeleton in viewport
   showEnvironment: boolean            // Show/hide environment (splat) in viewport
   showJointHandles: boolean           // Show/hide joint selection handles
+
+  // Splat Transform Settings
+  splatPosition: [number, number, number]
+  splatRotation: [number, number, number]
+  splatScale: number
+  splatVisible: boolean
+  setSplatPosition: (pos: [number, number, number]) => void
+  setSplatRotation: (rot: [number, number, number]) => void
+  setSplatScale: (scale: number) => void
+  setSplatVisible: (visible: boolean) => void
+  resetSplat: () => void
   
   // Avatar-Level State (NEW for Phase 2)
   avatarId: string | null              // Current avatar ID (UUID)
@@ -263,10 +274,24 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   
   // Initial Viewport Settings
   showSkeleton: true,
-  showEnvironment: typeof window !== 'undefined' 
-    ? localStorage.getItem('showEnvironment') === 'true' 
+  showEnvironment: typeof window !== 'undefined'
+    ? localStorage.getItem('showEnvironment') !== 'false'
     : true,
   showJointHandles: true,
+
+  // Initial Splat Transform Settings (persisted to localStorage)
+  splatPosition: typeof window !== 'undefined' && localStorage.getItem('splatPosition')
+    ? (JSON.parse(localStorage.getItem('splatPosition')!) as [number, number, number])
+    : [0, 0, 0],
+  splatRotation: typeof window !== 'undefined' && localStorage.getItem('splatRotation')
+    ? (JSON.parse(localStorage.getItem('splatRotation')!) as [number, number, number])
+    : [0, 0, Math.PI],
+  splatScale: typeof window !== 'undefined' && localStorage.getItem('splatScale') !== null
+    ? parseFloat(localStorage.getItem('splatScale')!)
+    : 1,
+  splatVisible: typeof window !== 'undefined' && localStorage.getItem('splatVisible') !== null
+    ? localStorage.getItem('splatVisible') === 'true'
+    : true,
   
   // Initial Avatar-Level State
   avatarId: uuidv4(),
@@ -764,7 +789,39 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   
   toggleJointHandles: () => {
     set((state) => ({ showJointHandles: !state.showJointHandles }))
-  },  
+  },
+
+  // Splat Transform Actions
+  setSplatPosition: (pos) => {
+    if (typeof window !== 'undefined') localStorage.setItem('splatPosition', JSON.stringify(pos))
+    set({ splatPosition: pos })
+  },
+  setSplatRotation: (rot) => {
+    if (typeof window !== 'undefined') localStorage.setItem('splatRotation', JSON.stringify(rot))
+    set({ splatRotation: rot })
+  },
+  setSplatScale: (scale) => {
+    if (typeof window !== 'undefined') localStorage.setItem('splatScale', scale.toString())
+    set({ splatScale: scale })
+  },
+  setSplatVisible: (visible) => {
+    if (typeof window !== 'undefined') localStorage.setItem('splatVisible', visible.toString())
+    set({ splatVisible: visible })
+  },
+  resetSplat: () => {
+    const pos: [number, number, number] = [0, 0, 0]
+    const rot: [number, number, number] = [0, 0, Math.PI]
+    const scale = 1
+    const visible = true
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('splatPosition', JSON.stringify(pos))
+      localStorage.setItem('splatRotation', JSON.stringify(rot))
+      localStorage.setItem('splatScale', scale.toString())
+      localStorage.setItem('splatVisible', visible.toString())
+    }
+    set({ splatPosition: pos, splatRotation: rot, splatScale: scale, splatVisible: visible })
+  },
+
   // Drag-and-drop actions
   startDraggingBit: (bitId) => {
     set({ isDraggingBit: true, draggingBitId: bitId, dragHoveredBone: null })

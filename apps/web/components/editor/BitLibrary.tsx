@@ -23,6 +23,29 @@ import type { BitCollectionSummary } from '@/lib/bitCollectionSchema'
 
 type LibraryView = 'my-bits' | 'store' | 'collections'
 
+type BodyRegion = 'All' | 'Head' | 'Torso' | 'Arms' | 'Hands' | 'Legs' | 'Feet'
+
+const BODY_REGIONS: BodyRegion[] = ['All', 'Head', 'Torso', 'Arms', 'Hands', 'Legs', 'Feet']
+
+/** Maps an attachment type to the body-region pill it appears under.
+ *  Returns null for 'any' / unknown — those bits appear only under 'All'. */
+function attachmentToRegion(attachmentType: string): BodyRegion | null {
+  switch (attachmentType) {
+    case 'head': case 'neck':              return 'Head'
+    case 'torso': case 'shoulder':        return 'Torso'
+    case 'arm':                           return 'Arms'
+    case 'hand':                          return 'Hands'
+    case 'leg':                           return 'Legs'
+    case 'foot':                          return 'Feet'
+    default:                              return null
+  }
+}
+
+function matchesRegion(bit: BitDefinition, region: BodyRegion): boolean {
+  if (region === 'All') return true
+  return attachmentToRegion(bit.attachmentType) === region
+}
+
 interface BitLibraryProps {
   externalSearchQuery?: string
   onOpenUpload?: () => void
@@ -31,7 +54,7 @@ interface BitLibraryProps {
 export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLibraryProps = {}) {
   const { isSignedIn, user } = useUser()
   const [libraryView, setLibraryView] = useState<LibraryView>('my-bits')
-  const [selectedCategory, setSelectedCategory] = useState<string>('Temporary')
+  const [selectedRegion, setSelectedRegion] = useState<BodyRegion>('All')
   const [internalSearchQuery, setInternalSearchQuery] = useState('')
   const searchQuery = externalSearchQuery ?? internalSearchQuery
   const [showUploadModal, setShowUploadModal] = useState(false)
@@ -51,8 +74,6 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
   } | null>(null)
   const [sellCollection, setSellCollection] = useState<BitCollectionSummary | null>(null)
   
-  const categories = ['Temporary', 'Foundation', 'Joints', 'Plating', 'Specialized', 'Details']
-
   // Starter bits (built-in catalog) and uploaded bits (user's custom bits, excluding trial marketplace)
   const starterBits = getAllBits().filter(b => !b.isCustom)
   const uploadedBits = customBits.filter(b => b.source !== 'marketplace')
@@ -98,15 +119,24 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
   }, [])
 
   // Filter bits for the My Bits tab
-  const allMyBits = [...starterBits, ...uploadedBits]
-  const filteredBits = allMyBits.filter(bit => {
-    const matchesCategory = selectedCategory === 'Temporary' || bit.category === selectedCategory.toLowerCase()
-    const matchesSearch = bit.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          bit.description.toLowerCase().includes(searchQuery.toLowerCase())
-    return matchesCategory && matchesSearch
+  const filteredStarter = starterBits.filter(bit => {
+    const regionMatch = matchesRegion(bit, selectedRegion)
+    const searchMatch = bit.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        bit.description.toLowerCase().includes(searchQuery.toLowerCase())
+    return regionMatch && searchMatch
   })
-  const filteredStarter = filteredBits.filter(b => !b.isCustom)
-  const filteredUploaded = filteredBits.filter(b => b.isCustom)
+  const filteredUploaded = uploadedBits.filter(bit => {
+    const regionMatch = matchesRegion(bit, selectedRegion)
+    const searchMatch = bit.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        bit.description.toLowerCase().includes(searchQuery.toLowerCase())
+    return regionMatch && searchMatch
+  })
+  const filteredPurchased = purchasedBits.filter(bit => {
+    const regionMatch = matchesRegion(bit, selectedRegion)
+    const searchMatch = bit.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        bit.description.toLowerCase().includes(searchQuery.toLowerCase())
+    return regionMatch && searchMatch
+  })
   
   const handleBitClick = (bit: BitDefinition) => {
     selectBitForPlacement(bit.id)
@@ -228,7 +258,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
               libraryView === 'store' ? 'tab-active' : 'text-slate-500 hover:text-slate-700'
             }`}
           >
-            Store
+            Marketplace
             {unpurchasedCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-amber-500 text-white text-[8px] font-bold rounded-full flex items-center justify-center">
                 {unpurchasedCount}
@@ -289,19 +319,19 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
       {/* ── MY BITS TAB ───────────────────────────────────────────────────── */}
       {libraryView === 'my-bits' && (
         <>
-          {/* Category pills */}
+          {/* Body-region pills */}
           <div className="flex overflow-x-auto px-5 gap-1 pb-2 flex-shrink-0" style={{ scrollbarWidth: 'none' }}>
-            {categories.map(cat => (
+            {BODY_REGIONS.map(region => (
               <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
+                key={region}
+                onClick={() => setSelectedRegion(region)}
                 className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest rounded-full whitespace-nowrap transition-all flex-shrink-0 ${
-                  selectedCategory === cat
+                  selectedRegion === region
                     ? 'bg-blue-100/80 text-blue-700 border border-blue-200'
                     : 'text-slate-400 hover:text-slate-600 border border-transparent hover:border-blue-100'
                 }`}
               >
-                {cat}
+                {region}
               </button>
             ))}
           </div>
@@ -434,12 +464,14 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
                   style={{ background: 'rgba(248,250,252,0.8)' }}
                   onClick={() => setLibraryView('store')}
                 >
-                  <p className="text-[10px] text-slate-500 font-medium">Browse the Store</p>
+                  <p className="text-[10px] text-slate-500 font-medium">Browse the Marketplace</p>
                   <p className="text-[9px] text-slate-400 mt-0.5">Purchased bits appear here</p>
                 </div>
+              ) : filteredPurchased.length === 0 ? (
+                <p className="text-[10px] text-slate-400 py-2">No purchased bits in this region</p>
               ) : (
                 <div className="grid grid-cols-2 gap-3">
-                  {purchasedBits.map(bit => (
+                  {filteredPurchased.map(bit => (
                     <div
                       key={bit.id}
                       onClick={() => handleBitClick(bit)}
