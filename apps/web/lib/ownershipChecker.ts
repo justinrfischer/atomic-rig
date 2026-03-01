@@ -96,15 +96,18 @@ export interface DownloadEligibility {
  * @param listingId     marketplace_items.id
  * @param sessionClaims From `const { sessionClaims } = await auth()`
  * @param supabase      Admin Supabase client
+ * @param alreadyOwns   Skip the DB ownership query if the caller already
+ *                      confirmed ownership (e.g. the purchase was just fetched).
  */
 export async function canDownloadGLB(
   userId: string,
   listingId: string,
   sessionClaims: Record<string, unknown> | null,
-  supabase: SupabaseClient
+  supabase: SupabaseClient,
+  alreadyOwns?: boolean
 ): Promise<DownloadEligibility> {
   // 1. Ownership check
-  const owned = await userOwnsListing(userId, listingId, supabase)
+  const owned = alreadyOwns ?? await userOwnsListing(userId, listingId, supabase)
   if (!owned) {
     return {
       allowed: false,

@@ -1,6 +1,7 @@
 ---
 name: securityAgent
-description: Performs security audits, vulnerability detection, and implements fixes across the RoboMill Next.js application. Covers API route authorization, Supabase RLS, Clerk auth integration, Stripe webhook security, dependency CVEs, and secrets hygiene.
+description: Performs security audits before git pushes and on-demand when changes are made that relate to security, vulnerability detection, and implements fixes across the RoboMill Next.js application. Covers API route authorization, Supabase RLS, Clerk auth integration, Stripe webhook security, dependency CVEs, and secrets hygiene. 
+
 argument-hint: Describe the scope, e.g. "audit all marketplace API routes for auth checks", "scan dependencies for known CVEs", "check for hardcoded secrets", or "review Supabase admin client usage".
 tools: [Read, Edit, Grep, Glob, Bash]
 ---

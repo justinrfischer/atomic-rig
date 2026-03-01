@@ -7,6 +7,7 @@ import { getActiveSkeleton, getAllBoneNames } from '@/lib/skeleton'
 import { getBitsOnSubtree } from '@/lib/bitCollectionManager'
 import { SELECTION_CONFIG } from '@/lib/selectionConfig'
 import SaveCollectionModal from '../bits/SaveCollectionModal'
+import PublishListingModal from '../marketplace/PublishListingModal'
 import { saveSelectionAsCollection, invalidateCollectionsCache } from '@/lib/bitCollectionManager'
 import { toast } from 'sonner'
 import { 
@@ -37,7 +38,8 @@ function ContextMenu({
   objectId,
   objectType,
   onClose,
-  onSaveSubtreeAsCollection
+  onSaveSubtreeAsCollection,
+  onSellBit
 }: {
   x: number
   y: number
@@ -45,6 +47,7 @@ function ContextMenu({
   objectType: SceneObjectType
   onClose: () => void
   onSaveSubtreeAsCollection?: (boneName: string) => void
+  onSellBit?: (instanceId: string) => void
 }) {
   const {
     removeBit,
@@ -177,6 +180,20 @@ function ContextMenu({
           <Trash2 className="w-3.5 h-3.5" />
           Delete
         </button>
+        {onSellBit && (
+          <>
+            <div className="h-px bg-blue-100/60 my-1 mx-3" />
+            <button
+              onClick={() => { onSellBit(objectId); onClose() }}
+              className="w-full px-4 py-2 text-left text-xs text-emerald-600 hover:bg-emerald-50/60 flex items-center gap-2 transition-colors"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a2 2 0 014-4z" />
+              </svg>
+              List for sale
+            </button>
+          </>
+        )}
       </div>
     </>
   )
@@ -364,6 +381,7 @@ export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProp
     defaultName?: string
     bitCount?: number
   }>({ open: false })
+  const [sellBitInstanceId, setSellBitInstanceId] = useState<string | null>(null)
   
   const toggleExpand = (nodeId: string) => {
     setExpandedNodes((prev) => {
@@ -681,6 +699,7 @@ export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProp
           objectType={contextMenu.objectType}
           onClose={() => setContextMenu(null)}
           onSaveSubtreeAsCollection={handleSaveSubtreeAsCollection}
+          onSellBit={setSellBitInstanceId}
         />
       )}
       
@@ -692,6 +711,25 @@ export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProp
         defaultName={saveCollectionModal.defaultName}
         bitCount={saveCollectionModal.bitCount}
       />
+
+      {/* Sell Bit Modal */}
+      {sellBitInstanceId && (() => {
+        const instance = placedBits.find(b => b.id === sellBitInstanceId)
+        if (!instance) return null
+        const bitDef = getBit(instance.bitId)
+        return (
+          <PublishListingModal
+            itemId={instance.bitId}
+            itemType="bit"
+            defaultTitle={bitDef?.name ?? instance.bitId}
+            onClose={() => setSellBitInstanceId(null)}
+            onPublished={() => {
+              toast.success('Bit listed for sale — pending review.')
+              setSellBitInstanceId(null)
+            }}
+          />
+        )
+      })()}
     </div>
   )
 }

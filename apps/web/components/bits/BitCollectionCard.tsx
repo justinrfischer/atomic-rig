@@ -8,6 +8,7 @@ interface BitCollectionCardProps {
   onMirrorApply: (collection: BitCollectionSummary) => void
   onDelete: (collection: BitCollectionSummary) => void
   onEdit?: (collection: BitCollectionSummary) => void
+  onSell?: (collection: BitCollectionSummary) => void
 }
 
 /**
@@ -40,7 +41,8 @@ export default function BitCollectionCard({
   onApply,
   onMirrorApply,
   onDelete,
-  onEdit
+  onEdit,
+  onSell,
 }: BitCollectionCardProps) {
   const regionLabel = getBoneRegionLabel(collection.rootBone)
   const canMirror = collection.rootBone.startsWith('Left') || collection.rootBone.startsWith('Right')
@@ -104,6 +106,15 @@ export default function BitCollectionCard({
               title={`Mirror to ${collection.rootBone.startsWith('Left') ? 'Right' : 'Left'} side`}
             >
               ↔
+            </button>
+          )}
+          {onSell && (
+            <button
+              onClick={() => onSell(collection)}
+              className="px-2 py-1 text-[11px] bg-emerald-50 text-emerald-600 border border-emerald-200 rounded-full hover:bg-emerald-100 transition-colors"
+              title="List this collection for sale"
+            >
+              $
             </button>
           )}
           <button

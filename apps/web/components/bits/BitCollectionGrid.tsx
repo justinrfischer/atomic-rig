@@ -10,6 +10,7 @@ interface BitCollectionGridProps {
   onMirrorApply: (collection: BitCollectionSummary) => void
   onDelete: (collection: BitCollectionSummary) => void
   onEdit?: (collection: BitCollectionSummary) => void
+  onSell?: (collection: BitCollectionSummary) => void
   searchQuery?: string
 }
 
@@ -20,6 +21,7 @@ export default function BitCollectionGrid({
   onMirrorApply,
   onDelete,
   onEdit,
+  onSell,
   searchQuery = ''
 }: BitCollectionGridProps) {
   // Filter by search query 
@@ -63,6 +65,7 @@ export default function BitCollectionGrid({
           onMirrorApply={onMirrorApply}
           onDelete={onDelete}
           onEdit={onEdit}
+          onSell={onSell}
         />
       ))}
     </div>

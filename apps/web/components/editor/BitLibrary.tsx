@@ -8,6 +8,7 @@ import BitUploadModal from './BitUploadModal'
 import BitCollectionGrid from '../bits/BitCollectionGrid'
 import SaveCollectionModal from '../bits/SaveCollectionModal'
 import CollectionConflictOverlay, { type ConflictMode } from '../bits/CollectionConflictOverlay'
+import PublishListingModal from '../marketplace/PublishListingModal'
 import { toast } from 'sonner'
 import {
   listCollections,
@@ -44,6 +45,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
     conflictCount: number
     mirror?: 'leftToRight' | 'rightToLeft'
   } | null>(null)
+  const [sellCollection, setSellCollection] = useState<BitCollectionSummary | null>(null)
   
   const categories = ['Temporary', 'Foundation', 'Joints', 'Plating', 'Specialized', 'Details']
   // Combine built-in bits with custom bits from state
@@ -271,6 +273,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
               handleApplyCollection(c, dir)
             }}
             onDelete={handleDeleteCollection}
+            onSell={isSignedIn ? setSellCollection : undefined}
             searchQuery={searchQuery}
           />
         ) : filteredBits.length === 0 ? (
@@ -364,6 +367,22 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
           conflictCount={conflictOverlay.conflictCount}
           onResolve={handleConflictResolve}
           onCancel={() => setConflictOverlay(null)}
+        />
+      )}
+
+      {/* Sell Collection Modal */}
+      {sellCollection && (
+        <PublishListingModal
+          itemId={sellCollection.id}
+          itemType="collection"
+          defaultTitle={sellCollection.name}
+          onClose={() => setSellCollection(null)}
+          onPublished={() => {
+            toast.success('Collection listed!', {
+              description: `"${sellCollection.name}" is now pending review.`
+            })
+            setSellCollection(null)
+          }}
         />
       )}
     </div>

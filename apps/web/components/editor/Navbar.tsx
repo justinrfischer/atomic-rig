@@ -16,6 +16,7 @@ import { saveAvatarToCollection } from '@/lib/avatarCollection'
 import { generateAvatarThumbnail } from '@/lib/thumbnailGenerator'
 import ExportGLBModal from '@/components/editor/ExportGLBModal'
 import NavMenu from '@/components/editor/NavMenu'
+import PublishListingModal from '@/components/marketplace/PublishListingModal'
 
 interface NavbarProps {
   isSaving?: boolean
@@ -29,7 +30,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   // Without this, SignedIn/SignedOut/UserButton stay invisible until something else
   // triggers a re-render (e.g. clicking Quick Load).
   const { isLoaded: _clerkLoaded } = useAuth()
-  const { user } = useUser()
+  const { user, isSignedIn } = useUser()
   const subscriptionTier = (user?.publicMetadata?.tier as string | undefined) ?? 'free'
 
   const avatarName = useAvatarStore((state) => state.avatarName)
@@ -54,6 +55,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const [showShortcutsDialog, setShowShortcutsDialog] = useState(false)
   const [showSidebar, setShowSidebar] = useState(false)
   const [showExportGLBModal, setShowExportGLBModal] = useState(false)
+  const [showSellAvatarModal, setShowSellAvatarModal] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -353,6 +355,22 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         isOpen={showExportGLBModal}
         onClose={() => setShowExportGLBModal(false)}
       />
+
+      {/* Sell Avatar Modal */}
+      {showSellAvatarModal && avatarId && (
+        <PublishListingModal
+          itemId={avatarId}
+          itemType="avatar"
+          defaultTitle={avatarName}
+          onClose={() => setShowSellAvatarModal(false)}
+          onPublished={() => {
+            toast.success('Avatar listed!', {
+              description: `"${avatarName}" is pending marketplace review.`
+            })
+            setShowSellAvatarModal(false)
+          }}
+        />
+      )}
       
       <nav className="fixed top-2 sm:top-6 left-2 sm:left-6 right-2 sm:right-auto z-50 glass-pill rounded-full flex items-center gap-1 px-3 sm:px-4 h-10 sm:h-12">
         {/* ── Brand ── */}
@@ -374,6 +392,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           isExporting={isExporting}
           onExportGLB={() => setShowExportGLBModal(true)}
           glbExportEnabled={process.env.NEXT_PUBLIC_ENABLE_GLB_EXPORT === 'true'}
+          onSellAvatar={isSignedIn ? () => setShowSellAvatarModal(true) : undefined}
           onUndo={undo}
           onRedo={redo}
           canUndo={canUndo}
@@ -420,6 +439,16 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
                 Upgrade
               </Link>
             )}
+            <Link
+              href="/marketplace/purchases"
+              className="text-slate-700 hover:text-slate-900 transition-colors flex items-center gap-1.5 text-sm px-2 py-1 rounded-lg hover:bg-white/60"
+              title="My Purchases"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 20H4L5 9z" />
+              </svg>
+              <span className="hidden sm:inline">Purchases</span>
+            </Link>
             <Link
               href="/profile"
               className="text-slate-700 hover:text-slate-900 transition-colors flex items-center gap-1.5 text-sm px-2 py-1 rounded-lg hover:bg-white/60"
