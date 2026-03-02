@@ -34,7 +34,14 @@ export function getSessionTier(
   if (!sessionClaims) return 'free'
   const tier = sessionClaims.tier
   if (tier === 'dev') return 'dev'
-  if (tier === 'pro') return 'pro'
+  if (tier === 'pro') {
+    // Check if this is a time-limited VIP trial that has expired
+    const expires = sessionClaims.pro_trial_expires_at
+    if (typeof expires === 'string' && new Date(expires) < new Date()) {
+      return 'free'
+    }
+    return 'pro'
+  }
   return 'free'
 }
 

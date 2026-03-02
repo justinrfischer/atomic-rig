@@ -35,6 +35,9 @@ export interface NavMenuProps {
 
   // View actions
   onShowShortcuts: () => void
+
+  // Onboarding
+  startTour?: () => void
 }
 
 // ─── SVG icon helpers (inline, tree-shaken, no extra dep) ─────────────────────
@@ -214,6 +217,7 @@ export default function NavMenu(props: NavMenuProps) {
       <button
         onClick={() => setIsOpen((o) => !o)}
         data-testid="nav-menu-trigger"
+        data-tour="nav-menu"
         aria-haspopup="true"
         aria-expanded={isOpen}
         className="flex items-center gap-1.5 px-2 py-1 text-slate-600 hover:text-slate-900 hover:bg-white/60 rounded-lg transition-colors text-sm"
@@ -411,6 +415,20 @@ export default function NavMenu(props: NavMenuProps) {
               shortcut="⌘/"
               onClick={wrap(props.onShowShortcuts)}
               data-testid="menu-item-shortcuts"
+            />
+          </div>
+
+          {/* Tour */}
+          <div className="border-t border-slate-100 pt-1.5">
+            <MenuItem
+              label="🗺️ Take the Tour"
+              icon={
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" className="w-4 h-4">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                </svg>
+              }
+              onClick={() => { props.startTour?.(); close() }}
+              data-testid="menu-item-tour"
             />
           </div>
         </div>

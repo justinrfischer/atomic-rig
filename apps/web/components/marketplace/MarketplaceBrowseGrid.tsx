@@ -3,8 +3,7 @@
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import MarketplaceListingCard from './MarketplaceListingCard'
 import type { MarketplaceListingCard as ListingCard, BrowseResult } from '@/lib/types/marketplace'
-
-const BODY_REGIONS = ['All', 'Head', 'Torso', 'Arms', 'Hands', 'Legs', 'Feet'] as const
+import { BODY_REGIONS } from '@/lib/constants/bodyRegions'
 
 interface Props {
   result: BrowseResult
@@ -39,14 +38,14 @@ export default function MarketplaceBrowseGrid({ result }: Props) {
   const { listings, total, page, limit, hasMore } = result
   const totalPages = Math.ceil(total / limit)
 
-  const activeRegion = searchParams.get('bodyRegion') ?? 'All'
+  const activeBodyRegion = searchParams.get('bodyRegion') ?? ''
 
-  function setRegion(region: string) {
+  function setBodyRegion(id: string) {
     const params = new URLSearchParams(searchParams.toString())
-    if (region === 'All') {
+    if (id === '') {
       params.delete('bodyRegion')
     } else {
-      params.set('bodyRegion', region)
+      params.set('bodyRegion', id)
     }
     params.delete('page')
     router.push(`${pathname}?${params.toString()}`)
@@ -61,21 +60,21 @@ export default function MarketplaceBrowseGrid({ result }: Props) {
   return (
     <div className="space-y-4">
 
-      {/* Body-region pills */}
+      {/* Body region pills */}
       <div className="flex overflow-x-auto gap-1.5 pb-1" style={{ scrollbarWidth: 'none' }}>
         {BODY_REGIONS.map(region => {
-          const isActive = region === 'All' ? activeRegion === 'All' : activeRegion === region
+          const isActive = activeBodyRegion === region.id
           return (
             <button
-              key={region}
-              onClick={() => setRegion(region)}
+              key={region.id}
+              onClick={() => setBodyRegion(region.id)}
               className={`px-3 py-1.5 text-xs font-bold uppercase tracking-widest rounded-full whitespace-nowrap transition-all flex-shrink-0 border ${
                 isActive
                   ? 'bg-blue-100/80 text-blue-700 border-blue-200'
                   : 'text-slate-400 hover:text-slate-600 border-transparent hover:border-blue-100 bg-white'
               }`}
             >
-              {region}
+              {region.label}
             </button>
           )
         })}

@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import Navbar from '@/components/editor/Navbar'
 import RightPanel from '@/components/editor/RightPanel'
 import AnimationControls from '@/components/editor/AnimationControls'
+import OnboardingTour from '@/components/editor/OnboardingTour'
 import Viewport from '@/components/three/Viewport'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import BitUploadModal from '@/components/editor/BitUploadModal'
@@ -21,6 +22,8 @@ export default function EditorContent() {
   const searchParams = useSearchParams()
   const { isSignedIn } = useUser()
   const isDirty = useAvatarStore((state) => state.isDirty)
+
+  const startTourRef = useRef<(() => void) | null>(null)
 
   const [isDragging, setIsDragging] = useState(false)
   const [showDropConfirm, setShowDropConfirm] = useState(false)
@@ -231,7 +234,7 @@ export default function EditorContent() {
       </main>
 
       {/* Floating Navbar (glass pill, top-left) */}
-      <Navbar />
+      <Navbar startTour={() => startTourRef.current?.()} />
 
       {/* Floating Right Panel (glass panel, right side) */}
       <RightPanel
@@ -245,6 +248,9 @@ export default function EditorContent() {
 
       {/* Floating Bottom Animation Controls */}
       <AnimationControls />
+
+      {/* Onboarding Tour */}
+      <OnboardingTour onRegisterStart={(fn) => { startTourRef.current = fn }} />
 
       {/* Drop overlay */}
       {isDragging && (

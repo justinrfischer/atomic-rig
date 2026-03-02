@@ -118,6 +118,7 @@ export default function RightPanel({
             return (
               <button
                 key={id}
+                data-tour={`${id}-tab`}
                 onClick={() => { setActiveTab(id); setShowGeneratePanel(false) }}
                 className={`flex-1 py-2 px-2 rounded-xl text-[11px] flex items-center justify-center gap-1.5 transition-all duration-200 ${
                   isActive ? 'tab-active' : 'text-slate-600 hover:text-slate-800'
@@ -131,6 +132,7 @@ export default function RightPanel({
 
           {/* AI tab */}
           <button
+            data-tour="generate-btn"
             onClick={() => setShowGeneratePanel(!showGeneratePanel)}
             className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 ${
               showGeneratePanel ? 'tab-active' : 'text-slate-500 hover:text-slate-700'

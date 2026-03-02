@@ -466,7 +466,7 @@ export default function Viewport() {
   }), [])
   
   return (
-    <div className="w-full h-full bg-[#f8faff] relative">
+    <div className="w-full h-full bg-[#f8faff] relative" data-tour="viewport">
       {/* Viewport Controls — Transform Mode */}
       <div className="absolute top-24 left-4 z-10 bg-white/80 backdrop-blur-xl rounded-2xl p-2 border border-blue-100/60 shadow-lg">
         <div className="text-xs text-slate-500 mb-2 px-1">Transform Mode</div>

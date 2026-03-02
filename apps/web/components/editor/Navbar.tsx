@@ -23,9 +23,10 @@ interface NavbarProps {
   isSaving?: boolean
   lastSaveTime?: Date | null
   storageUsage?: number
+  startTour?: () => void
 }
 
-export default function Navbar({ isSaving = false, lastSaveTime = null, storageUsage = 0 }: NavbarProps) {
+export default function Navbar({ isSaving = false, lastSaveTime = null, storageUsage = 0, startTour }: NavbarProps) {
   // Subscribe to Clerk auth state directly so the React Compiler (reactCompiler: true)
   // doesn't memoize away the re-render that happens when Clerk.js finishes loading.
   // Without this, SignedIn/SignedOut/UserButton stay invisible until something else
@@ -411,6 +412,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           canRedo={canRedo}
           onRename={handleRename}
           onShowShortcuts={() => setShowShortcutsDialog(true)}
+          startTour={startTour}
         />
 
         {/* ── Quick Load (sidebar toggle) ── */}

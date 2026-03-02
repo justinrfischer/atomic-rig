@@ -33,8 +33,8 @@ async function fetchListings(searchParams: SearchParams): Promise<BrowseResult> 
   if (searchParams.minPrice) params.set('minPrice', searchParams.minPrice)
   if (searchParams.maxPrice) params.set('maxPrice', searchParams.maxPrice)
   if (searchParams.q) params.set('q', searchParams.q)
-  if (searchParams.bodyRegion && searchParams.bodyRegion !== 'All') {
-    params.set('tags', searchParams.bodyRegion.toLowerCase())
+  if (searchParams.bodyRegion) {
+    params.set('tags', searchParams.bodyRegion)
   }
 
   const platforms = Array.isArray(searchParams.platform)

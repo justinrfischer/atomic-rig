@@ -21,30 +21,9 @@ import {
 } from '@/lib/bitCollectionManager'
 import type { BitCollectionSummary } from '@/lib/bitCollectionSchema'
 
+import { BodyRegion, BODY_REGIONS, attachmentToRegion, matchesRegion } from '@/lib/constants/bodyRegions'
+
 type LibraryView = 'my-bits' | 'store' | 'collections'
-
-type BodyRegion = 'All' | 'Head' | 'Torso' | 'Arms' | 'Hands' | 'Legs' | 'Feet'
-
-const BODY_REGIONS: BodyRegion[] = ['All', 'Head', 'Torso', 'Arms', 'Hands', 'Legs', 'Feet']
-
-/** Maps an attachment type to the body-region pill it appears under.
- *  Returns null for 'any' / unknown — those bits appear only under 'All'. */
-function attachmentToRegion(attachmentType: string): BodyRegion | null {
-  switch (attachmentType) {
-    case 'head': case 'neck':              return 'Head'
-    case 'torso': case 'shoulder':        return 'Torso'
-    case 'arm':                           return 'Arms'
-    case 'hand':                          return 'Hands'
-    case 'leg':                           return 'Legs'
-    case 'foot':                          return 'Feet'
-    default:                              return null
-  }
-}
-
-function matchesRegion(bit: BitDefinition, region: BodyRegion): boolean {
-  if (region === 'All') return true
-  return attachmentToRegion(bit.attachmentType) === region
-}
 
 interface BitLibraryProps {
   externalSearchQuery?: string
@@ -321,17 +300,17 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
         <>
           {/* Body-region pills */}
           <div className="flex overflow-x-auto px-5 gap-1 pb-2 flex-shrink-0" style={{ scrollbarWidth: 'none' }}>
-            {BODY_REGIONS.map(region => (
+            {BODY_REGIONS.map(r => (
               <button
-                key={region}
-                onClick={() => setSelectedRegion(region)}
+                key={r.id || 'all'}
+                onClick={() => setSelectedRegion(r.label)}
                 className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest rounded-full whitespace-nowrap transition-all flex-shrink-0 ${
-                  selectedRegion === region
+                  selectedRegion === r.label
                     ? 'bg-blue-100/80 text-blue-700 border border-blue-200'
                     : 'text-slate-400 hover:text-slate-600 border border-transparent hover:border-blue-100'
                 }`}
               >
-                {region}
+                {r.label}
               </button>
             ))}
           </div>

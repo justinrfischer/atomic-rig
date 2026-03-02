@@ -56,6 +56,7 @@ export default function AnimationControls() {
 
   return (
     <div
+      data-tour="animation-controls"
       className="fixed bottom-6 z-50 glass-pill rounded-full flex items-center gap-1 px-3 py-2"
       style={{
         // Right panel is w-96 (24rem) + right-6 (1.5rem) = 25.5rem from right edge.

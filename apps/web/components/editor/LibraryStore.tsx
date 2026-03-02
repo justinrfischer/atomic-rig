@@ -6,15 +6,7 @@ import LibraryStoreFilters, { StoreFilters, DEFAULT_FILTERS } from './LibrarySto
 import type { MarketplaceListingCard } from '@/lib/types/marketplace'
 import type { BitDefinition } from '@/lib/bitCatalog'
 import { toast } from 'sonner'
-
-const STORE_CATEGORIES = [
-  { id: '', label: 'All' },
-  { id: 'foundation', label: 'Foundation' },
-  { id: 'joints', label: 'Joints' },
-  { id: 'plating', label: 'Plating' },
-  { id: 'specialized', label: 'Specialized' },
-  { id: 'details', label: 'Details' },
-]
+import { BODY_REGIONS } from '@/lib/constants/bodyRegions'
 
 interface LibraryStoreProps {
   /** Called when a new trial bit is fetched and ready to be placed — registers it in the catalog */
@@ -23,7 +15,7 @@ interface LibraryStoreProps {
 
 export default function LibraryStore({ onRegisterBit }: LibraryStoreProps) {
   const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('')
+  const [bodyRegion, setBodyRegion] = useState('')
   const [filters, setFilters] = useState<StoreFilters>(DEFAULT_FILTERS)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [listings, setListings] = useState<MarketplaceListingCard[]>([])
@@ -39,7 +31,7 @@ export default function LibraryStore({ onRegisterBit }: LibraryStoreProps) {
 
   const fetchListings = useCallback(async (opts: {
     search: string
-    category: string
+    bodyRegion: string
     filters: StoreFilters
     page: number
     replace: boolean
@@ -51,7 +43,7 @@ export default function LibraryStore({ onRegisterBit }: LibraryStoreProps) {
       params.set('page', String(opts.page))
 
       if (opts.search) params.set('q', opts.search)
-      if (opts.category) params.set('tags', opts.category)
+      if (opts.bodyRegion) params.set('tags', opts.bodyRegion)
       if (opts.filters.itemType !== 'all') params.set('itemType', opts.filters.itemType)
       if (opts.filters.platforms.length > 0) params.set('platform', opts.filters.platforms[0])
       if (opts.filters.minPrice != null) params.set('minPrice', String(opts.filters.minPrice))
@@ -97,15 +89,15 @@ export default function LibraryStore({ onRegisterBit }: LibraryStoreProps) {
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => {
       setPage(1)
-      fetchListings({ search, category, filters, page: 1, replace: true })
+      fetchListings({ search, bodyRegion, filters, page: 1, replace: true })
     }, 300)
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current) }
-  }, [search, category, filters, fetchListings])
+  }, [search, bodyRegion, filters, fetchListings])
 
   const loadMore = () => {
     const next = page + 1
     setPage(next)
-    fetchListings({ search, category, filters, page: next, replace: false })
+    fetchListings({ search, bodyRegion, filters, page: next, replace: false })
   }
 
   // ── Add to Avatar ──────────────────────────────────────────────────────────
@@ -209,19 +201,19 @@ export default function LibraryStore({ onRegisterBit }: LibraryStoreProps) {
         </button>
       </div>
 
-      {/* Category pills */}
+      {/* Body region pills */}
       <div className="flex overflow-x-auto px-5 gap-1 pb-2 flex-shrink-0" style={{ scrollbarWidth: 'none' }}>
-        {STORE_CATEGORIES.map(cat => (
+        {BODY_REGIONS.map(region => (
           <button
-            key={cat.id}
-            onClick={() => setCategory(cat.id)}
+            key={region.id}
+            onClick={() => setBodyRegion(region.id)}
             className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest rounded-full whitespace-nowrap transition-all flex-shrink-0 ${
-              category === cat.id
+              bodyRegion === region.id
                 ? 'bg-blue-100/80 text-blue-700 border border-blue-200'
                 : 'text-slate-400 hover:text-slate-600 border border-transparent hover:border-blue-100'
             }`}
           >
-            {cat.label}
+            {region.label}
           </button>
         ))}
       </div>
