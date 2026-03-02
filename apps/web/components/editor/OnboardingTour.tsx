@@ -29,7 +29,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     target: 'editor-tab',
     title: 'The Control Panel ⚙️',
-    body: 'Select any Bit then open Editor to tweak its position, rotation, scale, and material colour.',
+    body: 'Select any Bit then open Editor to tweak its position, rotation, scale, and material color.'
   },
   {
     target: 'outliner-tab',
@@ -49,7 +49,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     target: 'nav-menu',
     title: 'Mission Control 🚀',
-    body: "The ☰ menu has Save, Export GLB for VRChat, Undo/Redo, and more. You're basically an engineer now.",
+    body: "The ☰ menu has Save, Export GLB for your favorite platform, Undo/Redo, and more. You're basically an engineer now.",
   },
   {
     target: null,
@@ -125,31 +125,34 @@ export default function OnboardingTour({ onRegisterStart }: OnboardingTourProps)
   }, [])
 
   const next = useCallback(() => {
-    setStep((s) => {
-      if (s === null) return null
-      if (s >= TOUR_STEPS.length - 1) {
-        completeTour()
-        return null
-      }
-      return s + 1
-    })
-  }, [completeTour])
+    if (step === null) return
+    if (step >= TOUR_STEPS.length - 1) {
+      completeTour()
+      return
+    }
+    setStep(step + 1)
+  }, [step, completeTour])
 
   const back = useCallback(() => {
-    setStep((s) => (s !== null && s > 0 ? s - 1 : s))
-  }, [])
+    if (step !== null && step > 0) setStep(step - 1)
+  }, [step])
 
   if (step === null) return null
 
   const currentStep = TOUR_STEPS[step]
   const isFirst = step === 0
   const isLast = step === TOUR_STEPS.length - 1
-  const isCentred = !currentStep.target || !targetRect
 
   // ── Spotlight geometry ────────────────────────────────────────────────────
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1920
   const vh = typeof window !== 'undefined' ? window.innerHeight : 1080
+
+  // Treat very-large targets (e.g. full-screen canvas) as centred — spotlight would be invisible anyway
+  const targetIsFullscreen = targetRect
+    ? targetRect.width > vw * 0.7 || targetRect.height > vh * 0.7
+    : false
+  const isCentred = !currentStep.target || !targetRect || targetIsFullscreen
 
   let highlightTop = 0
   let highlightLeft = 0
@@ -177,9 +180,17 @@ export default function OnboardingTour({ onRegisterStart }: OnboardingTourProps)
   } else if (targetRect) {
     // Prefer below the target; flip above if too close to bottom
     const below = targetRect.top + targetRect.height + SPOTLIGHT_PAD + POPUP_OFFSET
-    const above = targetRect.top - SPOTLIGHT_PAD - POPUP_OFFSET - 220 // approx card height
+    const above = targetRect.top - SPOTLIGHT_PAD - POPUP_OFFSET - 240 // approx card height
 
-    popupTop = below + 220 < vh ? below : above
+    // If target is so large it fills the viewport, centre the popup instead
+    if (targetRect.height > vh * 0.7) {
+      popupTop = vh / 2 - 150
+    } else {
+      popupTop = below + 240 < vh ? below : above
+    }
+
+    // Vertically clamp to within the viewport
+    popupTop = Math.max(12, Math.min(popupTop, vh - 260))
     // Horizontally centred on the target, clamped to viewport with 12px margin
     popupLeft = Math.max(12, Math.min(targetRect.left + targetRect.width / 2 - POPUP_WIDTH / 2, vw - POPUP_WIDTH - 12))
   } else {

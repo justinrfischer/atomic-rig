@@ -23,48 +23,35 @@ export default async function WelcomePage() {
   }
 
   return (
-    <div
-      className="min-h-screen flex flex-col"
-      style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #0f172a 100%)' }}
-    >
-      {/* Glow blob */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div
-          className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full blur-[120px] opacity-30"
-          style={{ width: '60vw', height: '60vh', background: 'radial-gradient(circle, #3b82f6, #6366f1)' }}
-        />
-      </div>
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-50 to-blue-50">
 
-      {/* Nav bar */}
-      <header className="relative z-10 flex items-center justify-between px-6 py-4 border-b border-white/10">
-        <span className="text-white font-bold text-lg">Atomic Rig</span>
+      {/* Nav bar — matches marketplace/upgrade header style */}
+      <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-sm border-b border-slate-200/60 flex items-center justify-between px-6 h-14">
+        <span className="text-slate-800 font-bold text-base">Atomic Rig</span>
         <Link
           href="/"
-          className="text-slate-400 hover:text-white text-sm transition-colors"
+          className="text-sm font-medium text-slate-600 hover:text-blue-600 transition-colors"
         >
           ← Back to Editor
         </Link>
       </header>
 
       {/* Main content */}
-      <main className="relative z-10 flex-1 flex flex-col items-center px-4 py-16 sm:py-24">
-        <div className="max-w-2xl w-full space-y-12">
+      <main className="flex-1 flex flex-col items-center px-4 py-14 sm:py-20">
+        <div className="max-w-2xl w-full space-y-10">
 
           {/* Hero */}
           <div className="text-center space-y-4">
-            <div
-              className="inline-block px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest text-blue-300 border border-blue-500/40 mb-2"
-              style={{ background: 'rgba(59,130,246,0.15)' }}
-            >
+            <div className="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest text-blue-600 border border-blue-200 bg-blue-50 mb-2">
               👋 VIP Early Access
             </div>
-            <h1 className="text-4xl sm:text-5xl font-black text-white leading-tight">
+            <h1 className="text-4xl sm:text-5xl font-black text-slate-900 leading-tight">
               Welcome to Atomic Rig,<br />
               future robot overlord! 🤖
             </h1>
-            <p className="text-slate-400 text-lg max-w-lg mx-auto">
+            <p className="text-slate-500 text-lg max-w-lg mx-auto">
               The modular 3D avatar builder that lets you bolt, snap, and screw your way
-              to the perfect character — then export it VRChat-ready in seconds.
+              to the perfect character — then export it ready for your favorite platform in seconds.
             </p>
           </div>
 
@@ -83,21 +70,18 @@ export default async function WelcomePage() {
             <ConceptCard
               emoji="🎭"
               title="Avatars"
-              description="Your full creation — skeleton plus every Bit you've bolted on — exported as a VRChat-ready GLB straight to Unity."
+              description="Your full creation — skeleton plus every Bit you've bolted on — exported as a platform-ready GLB, straight to your game engine of choice."
             />
           </div>
 
           {/* VIP offer card */}
-          <div
-            className="rounded-3xl p-8 border border-blue-500/30"
-            style={{ background: 'rgba(59,130,246,0.1)', backdropFilter: 'blur(20px)' }}
-          >
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
             <div className="text-center mb-6">
               <p className="text-3xl mb-3">🎉</p>
-              <h2 className="text-2xl font-black text-white mb-2">You&apos;re on the list</h2>
-              <p className="text-slate-400 max-w-md mx-auto">
-                We&apos;ve reserved a <strong className="text-white">30-day Pro trial</strong> and{' '}
-                <strong className="text-white">25 Image-to-3D credits</strong> just for you.
+              <h2 className="text-2xl font-black text-slate-900 mb-2">You&apos;re on the list</h2>
+              <p className="text-slate-500 max-w-md mx-auto">
+                We&apos;ve reserved a <strong className="text-slate-800">30-day Pro trial</strong> and{' '}
+                <strong className="text-slate-800">25 Image-to-3D credits</strong> just for you.
                 No credit card. No catch. Just robots.
               </p>
             </div>
@@ -106,14 +90,14 @@ export default async function WelcomePage() {
             <div className="flex items-center justify-center gap-6 mb-8 flex-wrap">
               <OfferBadge emoji="⭐" label="30-day Pro trial" />
               <OfferBadge emoji="✨" label="25 AI credits" />
-              <OfferBadge emoji="🚀" label="VRChat GLB export" />
+              <OfferBadge emoji="🚀" label="Platform-ready GLB export" />
             </div>
 
             <WelcomeClaim initialAlreadyClaimed={alreadyClaimed} />
           </div>
 
           {/* Fine print */}
-          <p className="text-center text-slate-600 text-xs">
+          <p className="text-center text-slate-400 text-xs">
             Pro trial activates on claim. No automatic charge when it expires — you&apos;ll simply return to the free tier.
             Made with ♥ and too much WD-40.
           </p>
@@ -135,13 +119,10 @@ function ConceptCard({
   description: string
 }) {
   return (
-    <div
-      className="rounded-2xl p-5 border border-white/10 flex flex-col gap-3"
-      style={{ background: 'rgba(255,255,255,0.04)' }}
-    >
+    <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col gap-3">
       <span className="text-3xl">{emoji}</span>
-      <h3 className="text-white font-bold text-base">{title}</h3>
-      <p className="text-slate-400 text-sm leading-relaxed">{description}</p>
+      <h3 className="text-slate-800 font-bold text-base">{title}</h3>
+      <p className="text-slate-500 text-sm leading-relaxed">{description}</p>
     </div>
   )
 }
@@ -150,7 +131,7 @@ function OfferBadge({ emoji, label }: { emoji: string; label: string }) {
   return (
     <div className="flex items-center gap-2 text-sm">
       <span>{emoji}</span>
-      <span className="text-slate-300 font-medium">{label}</span>
+      <span className="text-slate-600 font-medium">{label}</span>
     </div>
   )
 }

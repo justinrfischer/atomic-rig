@@ -248,7 +248,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
 
       <SubSection title="Albedo" defaultOpen={true}>
         <ColorPicker
-          label="Base Colour"
+          label="Base Color"
           value={ch.albedo.color}
           onChange={color => update({ albedo: { ...ch.albedo, color } })}
         />
@@ -327,7 +327,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
 
       <SubSection title="Emission" defaultOpen={false}>
         <ColorPicker
-          label="Emission Colour"
+          label="Emission Color"
           value={ch.emission.color}
           onChange={color => update({ emission: { ...ch.emission, color } })}
         />
@@ -459,7 +459,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
             {/* Sheen */}
             <SubSection title="Sheen (Fabric)">
               <ColorPicker
-                label="Sheen Colour"
+                label="Sheen Color"
                 value={ch.sheen?.color ?? [1, 1, 1]}
                 onChange={color =>
                   update({ sheen: { color, roughness: ch.sheen?.roughness ?? 0.5 } })

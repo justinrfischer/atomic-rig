@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useUser, useClerk } from '@clerk/nextjs'
 
@@ -18,6 +18,14 @@ export default function WelcomeClaim({ initialAlreadyClaimed }: WelcomeClaimProp
     initialAlreadyClaimed ? 'already_claimed' : 'idle'
   )
   const [error, setError] = useState<string | null>(null)
+
+  // globals.css sets overflow: hidden on body (needed by the editor).
+  // Override it while this page is mounted so the welcome page can scroll normally.
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'auto'
+    return () => { document.body.style.overflow = prev }
+  }, [])
 
   async function handleClaim() {
     if (!isLoaded) return
@@ -61,8 +69,8 @@ export default function WelcomeClaim({ initialAlreadyClaimed }: WelcomeClaimProp
     return (
       <div className="text-center">
         <p className="text-2xl mb-2">✅</p>
-        <p className="text-white font-semibold mb-1">Already claimed!</p>
-        <p className="text-slate-400 text-sm mb-5">
+        <p className="text-slate-800 font-semibold mb-1">Already claimed!</p>
+        <p className="text-slate-500 text-sm mb-5">
           Your Pro trial and credits are waiting in the editor.
         </p>
         <a
@@ -80,8 +88,8 @@ export default function WelcomeClaim({ initialAlreadyClaimed }: WelcomeClaimProp
     return (
       <div className="text-center">
         <p className="text-4xl mb-3 animate-bounce">🚀</p>
-        <p className="text-white font-bold text-lg mb-1">You&apos;re all set!</p>
-        <p className="text-slate-400 text-sm">Redirecting to the workshop…</p>
+        <p className="text-slate-800 font-bold text-lg mb-1">You&apos;re all set!</p>
+        <p className="text-slate-500 text-sm">Redirecting to the workshop…</p>
       </div>
     )
   }
@@ -106,7 +114,7 @@ export default function WelcomeClaim({ initialAlreadyClaimed }: WelcomeClaimProp
         </p>
       )}
       {claimState === 'error' && error && (
-        <p className="text-red-400 text-sm mt-3">{error}</p>
+        <p className="text-red-500 text-sm mt-3">{error}</p>
       )}
     </div>
   )
