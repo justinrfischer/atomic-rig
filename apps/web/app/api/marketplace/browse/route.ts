@@ -54,7 +54,8 @@ export async function GET(request: NextRequest) {
       .select(
         `
         id, item_type, creator_id, title, price_usd,
-        preview_images, tags, source, commercial_use,
+        preview_images, bit_id, bit_ids, avatar_id,
+        tags, source, commercial_use,
         compatible_platforms, platform_stats,
         purchase_count, average_rating, review_count,
         created_at
@@ -160,7 +161,29 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const listings: MarketplaceListingCard[] = (data ?? []).map((row: any) => ({
+    // Thumbnail fallback — for listings with no preview_images, pull from source item
+    const thumbnailMap: Record<string, string> = {}
+    const noThumb = (data ?? []).filter((r: any) => !r.preview_images?.length)
+    if (noThumb.length > 0) {
+      const singleBitIds = [...new Set(noThumb.filter((r: any) => r.bit_id).map((r: any) => r.bit_id as string))]
+      const collectionIds = [...new Set(noThumb.filter((r: any) => r.item_type === 'collection' && r.bit_ids?.length).map((r: any) => r.bit_ids[0] as string))]
+      const avatarIds = [...new Set(noThumb.filter((r: any) => r.avatar_id).map((r: any) => r.avatar_id as string))]
+      await Promise.all([
+        singleBitIds.length > 0 && supabase.from('bits').select('id, thumbnail_url').in('id', singleBitIds)
+          .then(({ data: bits }) => { for (const b of bits ?? []) { if (b.thumbnail_url) thumbnailMap[b.id] = b.thumbnail_url } }),
+        collectionIds.length > 0 && supabase.from('bit_collections').select('id, thumbnail_url').in('id', collectionIds)
+          .then(({ data: colls }) => { for (const c of colls ?? []) { if (c.thumbnail_url) thumbnailMap[c.id] = c.thumbnail_url } }),
+        avatarIds.length > 0 && supabase.from('avatars').select('id, thumbnail_url').in('id', avatarIds)
+          .then(({ data: avs }) => { for (const a of avs ?? []) { if (a.thumbnail_url) thumbnailMap[a.id] = a.thumbnail_url } }),
+      ])
+    }
+
+    const listings: MarketplaceListingCard[] = (data ?? []).map((row: any) => {
+      const thumbKey = row.bit_id ?? row.bit_ids?.[0] ?? row.avatar_id
+      const previewImages: string[] = row.preview_images?.length
+        ? row.preview_images
+        : (thumbKey && thumbnailMap[thumbKey] ? [thumbnailMap[thumbKey]] : [])
+      return {
       id: row.id,
       itemType: row.item_type,
       creatorId: row.creator_id,
@@ -168,7 +191,7 @@ export async function GET(request: NextRequest) {
       creatorVerified: creatorMap[row.creator_id]?.is_verified ?? false,
       title: row.title,
       priceUsd: Number(row.price_usd),
-      previewImages: row.preview_images ?? [],
+      previewImages,
       tags: row.tags ?? [],
       source: row.source ?? 'hand-crafted',
       commercialUse: row.commercial_use ?? true,
@@ -178,7 +201,7 @@ export async function GET(request: NextRequest) {
       averageRating: row.average_rating != null ? Number(row.average_rating) : undefined,
       reviewCount: row.review_count ?? 0,
       createdAt: row.created_at,
-    }))
+    }})
 
     const result: BrowseResult = {
       listings,

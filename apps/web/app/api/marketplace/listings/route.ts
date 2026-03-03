@@ -180,6 +180,20 @@ export async function POST(request: NextRequest) {
     if (itemType === 'collection') itemRefs.bit_ids = [itemId] // caller may pass array
     if (itemType === 'avatar') itemRefs.avatar_id = itemId
 
+    // Auto-populate preview_images from source item thumbnail when caller omits them
+    let resolvedPreviewImages: string[] = previewImages ?? []
+    if (resolvedPreviewImages.length === 0) {
+      const srcTable = itemType === 'bit' ? 'bits'
+        : itemType === 'collection' ? 'bit_collections'
+        : 'avatars'
+      const { data: srcItem } = await supabase
+        .from(srcTable)
+        .select('thumbnail_url')
+        .eq('id', itemId)
+        .maybeSingle()
+      if ((srcItem as any)?.thumbnail_url) resolvedPreviewImages = [(srcItem as any).thumbnail_url]
+    }
+
     // --- Insert listing ---------------------------------------------------
     // MVP: auto-approve if creator has >= 5 successful sales (auto_approve flag)
     // Otherwise status = 'pending' until admin approves.
@@ -197,7 +211,7 @@ export async function POST(request: NextRequest) {
       title: title.trim(),
       description: description?.trim() || null,
       price_usd: priceUsd,
-      preview_images: previewImages,
+      preview_images: resolvedPreviewImages,
       tags: tags ?? [],
       source,
       commercial_use: commercialUse,

@@ -17,10 +17,11 @@ import { Redis } from '@upstash/redis'
 // Public routes — accessible without authentication
 // ---------------------------------------------------------------------------
 const isPublicRoute = createRouteMatcher([
-  '/api/webhooks/(.*)',           // Stripe webhooks — Stripe calls these directly
-  '/api/marketplace/browse(.*)', // Public marketplace browsing
-  '/api/sentry-test(.*)',        // Sentry diagnostic
-  '/marketplace(.*)',            // Marketplace browse pages — public
+  '/api/webhooks/(.*)',              // Stripe webhooks — Stripe calls these directly
+  '/api/marketplace/browse(.*)',    // Public marketplace browsing
+  '/api/marketplace/listings/:id',  // Listing detail — public GET (route enforces auth for mutations)
+  '/api/sentry-test(.*)',           // Sentry diagnostic
+  '/marketplace(.*)',               // Marketplace browse pages — public
 ])
 
 // ---------------------------------------------------------------------------

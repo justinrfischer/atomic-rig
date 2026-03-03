@@ -291,9 +291,16 @@ interface StoreListingCardProps {
   onAddToAvatar: () => void
 }
 
+const ITEM_TYPE_CONFIG: Record<string, { icon: string; gradient: string }> = {
+  bit:        { icon: '🔩', gradient: 'linear-gradient(135deg,#f6f7ff 0%,#f0f2fe 100%)' },
+  collection: { icon: '📦', gradient: 'linear-gradient(135deg,#fffdf5 0%,#fffbeb 100%)' },
+  avatar:     { icon: '🤖', gradient: 'linear-gradient(135deg,#f5fdf9 0%,#f0fdf6 100%)' },
+}
+
 function StoreListingCard({ listing, isAdding, isSelected, onAddToAvatar }: StoreListingCardProps) {
   const thumb = listing.previewImages?.[0]
   const isFree = listing.priceUsd === 0
+  const typeConfig = ITEM_TYPE_CONFIG[listing.itemType] ?? ITEM_TYPE_CONFIG['bit']
 
   return (
     <div
@@ -309,7 +316,15 @@ function StoreListingCard({ listing, isAdding, isSelected, onAddToAvatar }: Stor
         {thumb ? (
           <img src={thumb} alt={listing.title} className="w-full h-full object-cover" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-3xl">📦</div>
+          <div
+            className="w-full h-full flex flex-col items-center justify-center gap-1"
+            style={{ background: typeConfig.gradient }}
+          >
+            <span className="text-3xl">{typeConfig.icon}</span>
+            <span className="text-[9px] font-medium uppercase tracking-widest text-slate-400/70 px-2 text-center leading-tight line-clamp-2">
+              {listing.title}
+            </span>
+          </div>
         )}
         {/* Type badge */}
         <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-full bg-black/40 text-white backdrop-blur-sm">

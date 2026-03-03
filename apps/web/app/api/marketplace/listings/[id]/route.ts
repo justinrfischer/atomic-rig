@@ -33,10 +33,7 @@ export async function GET(
         status, rejection_reason,
         view_count, purchase_count, total_revenue,
         average_rating, review_count,
-        created_at, updated_at, approved_at,
-        creator_accounts (
-          display_name, avatar_url, is_verified, creator_tier
-        )
+        created_at, updated_at, approved_at
       `)
       .eq('id', id)
       .maybeSingle()
@@ -66,7 +63,33 @@ export async function GET(
       .then(() => undefined)
       .catch(() => undefined)
 
-    const creatorAccount = (data as any).creator_accounts
+    // Fetch creator account separately (no FK constraint between marketplace_items and creator_accounts)
+    let creatorAccount: { display_name?: string; avatar_url?: string; is_verified?: boolean } | null = null
+    if (data.creator_id) {
+      const { data: ca } = await supabase
+        .from('creator_accounts')
+        .select('display_name, avatar_url, is_verified')
+        .eq('user_id', data.creator_id)
+        .maybeSingle()
+      creatorAccount = ca ?? null
+    }
+
+    // Thumbnail fallback — if listing has no preview_images, pull from source item
+    let resolvedImages: string[] = data.preview_images ?? []
+    if (resolvedImages.length === 0) {
+      const refId: string | undefined = data.bit_id ?? data.bit_ids?.[0] ?? data.avatar_id
+      if (refId) {
+        const srcTable = data.item_type === 'bit' ? 'bits'
+          : data.item_type === 'collection' ? 'bit_collections'
+          : 'avatars'
+        const { data: srcItem } = await supabase
+          .from(srcTable)
+          .select('thumbnail_url')
+          .eq('id', refId)
+          .maybeSingle()
+        if ((srcItem as any)?.thumbnail_url) resolvedImages = [(srcItem as any).thumbnail_url]
+      }
+    }
 
     const listing: MarketplaceListing = {
       id: data.id,
@@ -78,7 +101,7 @@ export async function GET(
       title: data.title,
       description: data.description ?? undefined,
       priceUsd: Number(data.price_usd),
-      previewImages: data.preview_images ?? [],
+      previewImages: resolvedImages,
       modelUrls: (data as any).model_urls ?? undefined,
       bitId: data.bit_id ?? undefined,
       bitIds: data.bit_ids ?? undefined,
