@@ -96,21 +96,27 @@ export async function POST(request: NextRequest) {
     if (priceUsd === undefined || typeof priceUsd !== 'number' || priceUsd < 0) {
       return NextResponse.json({ error: 'priceUsd must be a non-negative number' }, { status: 400 })
     }
-    if (!platformStats || typeof platformStats !== 'object') {
-      return NextResponse.json({ error: 'platformStats is required' }, { status: 400 })
+    // platformStats is optional for bits and collections (creators listing outside the editor
+    // don't have a live scene to validate). It is required for avatar listings.
+    const hasStats = platformStats && typeof platformStats === 'object' && Object.keys(platformStats).length > 0
+
+    if (itemType === 'avatar' && !hasStats) {
+      return NextResponse.json({ error: 'platformStats is required for avatar listings. Use the editor export flow to validate your avatar before listing.' }, { status: 400 })
     }
 
-    // --- Server-side sanity check on platform stats ------------------------
-    const statsError = sanitisePlatformStats(platformStats)
-    if (statsError) {
-      return NextResponse.json({ error: `Invalid platformStats: ${statsError}` }, { status: 400 })
-    }
+    if (hasStats) {
+      // --- Server-side sanity check on client-submitted platform stats -----
+      const statsError = sanitisePlatformStats(platformStats as Record<string, unknown>)
+      if (statsError) {
+        return NextResponse.json({ error: `Invalid platformStats: ${statsError}` }, { status: 400 })
+      }
 
-    if (!isListingPublishable(platformStats)) {
-      return NextResponse.json(
-        { error: 'No compatible platform target passed validation. Fix the errors reported by the validator before listing.' },
-        { status: 400 }
-      )
+      if (!isListingPublishable(platformStats as Record<string, unknown>)) {
+        return NextResponse.json(
+          { error: 'No compatible platform target passed validation. Fix the errors reported by the validator before listing.' },
+          { status: 400 }
+        )
+      }
     }
 
     const supabase = getSupabaseAdmin()
@@ -130,7 +136,13 @@ export async function POST(request: NextRequest) {
     }
 
     // --- Ownership check: does this user own the referenced item? ----------
-    const ownershipError = await verifyItemOwnership(userId, itemType, itemId, supabase)
+    let ownershipError: string | null = null
+    try {
+      ownershipError = await verifyItemOwnership(userId, itemType, itemId, supabase)
+    } catch (err) {
+      console.error('[marketplace/listings POST] Ownership check error:', err)
+      return NextResponse.json({ error: 'Failed to verify item ownership' }, { status: 500 })
+    }
     if (ownershipError) {
       return NextResponse.json({ error: ownershipError }, { status: 403 })
     }
@@ -156,9 +168,11 @@ export async function POST(request: NextRequest) {
     }
 
     // --- Derive compatible platforms from stats ----------------------------
-    const compatiblePlatforms = Object.entries(platformStats)
-      .filter(([, result]) => result?.passed)
-      .map(([platform]) => platform)
+    const compatiblePlatforms = hasStats
+      ? Object.entries(platformStats as Record<string, unknown>)
+          .filter(([, result]) => (result as any)?.passed)
+          .map(([platform]) => platform)
+      : []
 
     // --- Build item references -------------------------------------------
     const itemRefs: Record<string, unknown> = {}
@@ -188,7 +202,7 @@ export async function POST(request: NextRequest) {
       source,
       commercial_use: commercialUse,
       compatible_platforms: compatiblePlatforms,
-      platform_stats: platformStats,
+      platform_stats: hasStats ? platformStats : null,
       mesh_fingerprint: meshFingerprint || null,
       status: initialStatus,
       ...(initialStatus === 'active' ? { approved_at: new Date().toISOString() } : {}),
