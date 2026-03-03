@@ -216,8 +216,79 @@ export interface ListingReview {
 }
 
 // ---------------------------------------------------------------------------
+// Report
+// ---------------------------------------------------------------------------
+
+export type ReportReason = 'spam' | 'copyright' | 'inappropriate' | 'other'
+export type ReportStatus = 'pending' | 'reviewed' | 'dismissed'
+
+export interface ListingReport {
+  id: string
+  listingId: string
+  reporterId: string
+  reason: ReportReason
+  details?: string
+  status: ReportStatus
+  reviewedBy?: string
+  createdAt: string
+  updatedAt: string
+}
+
+// ---------------------------------------------------------------------------
 // API request/response shapes
 // ---------------------------------------------------------------------------
+
+/** Body for POST /api/marketplace/reviews */
+export interface CreateReviewRequest {
+  listingId: string
+  purchaseId: string
+  rating: number       // 1–5
+  reviewText?: string
+}
+
+/** Single review as returned from the API (with optional reviewer display name) */
+export interface ListingReviewWithMeta extends ListingReview {
+  reviewerName?: string
+  reviewerAvatarUrl?: string
+}
+
+/** Paginated reviews response */
+export interface ReviewsResult {
+  reviews: ListingReviewWithMeta[]
+  total: number
+  page: number
+  hasMore: boolean
+}
+
+/** Body for POST /api/marketplace/reports */
+export interface CreateReportRequest {
+  listingId: string
+  reason: ReportReason
+  details?: string
+}
+
+/** Body for PATCH /api/admin/marketplace/listings/[id] */
+export interface AdminModerationRequest {
+  action: 'approve' | 'reject'
+  rejectionReason?: string
+}
+
+/** Admin-facing listing row (includes pending items) */
+export interface AdminListingRow {
+  id: string
+  title: string
+  creatorId: string
+  creatorName?: string
+  creatorEmail?: string
+  itemType: MarketplaceItemType
+  priceUsd: number
+  previewImages: string[]
+  platformStats?: PlatformStats
+  source: ListingSource
+  status: MarketplaceItemStatus
+  createdAt: string
+  reportCount?: number
+}
 
 /** Body for POST /api/marketplace/listings */
 export interface CreateListingRequest {

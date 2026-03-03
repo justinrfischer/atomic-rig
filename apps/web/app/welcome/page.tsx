@@ -74,6 +74,9 @@ export default async function WelcomePage() {
             />
           </div>
 
+          {/* Marketplace section */}
+          <MarketplaceSection />
+
           {/* VIP offer card */}
           <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
             <div className="text-center mb-6">
@@ -132,6 +135,66 @@ function OfferBadge({ emoji, label }: { emoji: string; label: string }) {
     <div className="flex items-center gap-2 text-sm">
       <span>{emoji}</span>
       <span className="text-slate-600 font-medium">{label}</span>
+    </div>
+  )
+}
+
+function MarketplaceSection() {
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+      <div className="text-center mb-6">
+        <p className="text-3xl mb-3">🏪</p>
+        <h2 className="text-2xl font-black text-slate-900 mb-2">Sell what you build</h2>
+        <p className="text-slate-500 max-w-md mx-auto">
+          List your Bits and Collections on the Atomic Rig Marketplace — no storefront to set up,
+          no hosting to wrangle. Build it once, earn every time someone snaps it onto their rig.
+        </p>
+      </div>
+
+      <div className="flex items-start justify-center gap-8 flex-wrap mb-6">
+        <MarketplacePerk
+          emoji="💸"
+          heading="70% creator revenue"
+          detail="You keep the lion's share of every sale. We take 30% to keep the lights on."
+        />
+        <MarketplacePerk
+          emoji="🌍"
+          heading="Instant global reach"
+          detail="Publish once — your work is immediately discoverable by every builder on the platform."
+        />
+        <MarketplacePerk
+          emoji="🔓"
+          heading="Non-exclusive"
+          detail="Sell here and anywhere else you want. Your creations are always yours."
+        />
+      </div>
+
+      <div className="text-center">
+        <Link
+          href="/marketplace"
+          className="text-sm font-medium text-blue-600 hover:text-blue-700 transition-colors"
+        >
+          Browse the Marketplace →
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+function MarketplacePerk({
+  emoji,
+  heading,
+  detail,
+}: {
+  emoji: string
+  heading: string
+  detail: string
+}) {
+  return (
+    <div className="flex flex-col items-center text-center gap-1 max-w-[160px]">
+      <span className="text-2xl mb-1">{emoji}</span>
+      <span className="text-slate-800 font-bold text-sm">{heading}</span>
+      <span className="text-slate-500 text-xs leading-relaxed">{detail}</span>
     </div>
   )
 }

@@ -5,8 +5,10 @@ import Image from 'next/image'
 import { auth } from '@clerk/nextjs/server'
 import { getSupabaseAdminAny as getSupabaseAdmin } from '@/lib/supabase'
 import { userOwnsListing } from '@/lib/ownershipChecker'
-import type { MarketplaceListing } from '@/lib/types/marketplace'
+import type { MarketplaceListing, ListingReviewWithMeta } from '@/lib/types/marketplace'
 import BuyButton from '@/components/marketplace/BuyButton'
+import ReviewsList from '@/components/marketplace/ReviewsList'
+import ListingDetailActions from '@/components/marketplace/ListingDetailActions'
 
 const RANK_COLORS: Record<string, string> = {
   Excellent: 'bg-emerald-100 text-emerald-700 border-emerald-200',
@@ -33,6 +35,23 @@ async function fetchListing(id: string): Promise<MarketplaceListing | null> {
     return data.listing ?? null
   } catch {
     return null
+  }
+}
+
+async function fetchInitialReviews(
+  listingId: string
+): Promise<{ reviews: ListingReviewWithMeta[]; total: number }> {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+  try {
+    const res = await fetch(
+      `${appUrl}/api/marketplace/reviews?listingId=${listingId}&page=1`,
+      { next: { revalidate: 60 } }
+    )
+    if (!res.ok) return { reviews: [], total: 0 }
+    const data = await res.json()
+    return { reviews: data.reviews ?? [], total: data.total ?? 0 }
+  } catch {
+    return { reviews: [], total: 0 }
   }
 }
 
@@ -69,10 +88,27 @@ export default async function ListingDetailPage({
   // Check ownership server-side so BuyButton can show correct state
   const { userId } = await auth()
   let alreadyOwned = false
+  let purchaseId: string | undefined
+
   if (userId) {
     const supabase = getSupabaseAdmin()
     alreadyOwned = await userOwnsListing(userId, listing.id, supabase)
+    if (alreadyOwned) {
+      // Fetch the purchase ID so we can surface the "Write a Review" button
+      const { data: purchase } = await supabase
+        .from('marketplace_purchases')
+        .select('id')
+        .eq('buyer_id', userId)
+        .eq('item_id', listing.id)
+        .eq('payment_status', 'completed')
+        .maybeSingle()
+      purchaseId = purchase?.id ?? undefined
+    }
   }
+
+  const [{ reviews: initialReviews, total: reviewTotal }] = await Promise.all([
+    fetchInitialReviews(listing.id),
+  ])
 
   const pcStats = listing.platformStats?.['vrchat-pc']
   const questStats = listing.platformStats?.['vrchat-quest']
@@ -283,6 +319,26 @@ export default async function ListingDetailPage({
               </div>
             )}
           </div>
+        </div>
+
+        {/* Reviews + actions section (full width below the grid) */}
+        <div className="mt-10 space-y-8">
+          {/* Reviews */}
+          <section>
+            <ReviewsList
+              listingId={listing.id}
+              initialReviews={initialReviews}
+              totalCount={reviewTotal}
+            />
+          </section>
+
+          {/* Write review + report — client interactive */}
+          <ListingDetailActions
+            listingId={listing.id}
+            listingTitle={listing.title}
+            purchaseId={purchaseId}
+            isSignedIn={!!userId}
+          />
         </div>
       </main>
     </div>
