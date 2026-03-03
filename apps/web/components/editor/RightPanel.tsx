@@ -10,6 +10,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
+import { useState as useLibraryViewState } from 'react'
 import BitLibrary from '@/components/editor/BitLibrary'
 import SceneOutliner from '@/components/editor/SceneOutliner'
 import PropertiesPanelNew from '@/components/editor/PropertiesPanelNew'
@@ -32,6 +33,7 @@ export default function RightPanel({
   const [activeTab, setActiveTab] = useState<PanelTab>('library')
   const [collapsed, setCollapsed] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [isStoreTab, setIsStoreTab] = useLibraryViewState(false)
 
   const placedBits = useAvatarStore((s) => s.placedBits)
 
@@ -183,6 +185,7 @@ export default function RightPanel({
           <BitLibrary
             externalSearchQuery={searchQuery}
             onOpenUpload={() => onOpenBitUpload()}
+            onStoreTabChange={setIsStoreTab}
           />
         ) : activeTab === 'editor' ? (
           <PropertiesPanelNew />
@@ -197,7 +200,7 @@ export default function RightPanel({
           className="flex-shrink-0 px-5 py-4 border-t border-blue-100/50"
           style={{ background: 'rgba(255,255,255,0.4)', backdropFilter: 'blur(12px)' }}
         >
-          {activeTab === 'library' && (
+          {activeTab === 'library' && !isStoreTab && (
             <button
               onClick={() => onOpenBitUpload()}
               className="blue-glow-btn w-full py-3.5 rounded-2xl text-[11px] font-bold uppercase tracking-widest text-indigo-deep border border-blue-200/40 flex items-center justify-center gap-2 transition-all"
@@ -208,6 +211,18 @@ export default function RightPanel({
               </svg>
               Import Custom Asset
             </button>
+          )}
+          {activeTab === 'library' && isStoreTab && (
+            <a
+              href="/creator/onboard"
+              className="w-full py-3.5 rounded-2xl text-[11px] font-bold uppercase tracking-widest border border-emerald-200/60 flex items-center justify-center gap-2 transition-all text-emerald-700 hover:bg-emerald-50"
+              style={{ background: 'rgba(16,185,129,0.07)' }}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Sell on Marketplace
+            </a>
           )}
           {activeTab === 'outliner' && (
             <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest px-1"

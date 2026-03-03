@@ -5,9 +5,10 @@ import { type BitDefinition } from "@/lib/bitCatalog";
 interface BitCardProps {
   bit: BitDefinition;
   onDelete: (bitId: string) => void;
+  onSell?: (bitId: string) => void;
 }
 
-export function BitCard({ bit, onDelete }: BitCardProps) {
+export function BitCard({ bit, onDelete, onSell }: BitCardProps) {
   return (
     <div className="glass-pill rounded-[1.5rem] overflow-hidden border border-blue-100/40 hover:border-blue-300 transition-all duration-200 hover:shadow-lg hover:shadow-blue-200/40 group">
       {/* Thumbnail */}
@@ -72,10 +73,22 @@ export function BitCard({ bit, onDelete }: BitCardProps) {
         )}
 
         {/* Action button */}
-        <button
-          onClick={() => onDelete(bit.id)}
-          className="w-full px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm rounded-xl transition-colors flex items-center justify-center gap-2"
-        >
+        <div className="flex gap-2">
+          {onSell && (
+            <button
+              onClick={() => onSell(bit.id)}
+              className="flex-1 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm rounded-xl transition-colors flex items-center justify-center gap-2"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Sell
+            </button>
+          )}
+          <button
+            onClick={() => onDelete(bit.id)}
+            className="flex-1 px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 text-sm rounded-xl transition-colors flex items-center justify-center gap-2"
+          >
           <svg
             xmlns="http://www.w3.org/2000/svg"
             className="h-4 w-4"
@@ -89,7 +102,8 @@ export function BitCard({ bit, onDelete }: BitCardProps) {
             />
           </svg>
           Delete
-        </button>
+          </button>
+        </div>
       </div>
     </div>
   );

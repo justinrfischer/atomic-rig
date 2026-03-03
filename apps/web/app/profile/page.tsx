@@ -33,6 +33,7 @@ import { type BitCollectionSummary } from "@/lib/bitCollectionSchema";
 import { exportAvatarJSON } from "@/lib/avatarExport";
 import { toast } from "sonner";
 import { v4 as uuidv4 } from "uuid";
+import PublishListingModal from "@/components/marketplace/PublishListingModal";
 
 type TabType = "avatars" | "bits" | "collections";
 
@@ -60,6 +61,13 @@ export default function ProfilePage() {
   const [collections, setCollections] = useState<BitCollectionSummary[]>([]);
   const [collectionSearchTerm, setCollectionSearchTerm] = useState("");
   const [isLoadingCollections, setIsLoadingCollections] = useState(true);
+
+  // Marketplace sell state
+  const [sellModal, setSellModal] = useState<{
+    itemId: string
+    itemType: 'bit' | 'collection' | 'avatar'
+    defaultTitle: string
+  } | null>(null);
 
   // Load avatars
   useEffect(() => {
@@ -266,6 +274,23 @@ export default function ProfilePage() {
       return;
     }
     setShowUploadModal(true);
+  };
+
+  // Sell handlers — open PublishListingModal for the right item type
+  const handleSellBit = (bitId: string) => {
+    const bit = bits.find((b) => b.id === bitId);
+    if (!bit) return;
+    setSellModal({ itemId: bitId, itemType: 'bit', defaultTitle: bit.name });
+  };
+
+  const handleSellCollection = (collection: BitCollectionSummary) => {
+    setSellModal({ itemId: collection.id, itemType: 'collection', defaultTitle: collection.name });
+  };
+
+  const handleSellAvatar = (avatarId: string) => {
+    const avatar = avatars.find((a) => a.avatarId === avatarId);
+    if (!avatar) return;
+    setSellModal({ itemId: avatarId, itemType: 'avatar', defaultTitle: avatar.name });
   };
 
   const handleBitSortChange = (newSort: typeof bitSortBy) => {
@@ -613,6 +638,7 @@ export default function ProfilePage() {
                       onDuplicate={handleDuplicateAvatar}
                       onExport={handleExportAvatar}
                       onDelete={handleDeleteAvatar}
+                      onSell={user ? handleSellAvatar : undefined}
                     />
                   )}
                 </div>
@@ -695,7 +721,7 @@ export default function ProfilePage() {
                       )}
                     </div>
                   ) : (
-                    <BitGrid bits={sortedBits} onDelete={handleDeleteBit} />
+                    <BitGrid bits={sortedBits} onDelete={handleDeleteBit} onSell={user ? handleSellBit : undefined} />
                   )}
                 </div>
               )}
@@ -738,6 +764,7 @@ export default function ProfilePage() {
                       onApply={() => {}}
                       onMirrorApply={() => {}}
                       onDelete={handleDeleteCollection}
+                      onSell={user ? handleSellCollection : undefined}
                     />
                   )}
                 </div>
@@ -748,6 +775,22 @@ export default function ProfilePage() {
           </SignedIn>
         </main>
       </div>
+
+      {/* Sell on Marketplace modal */}
+      {sellModal && (
+        <PublishListingModal
+          itemId={sellModal.itemId}
+          itemType={sellModal.itemType}
+          defaultTitle={sellModal.defaultTitle}
+          onClose={() => setSellModal(null)}
+          onPublished={() => {
+            toast.success('Listing submitted!', {
+              description: `"${sellModal.defaultTitle}" is pending review.`,
+            })
+            setSellModal(null)
+          }}
+        />
+      )}
     </>
   );
 }
