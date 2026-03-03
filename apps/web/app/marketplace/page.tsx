@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import type { BrowseResult } from '@/lib/types/marketplace'
 import MarketplaceBrowseGrid, { BrowseGridSkeleton } from '@/components/marketplace/MarketplaceBrowseGrid'
 import MarketplaceFilters from '@/components/marketplace/MarketplaceFilters'
+import MarketplaceCreatorCTA from '@/components/marketplace/MarketplaceCreatorCTA'
 
 export const metadata: Metadata = {
   title: 'Marketplace — Atomic Rig',
@@ -96,16 +97,8 @@ export default async function MarketplacePage({
             </div>
           </form>
 
-          {/* Sell CTA */}
-          <Link
-            href="/creator/onboard"
-            className="hidden sm:flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors whitespace-nowrap"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            Sell on Marketplace
-          </Link>
+          {/* Sell / Dashboard CTA */}
+          <MarketplaceCreatorCTA variant="header" />
         </div>
       </header>
 
@@ -118,17 +111,8 @@ export default async function MarketplacePage({
                 <MarketplaceFilters />
               </Suspense>
             </div>
-            {/* Creator sell CTA */}
-            <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl border border-emerald-200 p-5">
-              <p className="text-xs font-bold text-emerald-800 mb-1">Want to sell?</p>
-              <p className="text-xs text-emerald-700 mb-3 leading-relaxed">You keep 70% of every sale — paid out at the end of each month.</p>
-              <Link
-                href="/creator/onboard"
-                className="block text-center px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
-              >
-                Start Selling
-              </Link>
-            </div>
+            {/* Creator sell / dashboard CTA */}
+            <MarketplaceCreatorCTA />
           </div>
         </aside>
 
