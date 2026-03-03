@@ -45,6 +45,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
   
   // Collection state
   const [collections, setCollections] = useState<BitCollectionSummary[]>([])
+  const [purchasedCollections, setPurchasedCollections] = useState<BitCollectionSummary[]>([])
   const [collectionsLoading, setCollectionsLoading] = useState(false)
   const [conflictOverlay, setConflictOverlay] = useState<{
     collection: BitCollectionSummary
@@ -69,6 +70,53 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
       loadPurchasedBitsClient().then(bits => setPurchasedBits(bits))
     }
   }, [isSignedIn])
+
+  // Listen for purchases completed in another tab (e.g., marketplace → editor)
+  // so bits and collections update without a full page reload (7.3)
+  const refreshPurchasedCollections = useCallback(async () => {
+    if (!isSignedIn) return
+    try {
+      const res = await fetch('/api/marketplace/purchases')
+      if (!res.ok) return
+      const { purchases } = await res.json()
+      if (!Array.isArray(purchases)) return
+
+      const collectionPurchases = purchases.filter(
+        (p: any) => p.listing?.itemType === 'collection' && p.listing?.collectionId
+      )
+
+      const results = await Promise.allSettled(
+        collectionPurchases.map(async (p: any) => {
+          const r = await fetch(`/api/bit-collections/${p.listing.collectionId}`)
+          if (!r.ok) return null
+          const { collection } = await r.json()
+          return collection as BitCollectionSummary | null
+        })
+      )
+
+      const loaded = results
+        .filter(
+          (r): r is PromiseFulfilledResult<BitCollectionSummary> =>
+            r.status === 'fulfilled' && r.value !== null
+        )
+        .map(r => r.value)
+
+      setPurchasedCollections(loaded)
+    } catch {
+      // non-fatal
+    }
+  }, [isSignedIn])
+
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'robomill_purchase_broadcast' && isSignedIn) {
+        loadPurchasedBitsClient().then(bits => setPurchasedBits(bits))
+        refreshPurchasedCollections()
+      }
+    }
+    window.addEventListener('storage', handleStorage)
+    return () => window.removeEventListener('storage', handleStorage)
+  }, [isSignedIn, refreshPurchasedCollections])
   
   // Load collections when switching to collections view
   const loadCollections = useCallback(async () => {
@@ -86,8 +134,9 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
   useEffect(() => {
     if (libraryView === 'collections') {
       loadCollections()
+      if (isSignedIn) refreshPurchasedCollections()
     }
-  }, [libraryView, loadCollections])
+  }, [libraryView, loadCollections, isSignedIn, refreshPurchasedCollections])
 
   // Called by LibraryStore when a trial marketplace bit is ready to be placed
   const handleRegisterTrialBit = useCallback((bit: BitDefinition) => {
@@ -528,6 +577,24 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload }: BitLib
             onSell={isSignedIn ? setSellCollection : undefined}
             searchQuery={searchQuery}
           />
+
+          {/* Purchased Sets — from marketplace purchases */}
+          {purchasedCollections.length > 0 && (
+            <div className="mt-4">
+              <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mb-2">Purchased Sets</p>
+              <BitCollectionGrid
+                collections={purchasedCollections}
+                loading={false}
+                onApply={(c) => handleApplyCollection(c)}
+                onMirrorApply={(c) => {
+                  const dir = c.rootBone.startsWith('Left') ? 'leftToRight' : 'rightToLeft'
+                  handleApplyCollection(c, dir)
+                }}
+                isPurchased
+                searchQuery={searchQuery}
+              />
+            </div>
+          )}
         </div>
       )}
 

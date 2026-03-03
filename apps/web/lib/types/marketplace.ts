@@ -125,6 +125,8 @@ export interface MarketplaceListingCard {
   averageRating?: number
   reviewCount: number
   createdAt: string
+  /** Set when itemType === 'collection'; the bit_collections row UUID for applyCollection() */
+  collectionId?: string
 }
 
 // ---------------------------------------------------------------------------

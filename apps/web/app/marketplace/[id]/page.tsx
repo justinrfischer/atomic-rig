@@ -9,6 +9,7 @@ import type { MarketplaceListing, ListingReviewWithMeta } from '@/lib/types/mark
 import BuyButton from '@/components/marketplace/BuyButton'
 import ReviewsList from '@/components/marketplace/ReviewsList'
 import ListingDetailActions from '@/components/marketplace/ListingDetailActions'
+import PurchaseBroadcast from '@/components/marketplace/PurchaseBroadcast'
 
 const RANK_COLORS: Record<string, string> = {
   Excellent: 'bg-emerald-100 text-emerald-700 border-emerald-200',
@@ -130,10 +131,14 @@ export default async function ListingDetailPage({
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
         {/* Purchase success banner */}
         {purchased && (
-          <div className="mb-6 bg-green-50 border border-green-200 rounded-2xl px-5 py-4 text-green-800">
-            <p className="font-semibold">Purchase complete!</p>
-            <p className="text-sm mt-0.5 text-green-700">This item is now in your library. Visit <Link href="/marketplace/purchases" className="underline font-medium">My Purchases</Link> to download it.</p>
-          </div>
+          <>
+            {/* Notify the editor tab via localStorage so it reloads purchased bits/collections */}
+            <PurchaseBroadcast listingId={listing.id} />
+            <div className="mb-6 bg-green-50 border border-green-200 rounded-2xl px-5 py-4 text-green-800">
+              <p className="font-semibold">Purchase complete!</p>
+              <p className="text-sm mt-0.5 text-green-700">This item is now in your library. Visit <Link href="/marketplace/purchases" className="underline font-medium">My Purchases</Link> to download it.</p>
+            </div>
+          </>
         )}
 
         {/* Checkout cancelled banner */}

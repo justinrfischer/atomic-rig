@@ -31,7 +31,7 @@ export async function GET() {
            id, item_type, creator_id, title, price_usd,
            preview_images, tags, source, commercial_use,
            compatible_platforms, platform_stats, purchase_count,
-           average_rating, review_count, created_at
+           average_rating, review_count, created_at, bit_ids
          )`
       )
       .eq('buyer_id', userId)
@@ -63,6 +63,8 @@ export async function GET() {
             averageRating: item.average_rating ? Number(item.average_rating) : undefined,
             reviewCount: item.review_count ?? 0,
             createdAt: item.created_at,
+            // For collection listings, bit_ids[0] is the bit_collections row UUID
+            collectionId: item.item_type === 'collection' ? (item.bit_ids?.[0] ?? undefined) : undefined,
           }
         : undefined
 

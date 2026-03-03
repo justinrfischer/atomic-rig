@@ -8,10 +8,12 @@ interface BitCollectionGridProps {
   loading: boolean
   onApply: (collection: BitCollectionSummary) => void
   onMirrorApply: (collection: BitCollectionSummary) => void
-  onDelete: (collection: BitCollectionSummary) => void
+  onDelete?: (collection: BitCollectionSummary) => void
   onEdit?: (collection: BitCollectionSummary) => void
   onSell?: (collection: BitCollectionSummary) => void
   searchQuery?: string
+  /** When true, all cards in this grid are shown with Purchased badge and no edit/delete/sell */
+  isPurchased?: boolean
 }
 
 export default function BitCollectionGrid({
@@ -22,7 +24,8 @@ export default function BitCollectionGrid({
   onDelete,
   onEdit,
   onSell,
-  searchQuery = ''
+  searchQuery = '',
+  isPurchased = false,
 }: BitCollectionGridProps) {
   // Filter by search query 
   const filtered = searchQuery
@@ -66,6 +69,7 @@ export default function BitCollectionGrid({
           onDelete={onDelete}
           onEdit={onEdit}
           onSell={onSell}
+          isPurchased={isPurchased}
         />
       ))}
     </div>

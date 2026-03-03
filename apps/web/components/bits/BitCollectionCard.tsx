@@ -6,9 +6,11 @@ interface BitCollectionCardProps {
   collection: BitCollectionSummary
   onApply: (collection: BitCollectionSummary) => void
   onMirrorApply: (collection: BitCollectionSummary) => void
-  onDelete: (collection: BitCollectionSummary) => void
+  onDelete?: (collection: BitCollectionSummary) => void
   onEdit?: (collection: BitCollectionSummary) => void
   onSell?: (collection: BitCollectionSummary) => void
+  /** When true, shows a Purchased badge and hides edit/delete/sell controls */
+  isPurchased?: boolean
 }
 
 /**
@@ -43,6 +45,7 @@ export default function BitCollectionCard({
   onDelete,
   onEdit,
   onSell,
+  isPurchased = false,
 }: BitCollectionCardProps) {
   const regionLabel = getBoneRegionLabel(collection.rootBone)
   const canMirror = collection.rootBone.startsWith('Left') || collection.rootBone.startsWith('Right')
@@ -51,6 +54,15 @@ export default function BitCollectionCard({
     <div className="glass-pill rounded-[1.5rem] border border-blue-100/40 overflow-hidden hover:border-blue-400 transition-all group">
       {/* Thumbnail / Preview */}
       <div className="aspect-video bg-blue-50 relative flex items-center justify-center">
+        {/* Purchased badge */}
+        {isPurchased && (
+          <div className="absolute top-1.5 left-1.5 z-10 bg-emerald-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-1">
+            <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+            </svg>
+            Purchased
+          </div>
+        )}
         {collection.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -108,7 +120,7 @@ export default function BitCollectionCard({
               ↔
             </button>
           )}
-          {onSell && (
+          {!isPurchased && onSell && (
             <button
               onClick={() => onSell(collection)}
               className="px-2 py-1 text-[11px] bg-emerald-50 text-emerald-600 border border-emerald-200 rounded-full hover:bg-emerald-100 transition-colors"
@@ -117,13 +129,15 @@ export default function BitCollectionCard({
               $
             </button>
           )}
-          <button
-            onClick={() => onDelete(collection)}
-            className="px-2 py-1 text-[11px] bg-red-50 text-red-500 border border-red-100 rounded-full hover:bg-red-100 transition-colors"
-            title="Delete collection"
-          >
-            ×
-          </button>
+          {!isPurchased && onDelete && (
+            <button
+              onClick={() => onDelete(collection)}
+              className="px-2 py-1 text-[11px] bg-red-50 text-red-500 border border-red-100 rounded-full hover:bg-red-100 transition-colors"
+              title="Delete collection"
+            >
+              ×
+            </button>
+          )}
         </div>
       </div>
     </div>
