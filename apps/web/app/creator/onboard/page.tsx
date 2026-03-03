@@ -70,7 +70,7 @@ export default function CreatorOnboardPage() {
           </div>
           <h1 className="text-2xl font-bold text-slate-900">Become a Creator</h1>
           <p className="text-slate-500 mt-1.5 text-sm">
-            Sell your avatar parts on Atomic Rig. You keep 70% of every sale.
+            Sell your avatar parts on Atomic Rig. You keep 70% of every sale — paid out at the end of each month.
           </p>
         </div>
 

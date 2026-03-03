@@ -121,7 +121,7 @@ export default async function MarketplacePage({
             {/* Creator sell CTA */}
             <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl border border-emerald-200 p-5">
               <p className="text-xs font-bold text-emerald-800 mb-1">Want to sell?</p>
-              <p className="text-xs text-emerald-700 mb-3 leading-relaxed">List your bits and collections — earn 70% of every sale.</p>
+              <p className="text-xs text-emerald-700 mb-3 leading-relaxed">You keep 70% of every sale — paid out at the end of each month.</p>
               <Link
                 href="/creator/onboard"
                 className="block text-center px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"

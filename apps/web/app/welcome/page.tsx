@@ -154,8 +154,8 @@ function MarketplaceSection() {
       <div className="flex items-start justify-center gap-8 flex-wrap mb-6">
         <MarketplacePerk
           emoji="💸"
-          heading="70% creator revenue"
-          detail="You keep the lion's share of every sale. We take 30% to keep the lights on."
+          heading="70% revenue share"
+          detail="You keep 70% of every sale — paid out monthly. We take just 30% to keep the platform running."
         />
         <MarketplacePerk
           emoji="🌍"
