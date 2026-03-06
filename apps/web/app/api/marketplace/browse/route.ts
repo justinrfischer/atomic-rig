@@ -170,11 +170,11 @@ export async function GET(request: NextRequest) {
       const avatarIds = [...new Set(noThumb.filter((r: any) => r.avatar_id).map((r: any) => r.avatar_id as string))]
       await Promise.all([
         singleBitIds.length > 0 && supabase.from('bits').select('id, thumbnail_url').in('id', singleBitIds)
-          .then(({ data: bits }) => { for (const b of bits ?? []) { if (b.thumbnail_url) thumbnailMap[b.id] = b.thumbnail_url } }),
+          .then(({ data: bits }: { data: { id: string; thumbnail_url: string | null }[] | null }) => { for (const b of bits ?? []) { if (b.thumbnail_url) thumbnailMap[b.id] = b.thumbnail_url } }),
         collectionIds.length > 0 && supabase.from('bit_collections').select('id, thumbnail_url').in('id', collectionIds)
-          .then(({ data: colls }) => { for (const c of colls ?? []) { if (c.thumbnail_url) thumbnailMap[c.id] = c.thumbnail_url } }),
+          .then(({ data: colls }: { data: { id: string; thumbnail_url: string | null }[] | null }) => { for (const c of colls ?? []) { if (c.thumbnail_url) thumbnailMap[c.id] = c.thumbnail_url } }),
         avatarIds.length > 0 && supabase.from('avatars').select('id, thumbnail_url').in('id', avatarIds)
-          .then(({ data: avs }) => { for (const a of avs ?? []) { if (a.thumbnail_url) thumbnailMap[a.id] = a.thumbnail_url } }),
+          .then(({ data: avs }: { data: { id: string; thumbnail_url: string | null }[] | null }) => { for (const a of avs ?? []) { if (a.thumbnail_url) thumbnailMap[a.id] = a.thumbnail_url } }),
       ])
     }
 
