@@ -90,15 +90,29 @@ export default clerkMiddleware(async (auth, request) => {
 
   // Auth protection
   if (!isPublicRoute(request)) {
-    await auth.protect()
+    if (pathname.startsWith('/api/')) {
+      // For API routes, return JSON 401 instead of redirecting to /sign-in.
+      // All API route handlers perform their own auth check and return proper errors.
+      // auth.protect() would redirect unauthenticated browser-fetch requests to /sign-in
+      // (which doesn't exist), causing the browser to surface a confusing 404.
+      const { userId } = await auth()
+      if (!userId) {
+        return NextResponse.json(
+          { error: 'Authentication required' },
+          { status: 401 }
+        )
+      }
+    } else {
+      await auth.protect()
+    }
   }
 })
 
 export const config = {
   matcher: [
     // Skip Next.js internals and all static files, unless found in search params
-    // Also skip 3D model/animation files (glb, gltf, fbx, obj, mtl) so they are served as static assets
-    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|glb|gltf|fbx|obj|mtl)).*)',
+    // Also skip 3D model/scene files so they are always served as static assets without auth
+    '/((?!_next|[^?]*\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|glb|gltf|fbx|obj|mtl|ply|bin|hdr|exr)).*)','
     // Always run for API routes
     '/(api|trpc)(.*)',
   ],
