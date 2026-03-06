@@ -17,6 +17,7 @@ import { Redis } from '@upstash/redis'
 // Public routes — accessible without authentication
 // ---------------------------------------------------------------------------
 const isPublicRoute = createRouteMatcher([
+  '/',                              // Homepage / editor — publicly accessible (auth optional)
   '/api/webhooks/(.*)',              // Stripe webhooks — Stripe calls these directly
   '/api/marketplace/browse(.*)',    // Public marketplace browsing
   '/api/marketplace/listings/:id',  // Listing detail — public GET (route enforces auth for mutations)

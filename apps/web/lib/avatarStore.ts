@@ -285,7 +285,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     : [0, 0, 0],
   splatRotation: typeof window !== 'undefined' && localStorage.getItem('splatRotation')
     ? (JSON.parse(localStorage.getItem('splatRotation')!) as [number, number, number])
-    : [0, 0, Math.PI],
+    : [0, 0, 0],
   splatScale: typeof window !== 'undefined' && localStorage.getItem('splatScale') !== null
     ? parseFloat(localStorage.getItem('splatScale')!)
     : 1,
@@ -810,7 +810,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   },
   resetSplat: () => {
     const pos: [number, number, number] = [0, 0, 0]
-    const rot: [number, number, number] = [0, 0, Math.PI]
+    const rot: [number, number, number] = [0, 0, 0]
     const scale = 1
     const visible = true
     if (typeof window !== 'undefined') {

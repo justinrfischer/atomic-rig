@@ -47,7 +47,7 @@ export default function RightPanel({
   if (collapsed) {
     return (
       <aside
-        className="fixed right-2 sm:right-6 top-0 bottom-0 sm:bottom-6 z-40 hidden sm:flex flex-col items-center py-6 gap-4"
+        className="fixed right-2 sm:right-6 top-2 sm:top-6 bottom-0 sm:bottom-6 z-40 hidden sm:flex flex-col items-center py-6 gap-4"
         style={{
           width: '3.5rem',
           background: 'rgba(255,255,255,0.8)',
@@ -107,11 +107,11 @@ export default function RightPanel({
 
   /* ── Expanded panel ── */
   return (
-    <aside className="fixed right-0 sm:right-6 top-0 bottom-0 sm:bottom-6 w-full sm:w-80 md:w-96 z-40 flex flex-col glass-panel sm:rounded-[2.5rem] overflow-hidden">
+    <aside className="fixed right-0 sm:right-6 top-2 sm:top-6 bottom-0 sm:bottom-6 w-full sm:w-80 md:w-96 z-40 flex flex-col glass-panel sm:rounded-[2.5rem] overflow-hidden">
 
       {/* ── Tab bar ── */}
-      {/* pt-14/sm:pt-20 clears the floating navbar (top-2+h-10 / top-6+h-12 + gap) */}
-      <div className="px-4 sm:px-5 pt-14 sm:pt-20 pb-3 sm:pb-4 flex-shrink-0">
+      {/* pt-12/sm:pt-14 clears the floating navbar; panel and navbar share the same top-2/top-6 offset */}
+      <div className="px-4 sm:px-5 pt-12 sm:pt-14 pb-3 sm:pb-4 flex-shrink-0">
         <div className="flex items-center gap-1 p-1 rounded-2xl border border-blue-100/60 mb-3 sm:mb-4"
              style={{ background: 'rgba(219,234,254,0.6)' }}>
 
