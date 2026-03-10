@@ -17,7 +17,7 @@ import { type BitInstance } from './avatarStore'
 import { useAvatarStore } from './avatarStore'
 import { type MaterialChannels, type LegacyMaterial, isLegacyMaterial, defaultChannels } from './materialTypes'
 import { presetToChannels } from './materials'
-import { getBone } from './skeleton'
+import { getBone, isBoneObjectReady } from './skeleton'
 import { getBit } from './bitCatalog'
 
 /**
@@ -263,9 +263,14 @@ async function waitForSkeleton(timeout: number = 10000): Promise<void> {
   return new Promise((resolve, reject) => {
     const checkInterval = setInterval(() => {
       try {
-        // Check if skeleton has essential bones
+        // Require BOTH skeleton metadata (activeSkeleton) AND the actual Three.js
+        // bone-object map to be populated.  On re-navigations the Viewport is
+        // remounted which resets both via resetSkeleton(); without checking
+        // boneObjects here we would resolve immediately with stale references and
+        // TransformableBit would parent to orphaned Three.js objects.
         const bone = getBone('Head')
-        if (bone) {
+        const boneObjReady = isBoneObjectReady('Head')
+        if (bone && boneObjReady) {
           clearInterval(checkInterval)
           resolve()
         } else if (Date.now() - startTime > timeout) {

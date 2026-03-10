@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
-import { initializeSkeleton, getActiveSkeleton, setBoneObjects, getBoneObject, type SkeletonData } from '@/lib/skeleton'
+import { initializeSkeleton, getActiveSkeleton, setBoneObjects, getBoneObject, resetSkeleton, type SkeletonData } from '@/lib/skeleton'
 import { setSkeletonGLTFScene } from '@/lib/glbExport'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { Vector3, Quaternion, SkinnedMesh, Object3D, Matrix4 } from 'three'
@@ -56,10 +56,13 @@ export default function Skeleton({
         setLoadError(error.message || 'Failed to load skeleton')
       })
     
-    // Cleanup on unmount
+    // Cleanup on unmount — reset module-level skeleton state so that the next
+    // Skeleton instance (after a Viewport remount) starts fresh and
+    // waitForSkeleton() correctly waits for the new bone objects.
     return () => {
       AnimationManager.dispose()
       setSkeletonGLTFScene(null)
+      resetSkeleton()
     }
   }, [])
   

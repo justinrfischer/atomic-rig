@@ -127,6 +127,24 @@ export function clearBoneObjects() {
   boneObjects.clear()
 }
 
+/**
+ * Check if a bone object is available without emitting warnings.
+ * Used by waitForSkeleton() polling to silently probe readiness.
+ */
+export function isBoneObjectReady(boneName: string): boolean {
+  return boneObjects.has(boneName)
+}
+
+/**
+ * Reset all skeleton state (activeSkeleton + boneObjects).
+ * Call this when the Skeleton component unmounts so that subsequent
+ * waitForSkeleton() calls correctly wait for the new instance.
+ */
+export function resetSkeleton(): void {
+  activeSkeleton = null
+  boneObjects.clear()
+}
+
 // Export types for backward compatibility
 export type Joint = SkeletonBone
 

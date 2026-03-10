@@ -1,44 +1,46 @@
 import { test, expect } from '@playwright/test'
 
 /**
- * Test that simulates the real user flow:
- * 1. Open editor with avatarId URL parameter (like clicking "Open Editor" from avatars page)
- * 2. Verify bits are loaded
+ * Tests for avatar loading via URL ?avatarId= parameter and quick-load sidebar.
+ *
+ * The regression this file guards against:
+ *   activeSkeleton (metadata) and boneObjects (Three.js refs) are module-level
+ *   singletons in skeleton.ts.  Before the fix they were never cleared when the
+ *   Skeleton component unmounted on Viewport remount. waitForSkeleton() only
+ *   checked activeSkeleton, so on the SECOND navigation it resolved immediately
+ *   with stale boneObjects, and TransformableBit parented bits to orphaned
+ *   Three.js objects that were no longer in the scene.
+ *
+ *   Fix: resetSkeleton() is called on Skeleton unmount; waitForSkeleton() now
+ *   requires BOTH activeSkeleton and boneObjects to be populated before resolving.
  */
-test.describe('Avatar Loading from URL', () => {
-  
-  test('should load avatar when opening editor with avatarId param', async ({ page }) => {
-    // Capture console logs
-    page.on('console', msg => {
-      const text = msg.text()
-      if (text.includes('[EditorContent]') || text.includes('[hydrateStore]') || text.includes('[loadAvatarFromCollection]')) {
-        console.log('BROWSER:', text)
-      }
-    })
 
-    // First, create and save an avatar to localStorage
-    await page.goto('/')
-    await page.waitForFunction(() => !!(window as any).__AVATAR_TEST_HELPERS__)
-    await page.evaluate(() => (window as any).__AVATAR_TEST_HELPERS__.waitForSkeleton())
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
 
-    // Create an avatar with bits
-    const { avatarId, bitInstances } = await page.evaluate(() => {
+/** Save a freshly-built avatar to localStorage, return its id and bit list. */
+async function createAndSaveAvatar(
+  page: any,
+  bits: Array<{ bitId: string; jointId: string }>,
+  name = 'Test Avatar'
+) {
+  return page.evaluate(
+    ({ bits, name }: { bits: any[]; name: string }) => {
       const h = (window as any).__AVATAR_TEST_HELPERS__
-      
-      // Place some bits
-      h.placeBit('sunglasses', 'Head')
-      h.placeBit('damaged-helmet', 'LeftHand')
-      
-      // Apply transforms
+
+      const store = (window as any).useAvatarStore?.getState?.()
+      if (store) store.setAvatarName(name)
+
+      bits.forEach((b) => h.placeBit(b.bitId, b.jointId))
+
       const json = h.serializeCurrentAvatar()
       const parsed = JSON.parse(json)
-      
-      // Save to localStorage (simulating what the app does)
+
       localStorage.setItem(`avatar_${parsed.avatarId}`, json)
-      
-      // Also add to avatars list
-      const avatars = JSON.parse(localStorage.getItem('avatars') || '[]')
-      avatars.push({
+
+      const list = JSON.parse(localStorage.getItem('avatars') || '[]')
+      list.push({
         avatarId: parsed.avatarId,
         name: parsed.name,
         lastModified: parsed.lastModified,
@@ -47,150 +49,233 @@ test.describe('Avatar Loading from URL', () => {
         thumbnail: null,
         tags: [],
         description: '',
-        isPublic: false
+        isPublic: false,
       })
-      localStorage.setItem('avatars', JSON.stringify(avatars))
-      
+      localStorage.setItem('avatars', JSON.stringify(list))
+
       return {
         avatarId: parsed.avatarId,
         bitInstances: parsed.bits.map((b: any) => ({
           instanceId: b.instanceId,
           bitId: b.bitId,
-          jointId: b.jointId
-        }))
+          jointId: b.jointId,
+        })),
+      }
+    },
+    { bits, name }
+  )
+}
+
+/** Wait until the store exposes exactly `expectedCount` placed bits. */
+async function waitForBitCount(page: any, expectedCount: number, timeout = 10000) {
+  await page.waitForFunction(
+    (n: number) => (window as any).__AVATAR_TEST_HELPERS__?.getAllBitIds()?.length === n,
+    expectedCount,
+    { timeout }
+  )
+}
+
+/** Boot the editor and wait for the test-helper object to appear. */
+async function bootEditor(page: any, url = '/') {
+  await page.goto(url)
+  await page.waitForFunction(() => !!(window as any).__AVATAR_TEST_HELPERS__, null, {
+    timeout: 15000,
+  })
+}
+
+// ---------------------------------------------------------------------------
+
+test.describe('Avatar Loading from URL', () => {
+  
+  test('cold load: loads avatar from ?avatarId= URL (fresh page)', async ({ page }) => {
+    page.on('console', (msg) => {
+      const t = msg.text()
+      if (
+        t.includes('[EditorContent]') ||
+        t.includes('[hydrateStore]') ||
+        t.includes('[loadAvatarFromCollection]')
+      ) {
+        console.log('BROWSER:', t)
       }
     })
 
-    console.log('Created avatar:', avatarId)
-    console.log('Bit instances:', bitInstances)
+    // Create and persist an avatar while the app is already running
+    await bootEditor(page)
+    await page.evaluate(() => (window as any).__AVATAR_TEST_HELPERS__.waitForSkeleton())
 
-    // Verify it was saved to localStorage
-    const storageCheck = await page.evaluate((id: string) => {
-      const avatarKey = `avatar_${id}`
-      const avatarData = localStorage.getItem(avatarKey)
-      const avatarsList = localStorage.getItem('avatars')
-      return {
-        avatarExists: !!avatarData,
-        avatarsListLength: avatarsList ? JSON.parse(avatarsList).length : 0,
-        keys: Object.keys(localStorage).filter(k => k.startsWith('avatar_'))
-      }
-    }, avatarId)
-    
-    console.log('Storage check:', storageCheck)
+    const { avatarId, bitInstances } = await createAndSaveAvatar(page, [
+      { bitId: 'sunglasses', jointId: 'Head' },
+      { bitId: 'damaged-helmet', jointId: 'LeftHand' },
+    ])
 
-    // Now navigate to a fresh page with the avatarId parameter (simulating "Open Editor")
-    await page.goto(`/?avatarId=${avatarId}`)
-    await page.waitForFunction(() => !!(window as any).__AVATAR_TEST_HELPERS__)
-    
-    // Wait a bit for the avatar to load
-    await page.waitForTimeout(2000)
+    console.log('Created avatar:', avatarId, 'bits:', bitInstances.length)
 
-    // Check if bits are loaded
-    const loadedBits = await page.evaluate(() => {
-      return (window as any).__AVATAR_TEST_HELPERS__.getAllBitIds()
-    })
+    // Navigate to a fresh URL with the avatarId (simulates "Open Editor" from avatars page)
+    await bootEditor(page, `/?avatarId=${avatarId}`)
+    // waitForSkeleton now checks BOTH activeSkeleton and boneObjects (the fix)
+    await page.evaluate(() => (window as any).__AVATAR_TEST_HELPERS__.waitForSkeleton())
+    await waitForBitCount(page, bitInstances.length)
+
+    const loadedBits = await page.evaluate(() =>
+      (window as any).__AVATAR_TEST_HELPERS__.getAllBitIds()
+    )
 
     console.log('Loaded bits after navigation:', loadedBits)
 
-    // Verify the bits are there
     expect(loadedBits.length).toBe(bitInstances.length)
     expect(loadedBits[0].bitId).toBe(bitInstances[0].bitId)
     expect(loadedBits[1].bitId).toBe(bitInstances[1].bitId)
 
-    console.log('✓ Avatar loaded successfully from URL parameter')
+    console.log('✓ Cold URL load works correctly')
   })
 
-  test('should load avatar from quick load sidebar', async ({ page }) => {
-    await page.goto('/')
-    await page.waitForFunction(() => !!(window as any).__AVATAR_TEST_HELPERS__)
+  // ── THE KEY REGRESSION TEST ────────────────────────────────────────────────
+  // Before the fix, navigating from ?avatarId=A to ?avatarId=B in the same
+  // browser session would leave bits invisible because:
+  //   • activeSkeleton was never cleared on Skeleton unmount
+  //   • waitForSkeleton() resolved immediately with stale boneObjects
+  //   • TransformableBit parented to orphaned Three.js objects
+  test('hot load: loads a different avatar after the first URL load (regression)', async ({
+    page,
+  }) => {
+    await bootEditor(page)
     await page.evaluate(() => (window as any).__AVATAR_TEST_HELPERS__.waitForSkeleton())
 
-    // Create and save an avatar
-    const { avatarId, avatarName, bitInstances } = await page.evaluate(() => {
-      const h = (window as any).__AVATAR_TEST_HELPERS__
-      
-      // Set a name
-      const store = (window as any).useAvatarStore?.getState?.()
-      if (store) {
-        store.setAvatarName('Test Avatar for Quick Load')
-      }
-      
-      // Place bits
-      h.placeBit('sunglasses', 'Head')
-      h.placeBit('water-bottle', 'RightHand')
-      
-      // Serialize and save
-      const json = h.serializeCurrentAvatar()
-      const parsed = JSON.parse(json)
-      
-      localStorage.setItem(`avatar_${parsed.avatarId}`, json)
-      
-      const avatars = JSON.parse(localStorage.getItem('avatars') || '[]')
-      avatars.push({
-        avatarId: parsed.avatarId,
-        name: parsed.name,
-        lastModified: parsed.lastModified,
-        createdDate: parsed.createdDate,
-        bitCount: parsed.bits.length,
-        thumbnail: null,
-        tags: [],
-        description: '',
-        isPublic: false
-      })
-      localStorage.setItem('avatars', JSON.stringify(avatars))
-      
-      return {
-        avatarId: parsed.avatarId,
-        avatarName: parsed.name,
-        bitInstances: parsed.bits.map((b: any) => ({
-          instanceId: b.instanceId,
-          bitId: b.bitId
-        }))
-      }
+    // Create two distinct avatars
+    const { avatarId: idA, bitInstances: bitsA } = await createAndSaveAvatar(
+      page,
+      [{ bitId: 'sunglasses', jointId: 'Head' }],
+      'Avatar A'
+    )
+
+    await page.evaluate(() => (window as any).__AVATAR_TEST_HELPERS__.clearStore())
+
+    const { avatarId: idB, bitInstances: bitsB } = await createAndSaveAvatar(
+      page,
+      [
+        { bitId: 'damaged-helmet', jointId: 'Head' },
+        { bitId: 'water-bottle', jointId: 'RightHand' },
+      ],
+      'Avatar B'
+    )
+
+    console.log('Avatar A:', idA, 'bits:', bitsA.length)
+    console.log('Avatar B:', idB, 'bits:', bitsB.length)
+
+    // Load Avatar A via URL
+    await bootEditor(page, `/?avatarId=${idA}`)
+    await page.evaluate(() => (window as any).__AVATAR_TEST_HELPERS__.waitForSkeleton())
+    await waitForBitCount(page, bitsA.length)
+
+    const afterA = await page.evaluate(() =>
+      (window as any).__AVATAR_TEST_HELPERS__.getAllBitIds()
+    )
+    expect(afterA.length).toBe(bitsA.length)
+    expect(afterA[0].bitId).toBe(bitsA[0].bitId)
+    console.log('✓ Loaded Avatar A')
+
+    // Navigate from A → B in the SAME session — this is the regression case.
+    // The Viewport remounts (key changes A→B), Skeleton unmounts then remounts.
+    // With the fix: resetSkeleton() is called → waitForSkeleton waits for
+    // fresh boneObjects → bits correctly parented to new skeleton bones.
+    await page.goto(`/?avatarId=${idB}`)
+    await page.waitForFunction(() => !!(window as any).__AVATAR_TEST_HELPERS__, null, {
+      timeout: 15000,
     })
+    await page.evaluate(() => (window as any).__AVATAR_TEST_HELPERS__.waitForSkeleton())
+    await waitForBitCount(page, bitsB.length)
 
-    console.log('Created avatar for quick load:', avatarId, avatarName)
+    const afterB = await page.evaluate(() =>
+      (window as any).__AVATAR_TEST_HELPERS__.getAllBitIds()
+    )
 
-    // Clear the current avatar
-    await page.evaluate(() => {
-      (window as any).__AVATAR_TEST_HELPERS__.clearStore()
-    })
+    expect(afterB.length).toBe(bitsB.length)
+    const loadedBitIds = afterB.map((b: any) => b.bitId).sort()
+    const expectedBitIds = bitsB.map((b: any) => b.bitId).sort()
+    expect(loadedBitIds).toEqual(expectedBitIds)
 
-    // Wait a moment
-    await page.waitForTimeout(500)
+    console.log('✓ Hot URL re-load regression test passed')
+  })
 
-    // Verify store is empty
-    const emptyCheck = await page.evaluate(() => {
-      return (window as any).__AVATAR_TEST_HELPERS__.getAllBitIds()
-    })
-    expect(emptyCheck.length).toBe(0)
+  test('quick load: sidebar loads avatar into store', async ({ page }) => {
+    await bootEditor(page)
+    await page.evaluate(() => (window as any).__AVATAR_TEST_HELPERS__.waitForSkeleton())
 
-    // Now simulate clicking quick load by directly calling the load function
-    // (In real UI, this would be triggered by clicking an avatar in the sidebar)
+    const { avatarId, bitInstances } = await createAndSaveAvatar(
+      page,
+      [
+        { bitId: 'sunglasses', jointId: 'Head' },
+        { bitId: 'water-bottle', jointId: 'RightHand' },
+      ],
+      'Quick Load Avatar'
+    )
+
+    await page.evaluate(() => (window as any).__AVATAR_TEST_HELPERS__.clearStore())
+    await waitForBitCount(page, 0)
+
+    // Simulate what AvatarSidebar.handleAvatarClick does
     await page.evaluate(async (id: string) => {
       const { loadAvatarFromCollection } = await import('@/lib/avatarCollection')
       const { hydrateStoreAsync } = await import('@/lib/avatarSerializer')
-      
       const avatar = loadAvatarFromCollection(id)
-      if (avatar) {
-        await hydrateStoreAsync(avatar)
-      }
+      if (avatar) await hydrateStoreAsync(avatar)
     }, avatarId)
 
-    // Wait for load to complete
-    await page.waitForTimeout(1000)
+    await waitForBitCount(page, bitInstances.length)
 
-    // Check if bits are loaded
-    const loadedBits = await page.evaluate(() => {
-      return (window as any).__AVATAR_TEST_HELPERS__.getAllBitIds()
-    })
+    const loadedBits = await page.evaluate(() =>
+      (window as any).__AVATAR_TEST_HELPERS__.getAllBitIds()
+    )
 
-    console.log('Loaded bits after quick load:', loadedBits)
-
-    // Verify
     expect(loadedBits.length).toBe(bitInstances.length)
     expect(loadedBits[0].bitId).toBe(bitInstances[0].bitId)
 
-    console.log('✓ Quick load works correctly')
+    console.log('✓ Quick load (sidebar) works correctly')
+  })
+
+  test('URL load and quick load produce identical store state', async ({ page }) => {
+    await bootEditor(page)
+    await page.evaluate(() => (window as any).__AVATAR_TEST_HELPERS__.waitForSkeleton())
+
+    const { avatarId, bitInstances } = await createAndSaveAvatar(
+      page,
+      [{ bitId: 'sunglasses', jointId: 'Head' }],
+      'Consistency Avatar'
+    )
+
+    // Quick-load path
+    await page.evaluate(() => (window as any).__AVATAR_TEST_HELPERS__.clearStore())
+    await page.evaluate(async (id: string) => {
+      const { loadAvatarFromCollection } = await import('@/lib/avatarCollection')
+      const { hydrateStoreAsync } = await import('@/lib/avatarSerializer')
+      const avatar = loadAvatarFromCollection(id)
+      if (avatar) await hydrateStoreAsync(avatar)
+    }, avatarId)
+    await waitForBitCount(page, bitInstances.length)
+
+    const quickLoadState = await page.evaluate(() => {
+      const b = (window as any).__AVATAR_TEST_HELPERS__.getAllBitIds()
+      const s = (window as any).__AVATAR_TEST_HELPERS__.getStore()
+      return { bits: b, avatarId: s.avatarId }
+    })
+
+    // URL-load path (triggers Viewport remount → skeleton reset)
+    await bootEditor(page, `/?avatarId=${avatarId}`)
+    await page.evaluate(() => (window as any).__AVATAR_TEST_HELPERS__.waitForSkeleton())
+    await waitForBitCount(page, bitInstances.length)
+
+    const urlLoadState = await page.evaluate(() => {
+      const b = (window as any).__AVATAR_TEST_HELPERS__.getAllBitIds()
+      const s = (window as any).__AVATAR_TEST_HELPERS__.getStore()
+      return { bits: b, avatarId: s.avatarId }
+    })
+
+    expect(urlLoadState.avatarId).toBe(quickLoadState.avatarId)
+    expect(urlLoadState.bits.length).toBe(quickLoadState.bits.length)
+    const urlBitIds = urlLoadState.bits.map((b: any) => b.bitId).sort()
+    const quickBitIds = quickLoadState.bits.map((b: any) => b.bitId).sort()
+    expect(urlBitIds).toEqual(quickBitIds)
+
+    console.log('✓ URL load and quick load produce identical store state')
   })
 })
