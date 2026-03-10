@@ -99,6 +99,11 @@ export function getJoint(_skeletonDef: any, jointId: string): SkeletonBone | nul
  */
 export function setBoneObjects(bones: Map<string, ThreeBone | Object3D>) {
   boneObjects = bones
+  // Notify any listeners (e.g. TransformableBit) that bone objects are now available.
+  // This allows components that rendered before bones were ready to re-attempt parenting.
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('skeletonBoneObjectsReady'))
+  }
 }
 
 /**

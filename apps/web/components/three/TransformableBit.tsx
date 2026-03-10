@@ -42,7 +42,24 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   
   const bit = getBit(instance.bitId)
   const bone = getBone(instance.jointId)
-  const boneObject = getBoneObject(instance.jointId)
+
+  // boneObject is kept in state so the parenting effect re-fires when the
+  // skeleton is (re)loaded and setBoneObjects() fires 'skeletonBoneObjectsReady'.
+  // Without this, TransformableBit would read a null ref on first render after
+  // a Viewport remount and never retry — causing invisible/misplaced bits.
+  const [boneObject, setBoneObjectState] = useState(() => getBoneObject(instance.jointId))
+
+  // Re-read boneObject whenever the skeleton fires a ready event or joint changes
+  useEffect(() => {
+    // Immediately try to get the current object (covers already-ready case)
+    setBoneObjectState(getBoneObject(instance.jointId))
+
+    const handleSkeletonReady = () => {
+      setBoneObjectState(getBoneObject(instance.jointId))
+    }
+    window.addEventListener('skeletonBoneObjectsReady', handleSkeletonReady)
+    return () => window.removeEventListener('skeletonBoneObjectsReady', handleSkeletonReady)
+  }, [instance.jointId])
   // Pass the full MaterialChannels directly to BitModel — no preset lookup needed
   const material = instance.material
   

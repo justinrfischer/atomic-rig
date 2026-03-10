@@ -16,7 +16,7 @@ import { useAvatarStore } from '@/lib/avatarStore'
 import { hydrateStoreAsync, serializeCurrentAvatar, loadAvatarFromJSON } from '@/lib/avatarSerializer'
 import { hasBone, isBoneObjectReady } from '@/lib/skeleton'
 import { importAvatarJSON, validateImportedAvatar, isLikelyAvatarFile } from '@/lib/avatarImport'
-import { loadAvatarFromCollection } from '@/lib/avatarCollection'
+import { loadAvatarFromCollection, saveAvatarToCollection } from '@/lib/avatarCollection'
 
 export default function EditorContent() {
   const searchParams = useSearchParams()
@@ -106,6 +106,11 @@ export default function EditorContent() {
         return true
       },
 
+      newAvatar: () => {
+        useAvatarStore.getState().newAvatar()
+        return true
+      },
+
       loadAvatarFromJSON: (json: string) => {
         return loadAvatarFromJSON(json)
       },
@@ -147,6 +152,14 @@ export default function EditorContent() {
         }
       },
 
+      hasBoneObject: (boneName: string) => {
+        try {
+          return isBoneObjectReady(boneName)
+        } catch (e) {
+          return false
+        }
+      },
+
       waitForSkeleton: (timeout: number = 10000) => {
         const startTime = Date.now()
         return new Promise((resolve, reject) => {
@@ -166,6 +179,21 @@ export default function EditorContent() {
 
       getStore: () => {
         return useAvatarStore.getState()
+      },
+
+      // Save a serialized avatar to the local collection (avoids needing path
+      // aliases in page.evaluate dynamic imports which don't work in Playwright)
+      saveAvatarToCollection: (avatarJSON: string) => {
+        const avatar = JSON.parse(avatarJSON)
+        return saveAvatarToCollection(avatar)
+      },
+
+      // Load an avatar from the local collection and hydrate the store.
+      // Used by test helpers to replicate the quick-load sidebar path.
+      loadAvatarAndHydrate: async (avatarId: string) => {
+        const avatar = loadAvatarFromCollection(avatarId)
+        if (!avatar) return { success: false, error: 'Avatar not found' }
+        return hydrateStoreAsync(avatar)
       },
     }
 
