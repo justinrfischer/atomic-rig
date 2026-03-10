@@ -1,6 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import {
+  COMPATIBLE_PLATFORM_OPTIONS,
+  MARKETPLACE_SORT_OPTIONS,
+  STORE_ITEM_TYPE_OPTIONS,
+  STORE_SOURCE_OPTIONS,
+} from '@/lib/constants/marketplace'
 
 export interface StoreFilters {
   sort: 'newest' | 'popular' | 'price-asc' | 'price-desc' | 'rating'
@@ -100,11 +106,9 @@ export default function LibraryStoreFilters({ open, filters, onChange, onClose }
               onChange={e => update('sort', e.target.value as StoreFilters['sort'])}
               className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:border-blue-400"
             >
-              <option value="newest">Newest</option>
-              <option value="popular">Most Popular</option>
-              <option value="rating">Top Rated</option>
-              <option value="price-asc">Price: Low → High</option>
-              <option value="price-desc">Price: High → Low</option>
+              {MARKETPLACE_SORT_OPTIONS.map(o => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
             </select>
           </div>
 
@@ -112,17 +116,17 @@ export default function LibraryStoreFilters({ open, filters, onChange, onClose }
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Type</label>
             <div className="flex gap-1 flex-wrap">
-              {(['all', 'bit', 'collection'] as const).map(t => (
+              {STORE_ITEM_TYPE_OPTIONS.map(t => (
                 <button
-                  key={t}
-                  onClick={() => update('itemType', t)}
+                  key={t.value}
+                  onClick={() => update('itemType', t.value)}
                   className={`px-3 py-1.5 text-[10px] font-semibold rounded-full capitalize transition-all ${
-                    local.itemType === t
+                    local.itemType === t.value
                       ? 'bg-blue-100 text-blue-700 border border-blue-300'
                       : 'text-slate-500 border border-slate-200 hover:border-blue-200'
                   }`}
                 >
-                  {t === 'all' ? 'All' : t === 'bit' ? 'Bits' : 'Collections'}
+                  {t.label}
                 </button>
               ))}
             </div>
@@ -132,19 +136,15 @@ export default function LibraryStoreFilters({ open, filters, onChange, onClose }
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Platform</label>
             <div className="space-y-1.5">
-              {[
-                { id: 'vrchat-pc', label: 'VRChat PC' },
-                { id: 'vrchat-quest', label: 'VRChat Quest' },
-                { id: 'generic', label: 'Generic' },
-              ].map(({ id, label }) => (
-                <label key={id} className="flex items-center gap-2 cursor-pointer group">
+              {COMPATIBLE_PLATFORM_OPTIONS.map(p => (
+                <label key={p.value} className="flex items-center gap-2 cursor-pointer group" title={p.detail}>
                   <input
                     type="checkbox"
-                    checked={local.platforms.includes(id)}
-                    onChange={() => togglePlatform(id)}
+                    checked={local.platforms.includes(p.value)}
+                    onChange={() => togglePlatform(p.value)}
                     className="rounded border-slate-300 text-blue-500 focus:ring-blue-400"
                   />
-                  <span className="text-xs text-slate-600 group-hover:text-slate-800">{label}</span>
+                  <span className="text-xs text-slate-600 group-hover:text-slate-800">{p.label}</span>
                 </label>
               ))}
             </div>
@@ -178,17 +178,17 @@ export default function LibraryStoreFilters({ open, filters, onChange, onClose }
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Source</label>
             <div className="flex gap-1 flex-wrap">
-              {(['all', 'hand-crafted', 'ai-generated'] as const).map(s => (
+              {STORE_SOURCE_OPTIONS.map(s => (
                 <button
-                  key={s}
-                  onClick={() => update('source', s)}
+                  key={s.value}
+                  onClick={() => update('source', s.value)}
                   className={`px-3 py-1.5 text-[10px] font-semibold rounded-full capitalize transition-all ${
-                    local.source === s
+                    local.source === s.value
                       ? 'bg-blue-100 text-blue-700 border border-blue-300'
                       : 'text-slate-500 border border-slate-200 hover:border-blue-200'
                   }`}
                 >
-                  {s === 'all' ? 'All' : s === 'hand-crafted' ? 'Hand-crafted' : 'AI-generated'}
+                  {s.label}
                 </button>
               ))}
             </div>

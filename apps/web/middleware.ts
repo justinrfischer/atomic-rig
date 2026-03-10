@@ -22,7 +22,11 @@ const isPublicRoute = createRouteMatcher([
   '/api/marketplace/browse(.*)',    // Public marketplace browsing
   '/api/marketplace/listings/:id',  // Listing detail — public GET (route enforces auth for mutations)
   '/api/sentry-test(.*)',           // Sentry diagnostic
+  '/api/share/:id',                 // Share GET — public (POST requires auth, enforced in route)
   '/marketplace(.*)',               // Marketplace browse pages — public
+  '/share/(.*)',                    // Avatar share pages — public
+  '/beta(.*)',                       // Beta landing page — public
+  '/api/beta-signups',              // Beta signup endpoint — no auth needed
 ])
 
 // ---------------------------------------------------------------------------
@@ -44,6 +48,7 @@ function getLimiters() {
     'generate': new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(5,  '1 m'), analytics: true }),
     'purchase': new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(10, '1 m'), analytics: true }),
     'browse':   new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, '1 m'), analytics: true }),
+    'share':    new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(10, '1 h'), analytics: true }),
     'general':  new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(30, '1 m'), analytics: true }),
   }
   return limiters
@@ -53,6 +58,7 @@ function pickLimiter(pathname: string, l: Record<string, Ratelimit>) {
   if (pathname.startsWith('/api/generate-3d'))        return { limiter: l['generate'], prefix: 'gen' }
   if (pathname.startsWith('/api/purchase-credits'))   return { limiter: l['purchase'], prefix: 'pay' }
   if (pathname.startsWith('/api/marketplace/browse')) return { limiter: l['browse'],   prefix: 'browse' }
+  if (pathname === '/api/share')                      return { limiter: l['share'],    prefix: 'share' }
   if (pathname.startsWith('/api/'))                   return { limiter: l['general'],  prefix: 'api' }
   return null
 }

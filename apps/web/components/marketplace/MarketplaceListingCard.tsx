@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import type { MarketplaceListingCard as ListingCard } from '@/lib/types/marketplace'
+import { ITEM_TYPE_SHORT_LABELS } from '@/lib/constants/marketplace'
 
 interface Props {
   listing: ListingCard
@@ -12,12 +13,6 @@ const RANK_COLORS: Record<string, string> = {
   Medium: 'bg-yellow-100 text-yellow-700',
   Poor: 'bg-orange-100 text-orange-700',
   VeryPoor: 'bg-red-100 text-red-700',
-}
-
-const TYPE_LABELS: Record<string, string> = {
-  bit: 'Bit',
-  collection: 'Collection',
-  avatar: 'Avatar',
 }
 
 export default function MarketplaceListingCard({ listing }: Props) {
@@ -51,7 +46,7 @@ export default function MarketplaceListingCard({ listing }: Props) {
 
         {/* Type badge */}
         <span className="absolute top-2 left-2 text-xs font-medium px-2 py-0.5 rounded-full bg-white/90 text-slate-600 shadow-sm">
-          {TYPE_LABELS[listing.itemType] ?? listing.itemType}
+          {ITEM_TYPE_SHORT_LABELS[listing.itemType] ?? listing.itemType}
         </span>
 
         {/* AI badge */}

@@ -9,6 +9,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { toast } from 'sonner'
+import { BODY_REGIONS } from '@/lib/constants/bodyRegions'
 
 // ============================================
 // Types
@@ -34,16 +35,14 @@ interface FormData {
 // Constants
 // ============================================
 
+// Body-region categories are derived from the shared BODY_REGIONS constant so
+// adding a new region (e.g. 'Wings') only requires one edit in bodyRegions.ts.
+// Non-body-region upload types are appended below.
 const CATEGORIES = [
-  'Head',
-  'Torso',
-  'Arms',
-  'Legs',
-  'Hands',
-  'Feet',
+  ...BODY_REGIONS.filter(r => r.label !== 'All').map(r => r.label as string),
   'Weapons',
   'Accessories',
-  'Other'
+  'Other',
 ]
 
 const JOINT_TYPES_GROUPED = {

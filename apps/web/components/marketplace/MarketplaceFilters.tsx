@@ -2,28 +2,13 @@
 
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { useCallback, useState } from 'react'
-import type { MarketplaceItemType, CompatiblePlatform, ListingSource } from '@/lib/types/marketplace'
-
-const ITEM_TYPES: { value: MarketplaceItemType | ''; label: string }[] = [
-  { value: '', label: 'All' },
-  { value: 'collection', label: 'Collections' },
-  { value: 'bit', label: 'Individual Bits' },
-  { value: 'avatar', label: 'Full Avatars' },
-]
-
-const PLATFORMS: { value: CompatiblePlatform; label: string; detail: string }[] = [
-  { value: 'vrchat-pc', label: 'Hi-Res', detail: 'Higher polygon budget (≤70k tris). Suitable for VRChat PC, high-end viewers, and desktop platforms.' },
-  { value: 'vrchat-quest', label: 'Lo-Res', detail: 'Lower polygon budget (≤32k tris). Optimised for VRChat Quest, mobile, and low-end hardware.' },
-  { value: 'generic', label: 'Generic', detail: 'Platform-agnostic. No specific polygon budget; compatible with any viewer.' },
-]
-
-const SORT_OPTIONS = [
-  { value: 'newest', label: 'Newest' },
-  { value: 'popular', label: 'Most Popular' },
-  { value: 'rating', label: 'Top Rated' },
-  { value: 'price-asc', label: 'Price: Low to High' },
-  { value: 'price-desc', label: 'Price: High to Low' },
-]
+import type { CompatiblePlatform, ListingSource } from '@/lib/types/marketplace'
+import {
+  MARKETPLACE_ITEM_TYPE_OPTIONS,
+  COMPATIBLE_PLATFORM_OPTIONS,
+  MARKETPLACE_SORT_OPTIONS,
+  LISTING_SOURCE_OPTIONS,
+} from '@/lib/constants/marketplace'
 
 function PlatformTooltip() {
   const [open, setOpen] = useState(false)
@@ -104,7 +89,7 @@ export default function MarketplaceFilters() {
           onChange={e => updateParam('sort', e.target.value)}
           className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-300"
         >
-          {SORT_OPTIONS.map(o => (
+          {MARKETPLACE_SORT_OPTIONS.map(o => (
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}
         </select>
@@ -114,7 +99,7 @@ export default function MarketplaceFilters() {
       <div>
         <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Type</label>
         <div className="flex flex-wrap gap-1.5">
-          {ITEM_TYPES.map(t => (
+          {MARKETPLACE_ITEM_TYPE_OPTIONS.map(t => (
             <button
               key={t.value}
               onClick={() => updateParam('itemType', t.value)}
@@ -137,7 +122,7 @@ export default function MarketplaceFilters() {
           <PlatformTooltip />
         </div>
         <div className="space-y-1.5">
-          {PLATFORMS.map(p => (
+          {COMPATIBLE_PLATFORM_OPTIONS.map(p => (
             <label key={p.value} className="flex items-center gap-2 cursor-pointer group" title={p.detail}>
               <input
                 type="checkbox"
@@ -145,7 +130,7 @@ export default function MarketplaceFilters() {
                 onChange={() => togglePlatform(p.value)}
                 className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-400"
               />
-              <span className="text-sm text-slate-600 group-hover:text-slate-900">{p.label}</span>
+              <span className="text-sm text-slate-600 group-hover:text-slate-900">{p.shortLabel}</span>
             </label>
           ))}
         </div>
@@ -185,7 +170,7 @@ export default function MarketplaceFilters() {
       <div>
         <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Source</label>
         <div className="flex gap-1.5">
-          {[{ value: '', label: 'All' }, { value: 'hand-crafted', label: 'Hand-crafted' }, { value: 'ai-generated', label: 'AI Generated' }].map(s => (
+          {LISTING_SOURCE_OPTIONS.map(s => (
             <button
               key={s.value}
               onClick={() => updateParam('source', s.value)}

@@ -12,12 +12,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import WriteReviewModal from '@/components/marketplace/WriteReviewModal'
 import type { MarketplacePurchase, ListingReviewWithMeta } from '@/lib/types/marketplace'
-
-const TYPE_LABELS: Record<string, string> = {
-  bit: 'Bit',
-  collection: 'Collection',
-  avatar: 'Avatar',
-}
+import { ITEM_TYPE_SHORT_LABELS } from '@/lib/constants/marketplace'
 
 interface PurchaseCardProps {
   purchase: MarketplacePurchase
@@ -68,7 +63,7 @@ export default function PurchaseCard({ purchase }: PurchaseCardProps) {
             <div className="flex items-center gap-2 flex-wrap">
               {listing?.itemType && (
                 <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
-                  {TYPE_LABELS[listing.itemType] ?? listing.itemType}
+                  {ITEM_TYPE_SHORT_LABELS[listing.itemType] ?? listing.itemType}
                 </span>
               )}
               {listing?.source === 'ai-generated' && (

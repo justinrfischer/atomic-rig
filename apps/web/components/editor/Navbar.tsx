@@ -19,6 +19,7 @@ import ExportGLBModal from '@/components/editor/ExportGLBModal'
 import NavMenu from '@/components/editor/NavMenu'
 import PublishListingModal from '@/components/marketplace/PublishListingModal'
 import UnpurchasedBitsModal from '@/components/editor/UnpurchasedBitsModal'
+import ShareModal from '@/components/editor/ShareModal'
 
 interface NavbarProps {
   isSaving?: boolean
@@ -61,6 +62,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const [showExportGLBModal, setShowExportGLBModal] = useState(false)
   const [showSellAvatarModal, setShowSellAvatarModal] = useState(false)
   const [showUnpurchasedModal, setShowUnpurchasedModal] = useState(false)
+  const [showShareModal, setShowShareModal] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -386,6 +388,14 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           onCancel={() => setShowUnpurchasedModal(false)}
         />
       )}
+
+      {/* Share Modal */}
+      <ShareModal
+        isOpen={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        avatarName={avatarName}
+        avatarId={avatarId}
+      />
       
       <nav className="fixed top-2 sm:top-6 left-2 sm:left-6 right-2 sm:right-auto z-50 glass-pill rounded-full flex items-center gap-1 px-3 sm:px-4 h-10 sm:h-12">
         {/* ── Brand ── */}
@@ -427,6 +437,19 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
           </svg>
           <span className="hidden sm:inline">Quick Load</span>
+        </button>
+
+        {/* ── Share ── */}
+        <button
+          onClick={() => setShowShareModal(true)}
+          disabled={placedBits.length === 0}
+          className="text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-1.5 text-sm px-2 py-1 rounded-lg hover:bg-white/60 disabled:opacity-40 disabled:cursor-not-allowed"
+          title={placedBits.length === 0 ? 'Add bits to your avatar to share' : 'Share avatar'}
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+          </svg>
+          <span className="hidden sm:inline">Share</span>
         </button>
 
         {/* ── right-side items ── */}

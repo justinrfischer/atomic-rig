@@ -14,6 +14,7 @@ import { Box3, Vector3, Sphere, Raycaster, Vector2 } from 'three'
 import { clearSplatCache } from '@/lib/splatLoader'
 import { toast } from 'sonner'
 import { setPlaybackSpeed, getPlaybackSpeed } from '@/lib/animationManager'
+import { captureChoreoState, applyCameraChoreography } from '@/lib/cameraChoreography'
 
 // Sets the WebGL clear color to match the light page background
 function SceneClearColor() {
@@ -270,6 +271,64 @@ function DragDropPlacement() {
     }
   }, [scene, camera, gl, placeBit, setDragHoveredBone, stopDraggingBit])
   
+  return null
+}
+
+// ---------------------------------------------------------------------------
+// CaptureChoreographer — runs the cinematic camera orbit when sharing
+// ---------------------------------------------------------------------------
+function CaptureChoreographer({
+  orbitControlsRef,
+}: {
+  orbitControlsRef: React.RefObject<OrbitControlsImpl | null>
+}) {
+  useEffect(() => {
+    const handleStart = (e: Event) => {
+      const { durationMs } = (e as CustomEvent).detail as { durationMs: number }
+      const controls = orbitControlsRef.current
+      if (!controls) return
+
+      const savedEnabled = controls.enabled
+      controls.enabled = false
+
+      const state = captureChoreoState(controls)
+      const startTime = performance.now()
+      let rafId: number
+
+      const animate = () => {
+        const elapsed = performance.now() - startTime
+        const progress = Math.min(elapsed / durationMs, 1)
+        applyCameraChoreography(progress, state, controls)
+
+        if (progress < 1) {
+          rafId = requestAnimationFrame(animate)
+        } else {
+          controls.enabled = savedEnabled
+          window.dispatchEvent(new CustomEvent('cameraChoreoComplete'))
+        }
+      }
+      rafId = requestAnimationFrame(animate)
+
+      // Allow cancellation (e.g. modal closed mid-capture)
+      const handleCancel = () => {
+        cancelAnimationFrame(rafId)
+        controls.enabled = savedEnabled
+        // Restore original camera position
+        const { avatarCenter, initialDistance, initialAzimuth, initialElevation } = state
+        const x = avatarCenter.x + initialDistance * Math.cos(initialElevation) * Math.sin(initialAzimuth)
+        const y = avatarCenter.y + initialDistance * Math.sin(initialElevation)
+        const z = avatarCenter.z + initialDistance * Math.cos(initialElevation) * Math.cos(initialAzimuth)
+        ;(controls.object as any).position.set(x, y, z)
+        controls.target.copy(avatarCenter)
+        controls.update()
+      }
+      window.addEventListener('cancelCameraChoreography', handleCancel, { once: true })
+    }
+
+    window.addEventListener('startCameraChoreography', handleStart)
+    return () => window.removeEventListener('startCameraChoreography', handleStart)
+  }, [orbitControlsRef])
+
   return null
 }
 
@@ -671,6 +730,9 @@ export default function Viewport() {
           selectedInstanceId={selectedInstanceId}
           placedBits={placedBits}
         />
+
+        {/* Cinematic camera orbit for avatar sharing */}
+        <CaptureChoreographer orbitControlsRef={orbitControlsRef} />
       </Canvas>
       </div>
       

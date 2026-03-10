@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import type { MarketplaceItemType, ListingSource } from '@/lib/types/marketplace'
+import { ITEM_TYPE_LABELS } from '@/lib/constants/marketplace'
 
 interface PublishListingModalProps {
   /** The bit / collection / avatar id being listed. Leave empty to show an item picker first. */
@@ -87,12 +88,6 @@ export default function PublishListingModal({
       .finally(() => setPickerLoading(false))
   }, [step, pickerType])
 
-  const TYPE_LABELS: Record<MarketplaceItemType, string> = {
-    bit: 'Individual Bit',
-    collection: 'Bit Collection',
-    avatar: 'Full Avatar',
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
@@ -162,7 +157,7 @@ export default function PublishListingModal({
             <p className="text-xs text-slate-400 mt-0.5">
               {step === 'pick-type' && 'What would you like to sell?'}
               {step === 'pick-item' && `Select a ${pickerType === 'collection' ? 'collection' : 'bit'}`}
-              {step === 'form' && TYPE_LABELS[itemType]}
+              {step === 'form' && ITEM_TYPE_LABELS[itemType]}
             </p>
           </div>
           <button

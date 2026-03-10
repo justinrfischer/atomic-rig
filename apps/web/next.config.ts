@@ -4,7 +4,17 @@ import { withSentryConfig } from "@sentry/nextjs";
 const nextConfig: NextConfig = {
   reactCompiler: true,
   reactStrictMode: false, // Disabled to prevent WebGL context loss from double-mounting
-  
+
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'lnxxybtbqvpiugcamoqp.supabase.co',
+        pathname: '/storage/v1/object/public/**',
+      },
+    ],
+  },
+
   // Handle large file uploads (GLB files can be several MB)
   experimental: {
     serverActions: {

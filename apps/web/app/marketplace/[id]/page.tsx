@@ -10,6 +10,7 @@ import BuyButton from '@/components/marketplace/BuyButton'
 import ReviewsList from '@/components/marketplace/ReviewsList'
 import ListingDetailActions from '@/components/marketplace/ListingDetailActions'
 import PurchaseBroadcast from '@/components/marketplace/PurchaseBroadcast'
+import { ITEM_TYPE_LABELS } from '@/lib/constants/marketplace'
 
 const RANK_COLORS: Record<string, string> = {
   Excellent: 'bg-emerald-100 text-emerald-700 border-emerald-200',
@@ -17,12 +18,6 @@ const RANK_COLORS: Record<string, string> = {
   Medium: 'bg-yellow-100 text-yellow-700 border-yellow-200',
   Poor: 'bg-orange-100 text-orange-700 border-orange-200',
   VeryPoor: 'bg-red-100 text-red-700 border-red-200',
-}
-
-const TYPE_LABELS: Record<string, string> = {
-  bit: 'Individual Bit',
-  collection: 'Bit Collection',
-  avatar: 'Full Avatar',
 }
 
 async function fetchListing(id: string): Promise<MarketplaceListing | null> {
@@ -228,7 +223,7 @@ export default async function ListingDetailPage({
             {/* Type + title */}
             <div>
               <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">
-                {TYPE_LABELS[listing.itemType] ?? listing.itemType}
+                {ITEM_TYPE_LABELS[listing.itemType] ?? listing.itemType}
               </span>
               <h1 className="text-2xl font-bold text-slate-900 mt-1 leading-tight">{listing.title}</h1>
             </div>

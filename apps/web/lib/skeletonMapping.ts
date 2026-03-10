@@ -97,6 +97,14 @@ export function isBoneCompatible(boneName: string, attachmentType: AttachmentTyp
 }
 
 /**
+ * All valid attachment types as a const array (canonical source of truth)
+ */
+export const ATTACHMENT_TYPES: AttachmentType[] = [
+  'head', 'neck', 'torso', 'shoulder', 'arm', 'hand',
+  'leg', 'foot', 'any',
+]
+
+/**
  * Get attachment type category for filtering/display
  */
 export function getAttachmentCategory(attachmentType: AttachmentType): string {

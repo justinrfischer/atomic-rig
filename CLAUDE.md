@@ -1,7 +1,9 @@
-# RoboMill — Claude Project Context
+# Atomic Rig — Claude Project Context
+
+> **Naming note:** The product and app URL are **Atomic Rig**. The repository/directory is still named `RoboMill` for historical reasons — ignore that name everywhere else. Never refer to the product as "RoboMill" in UI copy, API responses, or user-facing content.
 
 ## Project Overview
-**RoboMill** is a web-based modular 3D avatar builder targeting VRChat players (Phase 1) and Roblox developers (Phase 2). Users assemble avatars from "bits" on a Mixamo-compatible humanoid skeleton, then export VRChat-ready GLBs.
+**Atomic Rig** is a web-based modular 3D avatar builder. Users assemble avatars from "bits" on a Mixamo-compatible humanoid skeleton and export ready-to-use GLBs.
 
 **Stack:** Next.js 16 · React 19.2.3 · TypeScript · Three.js + React Three Fiber + Drei · Zustand · Supabase (Postgres + Storage) · Clerk (auth) · Stripe (payments) · Modal.com (GPU inference) · Upstash Redis (rate limiting) · Sentry · Vercel
 
