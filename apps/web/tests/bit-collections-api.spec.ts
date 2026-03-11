@@ -61,10 +61,13 @@ test.describe('Bit Collections API', () => {
               scale: [1, 1, 1]
             },
             material: {
-              materialId: 'default',
-              colorTint: [1, 1, 1],
-              roughnessOverride: null,
-              emissiveIntensity: 0
+              albedo:    { color: [1, 1, 1] },
+              roughness: { value: 0.5 },
+              metalness: { value: 0.0 },
+              normal:    { scale: 1.0 },
+              ao:        { intensity: 1.0 },
+              emission:  { color: [1, 1, 1], intensity: 0 },
+              presetId: 'default'
             }
           }
         ],
@@ -148,7 +151,7 @@ test.describe('Bit Collections API', () => {
           bitId: 'test-bit',
           jointId: 'LeftHand',
           transform: { position: [0,0,0], rotation: [0,0,0], scale: [1,1,1] },
-          material: { materialId: 'default', colorTint: [1,1,1], roughnessOverride: null, emissiveIntensity: 0 }
+          material: { albedo: { color: [1, 1, 1] }, roughness: { value: 0.5 }, metalness: { value: 0.0 }, normal: { scale: 1.0 }, ao: { intensity: 1.0 }, emission: { color: [1, 1, 1], intensity: 0 }, presetId: 'default' }
         }],
         tags: [],
         thumbnail: null,

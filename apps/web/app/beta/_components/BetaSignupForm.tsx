@@ -49,12 +49,7 @@ export default function BetaSignupForm() {
         <p className="text-4xl mb-4">🎉</p>
         <h3 className="text-xl font-black text-slate-900 mb-2">You&apos;re on the list!</h3>
         <p className="text-slate-500 text-sm max-w-xs mx-auto">
-          We&apos;ll email you as soon as your beta access is ready. In the meantime,
-          feel free to{' '}
-          <a href="/" className="text-blue-600 hover:underline font-medium">
-            poke around the editor
-          </a>
-          .
+          We&apos;ll be in touch when your spot is ready. Thanks for your interest in Atomic Rig!
         </p>
       </div>
     )

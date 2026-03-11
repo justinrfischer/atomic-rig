@@ -75,7 +75,7 @@ export default async function MarketplacePage({
       {/* Header */}
       <header className="bg-white/80 backdrop-blur-sm border-b border-slate-200/60 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-4">
-          <Link href="/" className="text-slate-700 hover:text-blue-600 transition-colors text-sm font-medium">
+          <Link href="/editor" className="text-slate-700 hover:text-blue-600 transition-colors text-sm font-medium">
             ← Editor
           </Link>
           <span className="text-slate-300">|</span>

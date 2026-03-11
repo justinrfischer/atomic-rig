@@ -8,6 +8,7 @@
 // import { JointType } from './skeleton' // Removed: not exported or used
 import { supabase } from './supabase'
 import { AttachmentType } from '@/lib/skeletonMapping'
+import type { MaterialChannels } from './materialTypes'
 
 export interface BitDefinition {
   id: string
@@ -23,11 +24,36 @@ export interface BitDefinition {
   vertexCount?: number
   source?: 'uploaded' | 'marketplace' | 'generated'
   generationJobId?: string
+  /** Default PBR material applied when this bit is first placed in the editor. */
+  defaultMaterial?: MaterialChannels
   // Future: dimensions, etc.
 }
 
 // Cache for custom bits loaded from Supabase
 let customBitsCache: BitDefinition[] = []
+
+/**
+ * Default material for Primitives-category bits: shiny metallic blue matching
+ * the app's electric-blue brand colour (#3b82f6 → [0.231, 0.510, 0.965]).
+ */
+export const PRIMITIVES_METALLIC_BLUE: MaterialChannels = {
+  albedo:    { color: [0.231, 0.510, 0.965] },
+  roughness: { value: 0.15 },
+  metalness: { value: 0.95 },
+  normal:    { scale: 1.0 },
+  ao:        { intensity: 1.0 },
+  emission:  { color: [1, 1, 1], intensity: 0 },
+  clearcoat: { value: 0.8, roughness: 0.05 },
+  presetId:  null,
+}
+
+/** Returns the default material for a given category, or undefined if none defined. */
+export function getCategoryDefaultMaterial(category: string): MaterialChannels | undefined {
+  switch (category.toLowerCase()) {
+    case 'primitives': return PRIMITIVES_METALLIC_BLUE
+    default:           return undefined
+  }
+}
 
 /**
  * Temporary bit catalog using sample glTF models
@@ -195,21 +221,25 @@ export async function loadUserBits(): Promise<BitDefinition[]> {
     }
     
     // Transform database rows to BitDefinition format
-    return data.map((row: any) => ({
-      id: row.id,
-      name: row.name,
-      modelPath: row.model_path,
-      category: row.category || 'details',
-      attachmentType: 'any', // Default to 'any' - could be enhanced later
-      description: row.description || '',
-      thumbnailPath: row.thumbnail_path,
-      tags: row.tags || [],
-      preferredJointTypes: row.preferred_joint_types || [],
-      isCustom: true,
-      vertexCount: row.vertex_count,
-      source: row.source || 'uploaded',
-      generationJobId: row.generation_job_id,
-    }))
+    return data.map((row: any) => {
+      const category: string = row.category || 'details'
+      return {
+        id: row.id,
+        name: row.name,
+        modelPath: row.model_path,
+        category,
+        attachmentType: 'any', // Default to 'any' - could be enhanced later
+        description: row.description || '',
+        thumbnailPath: row.thumbnail_path,
+        tags: row.tags || [],
+        preferredJointTypes: row.preferred_joint_types || [],
+        isCustom: true,
+        vertexCount: row.vertex_count,
+        source: row.source || 'uploaded',
+        generationJobId: row.generation_job_id,
+        defaultMaterial: getCategoryDefaultMaterial(category),
+      }
+    })
   } catch (error) {
     console.error('Failed to load user bits:', error)
     return []
@@ -231,8 +261,12 @@ export async function loadUserBitsClient(): Promise<BitDefinition[]> {
     
     const { bits } = await response.json()
     
-    // Update the cache so getBit() can find custom bits
-    customBitsCache = bits || []
+    // Inject category-driven default materials and update the cache
+    // so getBit() can find custom bits with the correct defaultMaterial.
+    customBitsCache = (bits || []).map((bit: BitDefinition) => ({
+      ...bit,
+      defaultMaterial: bit.defaultMaterial ?? getCategoryDefaultMaterial(bit.category),
+    }))
     
     return customBitsCache
     

@@ -101,7 +101,7 @@ export default function BetaSignupsClient({
       {/* ── Nav ── */}
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-sm border-b border-slate-200/60 flex items-center justify-between px-6 h-14">
         <div className="flex items-center gap-3">
-          <Link href="/" className="text-slate-800 font-bold text-base hover:text-blue-600 transition-colors">
+          <Link href="/editor" className="text-slate-800 font-bold text-base hover:text-blue-600 transition-colors">
             Atomic Rig
           </Link>
           <span className="text-slate-300">/</span>

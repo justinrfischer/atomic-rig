@@ -1,27 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Ratelimit } from '@upstash/ratelimit'
-import { Redis } from '@upstash/redis'
 import { createClient } from '@supabase/supabase-js'
-
-// ---------------------------------------------------------------------------
-// Rate limiter — 3 signups per IP per hour. Lazy init so missing env vars
-// don't break local dev.
-// ---------------------------------------------------------------------------
-let ratelimit: Ratelimit | null = null
-
-function getRatelimit(): Ratelimit | null {
-  if (ratelimit) return ratelimit
-  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) return null
-  ratelimit = new Ratelimit({
-    redis: new Redis({
-      url: process.env.UPSTASH_REDIS_REST_URL,
-      token: process.env.UPSTASH_REDIS_REST_TOKEN,
-    }),
-    limiter: Ratelimit.slidingWindow(3, '1 h'),
-    analytics: true,
-  })
-  return ratelimit
-}
 
 function getSupabaseAdmin() {
   return createClient(
@@ -32,23 +10,6 @@ function getSupabaseAdmin() {
 }
 
 export async function POST(req: NextRequest) {
-  // Rate limit by IP
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    req.headers.get('x-real-ip') ??
-    'unknown'
-
-  const rl = getRatelimit()
-  if (rl) {
-    const { success } = await rl.limit(`beta-signup:${ip}`)
-    if (!success) {
-      return NextResponse.json(
-        { error: 'Too many requests. Please try again later.' },
-        { status: 429 },
-      )
-    }
-  }
-
   // Parse body
   let body: { name?: unknown; email?: unknown; interest?: unknown }
   try {
@@ -68,6 +29,10 @@ export async function POST(req: NextRequest) {
   }
 
   // Insert into Supabase
+  const ip =
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+    req.headers.get('x-real-ip') ??
+    'unknown'
   const supabase = getSupabaseAdmin()
   const { error } = await supabase.from('beta_signups').insert({
     name,

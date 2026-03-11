@@ -31,6 +31,12 @@ const ADMIN_PAGES = [
     title: 'Starter Bits',
     description: 'Manage the public starter bit set available to all users.',
   },
+  {
+    href: '/admin/thumbnail-updater',
+    emoji: '🖼️',
+    title: 'Thumbnail Updater',
+    description: 'Regenerate and upload catalog bit thumbnails to Supabase storage.',
+  },
 ]
 
 export default async function AdminIndexPage() {

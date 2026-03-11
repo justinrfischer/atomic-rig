@@ -9,6 +9,7 @@
  */
 
 import { supabase } from './supabase'
+import type { MaterialChannels } from './materialTypes'
 
 // Dynamic imports for Three.js (client-only)
 const loadThree = async () => {
@@ -132,7 +133,7 @@ export async function analyzeModel(fileBuffer: ArrayBuffer): Promise<ModelAnalys
 // Thumbnail Generation
 // ============================================
 
-export async function generateThumbnail(fileBuffer: ArrayBuffer): Promise<Blob> {
+export async function generateThumbnail(fileBuffer: ArrayBuffer, materialChannels?: MaterialChannels): Promise<Blob> {
   // Load Three.js dynamically (client-only)
   const { THREE, GLTFLoader } = await loadThree()
   
@@ -145,6 +146,41 @@ export async function generateThumbnail(fileBuffer: ArrayBuffer): Promise<Blob> 
       async (gltf) => {
         try {
           const scene = gltf.scene
+
+          // ── Material override ───────────────────────────────────────────
+          // When a MaterialChannels spec is provided (e.g. PRIMITIVES_METALLIC_BLUE)
+          // replace every mesh material with a MeshPhysicalMaterial so the
+          // thumbnail matches the in-editor look for that category.
+          if (materialChannels) {
+            const ch = materialChannels
+            const overrideMat = new THREE.MeshPhysicalMaterial({
+              color: new THREE.Color(
+                ch.albedo?.color?.[0] ?? 1,
+                ch.albedo?.color?.[1] ?? 1,
+                ch.albedo?.color?.[2] ?? 1,
+              ),
+              roughness:        ch.roughness?.value   ?? 0.5,
+              metalness:        ch.metalness?.value   ?? 0.0,
+              normalScale:      new THREE.Vector2(ch.normal?.scale ?? 1, ch.normal?.scale ?? 1),
+              aoMapIntensity:   ch.ao?.intensity      ?? 1,
+              emissive:         new THREE.Color(
+                ch.emission?.color?.[0] ?? 1,
+                ch.emission?.color?.[1] ?? 1,
+                ch.emission?.color?.[2] ?? 1,
+              ),
+              emissiveIntensity: ch.emission?.intensity ?? 0,
+              ...(ch.clearcoat ? {
+                clearcoat:          ch.clearcoat.value,
+                clearcoatRoughness: ch.clearcoat.roughness,
+              } : {}),
+            })
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            scene.traverse((child: any) => {
+              if (child.isMesh) {
+                child.material = overrideMat
+              }
+            })
+          }
           
           // Create offscreen renderer with square resolution and alpha
           const width = 512

@@ -368,7 +368,7 @@ export default function ProfilePage() {
           <nav className="flex-1 p-4">
             <div className="space-y-2">
               <Link
-                href="/"
+                href="/editor"
                 className="flex items-center gap-3 px-3 py-2 text-slate-500 hover:text-slate-800 hover:bg-blue-50 rounded-lg transition-colors"
               >
                 <Brush className="w-5 h-5" />

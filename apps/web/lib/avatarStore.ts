@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { type AvatarMetadata, createDefaultMetadata } from './avatarSchema'
 import { type MaterialChannels, type SavedMaterial, defaultChannels } from './materialTypes'
 import { getBone, getBoneObject } from './skeleton'
+import { getBit } from './bitCatalog'
 import { swapBoneName, mirrorBitData, getBoneSubtree, type MirrorDirection } from './mirrorUtils'
 import { 
   createHistoryManager, 
@@ -415,7 +416,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         rotation: [0, 0, 0],
         scale: [1.0, 1.0, 1.0]
       },
-      material: defaultChannels('default'),
+      material: getBit(bitId)?.defaultMaterial ?? defaultChannels('default'),
       isDirty: true,
       // Store calculated data for TransformableBit to use after bit loads
       metadata: {

@@ -223,6 +223,191 @@ describe('bitCollectionSchema', () => {
       expect(result.errors.length).toBeGreaterThan(0)
       expect(result.warnings.length).toBeGreaterThan(0)
     })
+
+    // ─── Material channel validation ──────────────────────────────────────────
+
+    it('should pass with a valid MaterialChannels material', () => {
+      const result = validateBitCollection(makeValidCollection())
+      expect(result.valid).toBe(true)
+      expect(result.errors.filter(e => e.field.includes('.material'))).toHaveLength(0)
+    })
+
+    it('should reject raw null material on a bit', () => {
+      const collection = makeValidCollection()
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = null
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some(e => e.field.includes('.material') && !e.field.includes('.'))).toBeFalsy()
+      expect(result.errors.some(e => e.field === 'bits[0].material')).toBe(true)
+    })
+
+    it('should reject legacy material format (materialId/colorTint) with clear error', () => {
+      const collection = makeValidCollection()
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = {
+        materialId: 'default',
+        colorTint: [1, 1, 1],
+        roughnessOverride: null,
+        emissiveIntensity: 0
+      }
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      const materialError = result.errors.find(e => e.field === 'bits[0].material')
+      expect(materialError).toBeDefined()
+      expect(materialError!.message).toMatch(/legacy format/i)
+    })
+
+    it('should fail when albedo is missing', () => {
+      const collection = makeValidCollection()
+      const mat = { ...collection.bits[0].material } as Record<string, unknown>
+      delete mat.albedo
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = mat
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some(e => e.field.includes('albedo'))).toBe(true)
+    })
+
+    it('should fail when albedo.color is not a valid [r,g,b] array', () => {
+      const collection = makeValidCollection()
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = {
+        ...collection.bits[0].material,
+        albedo: { color: 'red' }   // string instead of tuple
+      }
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some(e => e.field.includes('albedo.color'))).toBe(true)
+    })
+
+    it('should fail when albedo.color has NaN values', () => {
+      const collection = makeValidCollection()
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = {
+        ...collection.bits[0].material,
+        albedo: { color: [NaN, 1, 1] }
+      }
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some(e => e.field.includes('albedo.color'))).toBe(true)
+    })
+
+    it('should fail when roughness is missing', () => {
+      const collection = makeValidCollection()
+      const mat = { ...collection.bits[0].material } as Record<string, unknown>
+      delete mat.roughness
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = mat
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some(e => e.field.includes('roughness'))).toBe(true)
+    })
+
+    it('should fail when roughness.value is a string', () => {
+      const collection = makeValidCollection()
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = {
+        ...collection.bits[0].material,
+        roughness: { value: 'high' }
+      }
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some(e => e.field.includes('roughness.value'))).toBe(true)
+    })
+
+    it('should fail when metalness is missing', () => {
+      const collection = makeValidCollection()
+      const mat = { ...collection.bits[0].material } as Record<string, unknown>
+      delete mat.metalness
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = mat
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some(e => e.field.includes('metalness'))).toBe(true)
+    })
+
+    it('should fail when emission is missing', () => {
+      const collection = makeValidCollection()
+      const mat = { ...collection.bits[0].material } as Record<string, unknown>
+      delete mat.emission
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = mat
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some(e => e.field.includes('emission'))).toBe(true)
+    })
+
+    it('should fail when emission.intensity is not a number', () => {
+      const collection = makeValidCollection()
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = {
+        ...collection.bits[0].material,
+        emission: { color: [1, 1, 1], intensity: 'bright' }
+      }
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some(e => e.field.includes('emission.intensity'))).toBe(true)
+    })
+
+    it('should fail when emission.color is not a valid [r,g,b] array', () => {
+      const collection = makeValidCollection()
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = {
+        ...collection.bits[0].material,
+        emission: { color: [1, 1], intensity: 0 }  // only 2 components
+      }
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some(e => e.field.includes('emission.color'))).toBe(true)
+    })
+
+    it('should fail when presetId is a number', () => {
+      const collection = makeValidCollection()
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = {
+        ...collection.bits[0].material,
+        presetId: 42
+      }
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some(e => e.field.includes('presetId'))).toBe(true)
+    })
+
+    it('should pass when presetId is null', () => {
+      const collection = makeValidCollection()
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = {
+        ...collection.bits[0].material,
+        presetId: null
+      }
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(true)
+    })
+
+    it('should pass material with advanced optional channels (clearcoat, sheen, transmission)', () => {
+      const collection = makeValidCollection()
+      ;(collection.bits[0] as unknown as Record<string, unknown>).material = {
+        ...collection.bits[0].material,
+        clearcoat: { value: 0.8, roughness: 0.2 },
+        sheen: { color: [1, 0.5, 0], roughness: 0.3 },
+        transmission: { value: 0.9, ior: 1.5, thickness: 1.0 }
+      }
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(true)
+    })
+
+    it('should accumulate material errors from multiple bits', () => {
+      const collection = makeValidCollection()
+      // Add two more bits with broken materials
+      collection.bits.push(
+        {
+          instanceId: 'bit-uuid-bad-1',
+          bitId: 'test-bit',
+          jointId: 'LeftHandIndex2',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          material: { materialId: 'steel', colorTint: [1, 0, 0], roughnessOverride: null, emissiveIntensity: 0 } as any
+        },
+        {
+          instanceId: 'bit-uuid-bad-2',
+          bitId: 'test-bit',
+          jointId: 'LeftHandIndex3',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          material: { materialId: 'rubber', colorTint: [0, 0, 1], roughnessOverride: 0.5, emissiveIntensity: 0 } as any
+        }
+      )
+      const result = validateBitCollection(collection)
+      expect(result.valid).toBe(false)
+      // Both broken bits should produce errors
+      expect(result.errors.filter(e => e.field.includes('bits[1].material') || e.field.includes('bits[2].material'))).toHaveLength(2)
+    })
   })
 
   describe('createDefaultBitCollection', () => {

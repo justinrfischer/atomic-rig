@@ -188,20 +188,62 @@ export function validateBitCollection(json: unknown): CollectionValidationResult
         validateVector3(t.scale, `${prefix}.transform.scale`, 'scale', errors)
       }
 
-      // Validate material
+      // Validate material (MaterialChannels format — albedo/roughness/metalness/emission channels)
       if (typeof b.material !== 'object' || b.material === null) {
         errors.push({ field: `${prefix}.material`, message: 'material must be an object', value: b.material, severity: 'error' })
       } else {
         const m = b.material as Record<string, unknown>
-        if (typeof m.materialId !== 'string') {
-          errors.push({ field: `${prefix}.material.materialId`, message: 'materialId must be a string', value: m.materialId, severity: 'error' })
-        }
-        validateVector3(m.colorTint, `${prefix}.material.colorTint`, 'colorTint', errors)
-        if (m.roughnessOverride !== null && typeof m.roughnessOverride !== 'number') {
-          errors.push({ field: `${prefix}.material.roughnessOverride`, message: 'roughnessOverride must be number or null', value: m.roughnessOverride, severity: 'error' })
-        }
-        if (m.emissiveIntensity !== null && typeof m.emissiveIntensity !== 'number') {
-          errors.push({ field: `${prefix}.material.emissiveIntensity`, message: 'emissiveIntensity must be number or null', value: m.emissiveIntensity, severity: 'error' })
+
+        // Detect legacy format (materialId / colorTint) and reject with a clear message
+        if ('materialId' in m || 'colorTint' in m) {
+          errors.push({
+            field: `${prefix}.material`,
+            message: 'material uses legacy format (materialId/colorTint). Migrate to MaterialChannels before saving.',
+            value: m,
+            severity: 'error'
+          })
+        } else {
+          // albedo channel
+          if (typeof m.albedo !== 'object' || m.albedo === null) {
+            errors.push({ field: `${prefix}.material.albedo`, message: 'material.albedo must be an object', value: m.albedo, severity: 'error' })
+          } else {
+            validateVector3(
+              (m.albedo as Record<string, unknown>).color,
+              `${prefix}.material.albedo.color`,
+              'albedo.color',
+              errors
+            )
+          }
+
+          // roughness channel
+          if (typeof m.roughness !== 'object' || m.roughness === null) {
+            errors.push({ field: `${prefix}.material.roughness`, message: 'material.roughness must be an object', value: m.roughness, severity: 'error' })
+          } else if (typeof (m.roughness as Record<string, unknown>).value !== 'number') {
+            errors.push({ field: `${prefix}.material.roughness.value`, message: 'material.roughness.value must be a number', value: (m.roughness as Record<string, unknown>).value, severity: 'error' })
+          }
+
+          // metalness channel
+          if (typeof m.metalness !== 'object' || m.metalness === null) {
+            errors.push({ field: `${prefix}.material.metalness`, message: 'material.metalness must be an object', value: m.metalness, severity: 'error' })
+          } else if (typeof (m.metalness as Record<string, unknown>).value !== 'number') {
+            errors.push({ field: `${prefix}.material.metalness.value`, message: 'material.metalness.value must be a number', value: (m.metalness as Record<string, unknown>).value, severity: 'error' })
+          }
+
+          // emission channel
+          if (typeof m.emission !== 'object' || m.emission === null) {
+            errors.push({ field: `${prefix}.material.emission`, message: 'material.emission must be an object', value: m.emission, severity: 'error' })
+          } else {
+            const emission = m.emission as Record<string, unknown>
+            validateVector3(emission.color, `${prefix}.material.emission.color`, 'emission.color', errors)
+            if (typeof emission.intensity !== 'number') {
+              errors.push({ field: `${prefix}.material.emission.intensity`, message: 'material.emission.intensity must be a number', value: emission.intensity, severity: 'error' })
+            }
+          }
+
+          // presetId must be string or null
+          if (m.presetId !== null && typeof m.presetId !== 'string') {
+            errors.push({ field: `${prefix}.material.presetId`, message: 'material.presetId must be a string or null', value: m.presetId, severity: 'error' })
+          }
         }
       }
     })

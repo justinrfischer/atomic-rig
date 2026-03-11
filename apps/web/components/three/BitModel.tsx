@@ -70,15 +70,30 @@ export default function BitModel({
     appliedPBRMaterials.current.forEach(m => m.dispose())
     appliedPBRMaterials.current = []
 
-    const isDefault =
+    // Check whether the passed override is effectively "use the original glTF material"
+    const isIdentityDefault =
       !materialOverride ||
       (materialOverride.presetId === 'default' &&
         !materialOverride.albedo?.map &&
         !materialOverride.roughness?.map &&
         !materialOverride.metalness?.map)
 
-    if (!isDefault && materialOverride) {
-      const ch = materialOverride
+    // If no real user override is set, fall back to the bit's category default material
+    // (e.g. primitives → PRIMITIVES_METALLIC_BLUE). If no category default either,
+    // restore the original glTF materials.
+    const effectiveMaterial = isIdentityDefault
+      ? (bit.defaultMaterial ?? materialOverride)
+      : materialOverride
+
+    const isDefault =
+      !effectiveMaterial ||
+      (effectiveMaterial.presetId === 'default' &&
+        !effectiveMaterial.albedo?.map &&
+        !effectiveMaterial.roughness?.map &&
+        !effectiveMaterial.metalness?.map)
+
+    if (!isDefault && effectiveMaterial) {
+      const ch = effectiveMaterial
 
       clonedScene.traverse((child) => {
         if (child instanceof Mesh) {
@@ -151,7 +166,7 @@ export default function BitModel({
         }
       })
     }
-  }, [materialOverride, clonedScene])
+  }, [materialOverride, clonedScene, bit])
   
   // Apply outline effect using stencil buffer for clean edge-only outline
   useEffect(() => {

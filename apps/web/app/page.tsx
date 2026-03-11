@@ -1,14 +1,247 @@
-import { Suspense } from 'react'
-import EditorContent from '@/components/editor/EditorContent'
+import type { Metadata } from 'next'
+import BetaSignupForm from '@/app/beta/_components/BetaSignupForm'
 
-export default function Home() {
+export const metadata: Metadata = {
+  title: 'Atomic Rig — Request Early Access',
+  description:
+    'Atomic Rig is a modular 3D avatar builder. Snap bits onto a live skeleton, generate parts with AI, browse a creator marketplace, and export a finished 3D file — all in your browser. Request early access.',
+}
+
+export default function HomePage() {
   return (
-    <Suspense fallback={
-      <div className="h-screen w-screen flex items-center justify-center bg-black">
-        <div className="text-white text-lg">Loading editor...</div>
-      </div>
-    }>
-      <EditorContent />
-    </Suspense>
+    <div className="h-screen overflow-y-auto flex flex-col bg-gradient-to-br from-slate-50 to-blue-50">
+
+      {/* ── Nav ──────────────────────────────────────────────────── */}
+      <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-sm border-b border-slate-200/60 flex items-center px-6 h-14">
+        <span className="text-slate-800 font-bold text-base">Atomic Rig</span>
+      </header>
+
+      <main className="flex-1 flex flex-col">
+
+        {/* ── Hero ─────────────────────────────────────────────────── */}
+        <section className="flex flex-col items-center text-center px-4 pt-20 pb-16 sm:pt-28 sm:pb-20">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold uppercase tracking-widest mb-8">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+            Limited Beta — Now Accepting Testers
+          </div>
+
+          <h1 className="text-5xl sm:text-7xl font-black text-slate-900 leading-[1.05] tracking-tight max-w-4xl mb-6">
+            Build any avatar.<br />
+            <span className="text-blue-600">Bit by bit.</span>
+          </h1>
+
+          <p className="text-slate-500 text-lg sm:text-xl max-w-2xl leading-relaxed mb-10">
+            Atomic Rig is a browser-based modular 3D avatar builder. Snap bits onto a live skeleton,
+            generate new parts with AI, buy and sell on a creator marketplace, and export a
+            finished 3D file — no downloads, no installs.
+          </p>
+
+          <a
+            href="#signup"
+            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-base px-8 py-4 rounded-2xl transition-all shadow-lg shadow-blue-200 blue-glow-btn"
+          >
+            Request Early Access
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+            </svg>
+          </a>
+        </section>
+
+        {/* ── Core Concepts ────────────────────────────────────────── */}
+        <section className="px-4 pb-20 max-w-5xl mx-auto w-full">
+          <div className="text-center mb-10">
+            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 mb-3">How it works</h2>
+            <p className="text-slate-500 max-w-xl mx-auto">
+              Everything is modular. Every part connects to a bone. Every export is production-ready.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <ConceptCard
+              emoji="🔩"
+              color="blue"
+              title="Bits"
+              description="A bit is a single 3D mesh — a helmet, a shoulder pad, a jet pack. Every bit snaps to a bone on any Mixamo-compatible skeleton. Mix bits from any source, stack them freely."
+            />
+            <ConceptCard
+              emoji="📦"
+              color="indigo"
+              title="Collections"
+              description='Pre-assembled sets of bits — like &quot;Cyberpunk Hand&quot; covering every finger bone. Drop a collection onto any skeleton instantly. Collections are the fastest way to assemble a full rig.'
+            />
+            <ConceptCard
+              emoji="🎭"
+              color="violet"
+              title="Avatars"
+              description="Your full creation. Skeleton plus every bit you've bolted on, exported as a GLB, straight from the browser. No game engine required to build."
+            />
+          </div>
+        </section>
+
+        {/* ── Feature Highlights ───────────────────────────────────── */}
+        <section className="bg-white border-y border-slate-100 py-20 px-4">
+          <div className="max-w-5xl mx-auto">
+            <div className="text-center mb-12">
+              <h2 className="text-3xl sm:text-4xl font-black text-slate-900 mb-3">
+                Every tool you need
+              </h2>
+              <p className="text-slate-500 max-w-xl mx-auto">
+                A real production tool — not a toy. Built for creators who want to move fast.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <FeatureCard
+                emoji="🤖🔧"
+                title="Live 3D editor with transform controls"
+                description="Move, rotate, and scale every bit with precision handles. See changes happen in real time on the actual skeleton. What you see is exactly what exports."
+              />
+              <FeatureCard
+                emoji="✨"
+                title="AI-powered part generation"
+                description="Upload a reference image — photo, sketch, or concept art — and GPU-powered AI turns it into a 3D bit in seconds. Attach it to any bone and keep building."
+              />
+              <FeatureCard
+                emoji="🦴"
+                title="Full skeleton compatibility"
+                description="Works with any Mixamo-compatible humanoid rig. Bones are intelligently mapped so bits align and deform correctly whether your skeleton is short, tall, or stylized."
+              />
+              <FeatureCard
+                emoji="🎨"
+                title="Per-material editor"
+                description="Adjust color, metalness, roughness, and transparency for every material on every bit. Changes are non-destructive and baked into the final export — no post-processing required."
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* ── Marketplace ──────────────────────────────────────────── */}
+        <section className="px-4 py-20 max-w-5xl mx-auto w-full">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 sm:p-12">
+            <div className="text-center mb-10">
+              <p className="text-3xl mb-4">🏪</p>
+              <h2 className="text-3xl sm:text-4xl font-black text-slate-900 mb-3">Sell what you build</h2>
+              <p className="text-slate-500 max-w-2xl mx-auto text-lg">
+                List your bits and collections on the Atomic Rig Marketplace. No storefront to
+                set up, no hosting to wrangle. Build it once, earn every time someone snaps it
+                onto their rig.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+              <MarketplacePerk
+                emoji="💸"
+                heading="70% revenue share"
+                detail="You keep 70% of every sale, paid out monthly. We take 30% to keep the platform running."
+              />
+              <MarketplacePerk
+                emoji="🌍"
+                heading="Instant global reach"
+                detail="Publish once — your work is immediately discoverable by every builder on the platform."
+              />
+              <MarketplacePerk
+                emoji="🔓"
+                heading="Non-exclusive"
+                detail="Sell here and anywhere else you want. Your creations are always yours to control."
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* ── Signup ───────────────────────────────────────────────── */}
+        <section
+          id="signup"
+          className="bg-white border-t border-slate-100 px-4 py-20"
+        >
+          <div className="max-w-xl mx-auto">
+            <div className="text-center mb-10">
+              <p className="text-3xl mb-4">🎉</p>
+              <h2 className="text-3xl sm:text-4xl font-black text-slate-900 mb-3">
+                Get early access
+              </h2>
+              <p className="text-slate-500 text-lg max-w-md mx-auto">
+                We&apos;re onboarding a small group of testers. Leave your details and
+                we&apos;ll reach out when your spot is ready.
+              </p>
+            </div>
+
+            <BetaSignupForm />
+
+            <p className="text-center text-slate-400 text-xs mt-6">
+              No spam. No sharing your data. Just beta updates.
+            </p>
+          </div>
+        </section>
+
+      </main>
+
+      <footer className="py-8 text-center text-sm text-slate-400 border-t border-slate-100 bg-white">
+        © {new Date().getFullYear()} Atomic Rig. All rights reserved.
+      </footer>
+    </div>
+  )
+}
+
+// ── Sub-components ────────────────────────────────────────────────────────────
+
+const CONCEPT_COLORS = {
+  blue:   { bg: 'bg-blue-50',   border: 'border-blue-100',   emoji: 'bg-blue-100',   title: 'text-blue-900' },
+  indigo: { bg: 'bg-indigo-50', border: 'border-indigo-100', emoji: 'bg-indigo-100', title: 'text-indigo-900' },
+  violet: { bg: 'bg-violet-50', border: 'border-violet-100', emoji: 'bg-violet-100', title: 'text-violet-900' },
+} as const
+
+function ConceptCard({
+  emoji,
+  color,
+  title,
+  description,
+}: {
+  emoji: string
+  color: keyof typeof CONCEPT_COLORS
+  title: string
+  description: string
+}) {
+  const c = CONCEPT_COLORS[color]
+  return (
+    <div className={`${c.bg} ${c.border} border rounded-2xl p-6 flex flex-col gap-3`}>
+      <span className={`w-12 h-12 rounded-xl ${c.emoji} flex items-center justify-center text-2xl`}>
+        {emoji}
+      </span>
+      <h3 className={`font-black text-lg ${c.title}`}>{title}</h3>
+      <p className="text-slate-500 text-sm leading-relaxed">{description}</p>
+    </div>
+  )
+}
+
+function FeatureCard({
+  emoji,
+  title,
+  description,
+}: {
+  emoji: string
+  title: string
+  description: string
+}) {
+  return (
+    <div className="bg-slate-50 rounded-2xl border border-slate-200 p-7 flex flex-col gap-3 hover:border-blue-200 hover:bg-blue-50/30 transition-colors">
+      <span className="text-3xl">{emoji}</span>
+      <h3 className="font-black text-slate-900 text-base">{title}</h3>
+      <p className="text-slate-500 text-sm leading-relaxed">{description}</p>
+    </div>
+  )
+}
+
+function MarketplacePerk({
+  emoji,
+  heading,
+  detail,
+}: {
+  emoji: string
+  heading: string
+  detail: string
+}) {
+  return (
+    <div className="flex flex-col items-center text-center gap-2">
+      <span className="text-2xl mb-1">{emoji}</span>
+      <span className="text-slate-800 font-bold text-sm">{heading}</span>
+      <span className="text-slate-500 text-sm leading-relaxed">{detail}</span>
+    </div>
   )
 }
