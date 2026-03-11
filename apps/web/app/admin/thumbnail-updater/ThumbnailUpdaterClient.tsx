@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { getAllBits, loadUserBitsClient } from '@/lib/bitCatalog'
+import { getAllBits, loadUserBitsClient, getCategoryDefaultMaterial } from '@/lib/bitCatalog'
+import type { MaterialChannels } from '@/lib/materialTypes'
 import { generateThumbnail } from '@/lib/bitUpload'
 
 // ---------------------------------------------------------------------------
@@ -13,14 +14,15 @@ interface QueueItem {
   type: ItemType
   id: string
   name: string
-  modelPath: string   // resolved model URL to render
+  modelPath: string           // resolved model URL to render
+  defaultMaterial?: MaterialChannels  // applied to all meshes during thumbnail render
 }
 
 interface CollectionRow {
   id: string
   name: string
   bitCount: number
-  data?: { bits?: Array<{ bitId: string }> }
+  firstBitId?: string | null
 }
 
 interface ThumbnailResult extends QueueItem {
@@ -64,12 +66,24 @@ export default function ThumbnailUpdaterClient() {
         // 2. Static catalog bits (local, not from DB)
         const catalogItems: QueueItem[] = getAllBits()
           .filter(b => !b.isCustom)
-          .map(b => ({ type: 'catalog' as const, id: b.id, name: b.name, modelPath: b.modelPath }))
+          .map(b => ({
+            type: 'catalog' as const,
+            id: b.id,
+            name: b.name,
+            modelPath: b.modelPath,
+            defaultMaterial: b.defaultMaterial ?? getCategoryDefaultMaterial(b.category),
+          }))
 
         // 3. DB bits (admin-uploaded — primitives, etc.)
         const userBitItems: QueueItem[] = getAllBits()
           .filter(b => b.isCustom && b.modelPath)
-          .map(b => ({ type: 'bit' as const, id: b.id, name: b.name, modelPath: b.modelPath }))
+          .map(b => ({
+            type: 'bit' as const,
+            id: b.id,
+            name: b.name,
+            modelPath: b.modelPath,
+            defaultMaterial: b.defaultMaterial ?? getCategoryDefaultMaterial(b.category),
+          }))
 
         // 4. Collections — use first bit's modelPath as representative render
         const colRes = await fetch('/api/bit-collections')
@@ -79,7 +93,7 @@ export default function ThumbnailUpdaterClient() {
           const allBits = getAllBits() // cache is now warm with user bits
 
           for (const col of collections) {
-            const firstBitId = col.data?.bits?.[0]?.bitId
+            const firstBitId = col.firstBitId
             if (!firstBitId) continue
             const bit = allBits.find(b => b.id === firstBitId)
             if (!bit?.modelPath) continue
@@ -88,6 +102,7 @@ export default function ThumbnailUpdaterClient() {
               id: col.id,
               name: col.name,
               modelPath: bit.modelPath,
+              defaultMaterial: bit.defaultMaterial ?? getCategoryDefaultMaterial(bit.category),
             })
           }
         }
@@ -119,7 +134,7 @@ export default function ThumbnailUpdaterClient() {
         if (!modelRes.ok) throw new Error(`Model fetch failed: ${modelRes.statusText}`)
 
         const arrayBuffer = await modelRes.arrayBuffer()
-        const thumbnailBlob = await generateThumbnail(arrayBuffer)
+        const thumbnailBlob = await generateThumbnail(arrayBuffer, item.defaultMaterial)
         const thumbnailUrl = URL.createObjectURL(thumbnailBlob)
 
         let uploadedUrl: string | undefined

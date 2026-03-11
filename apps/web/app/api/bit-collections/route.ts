@@ -44,7 +44,10 @@ export async function GET() {
       // before thumbnail_url was written to the column.
       thumbnail: row.thumbnail_url || row.data?.thumbnail || null,
       createdDate: row.created_at,
-      lastModified: row.updated_at
+      lastModified: row.updated_at,
+      // Expose the first bit ID so admin tools (thumbnail-updater) can resolve
+      // a representative model without fetching the full JSONB payload.
+      firstBitId: row.data?.bits?.[0]?.bitId || null,
     }))
 
     return NextResponse.json({ collections })
