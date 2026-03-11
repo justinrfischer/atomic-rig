@@ -161,7 +161,10 @@ export async function saveSelectionAsCollection(
       name,
       description,
       data: collectionData,
-      tags
+      tags,
+      // Persist the thumbnail in the dedicated DB column so the marketplace and
+      // profile page can read it without parsing the JSONB data field.
+      thumbnail_url: thumbnail || null
     })
   })
 

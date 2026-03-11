@@ -39,7 +39,10 @@ export async function GET() {
       rootBone: row.root_bone || '',
       bitCount: row.bit_count || 0,
       tags: row.tags || [],
-      thumbnail: row.thumbnail_url || null,
+      // Prefer the dedicated thumbnail_url column; fall back to the data URL
+      // stored inside the JSONB data field for older collections that were saved
+      // before thumbnail_url was written to the column.
+      thumbnail: row.thumbnail_url || row.data?.thumbnail || null,
       createdDate: row.created_at,
       lastModified: row.updated_at
     }))

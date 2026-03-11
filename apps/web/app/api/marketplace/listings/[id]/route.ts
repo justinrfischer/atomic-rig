@@ -82,12 +82,15 @@ export async function GET(
         const srcTable = data.item_type === 'bit' ? 'bits'
           : data.item_type === 'collection' ? 'bit_collections'
           : 'avatars'
+        // Select data JSONB too so we can fall back to the embedded thumbnail
+        // for collections that were saved before thumbnail_url was populated.
         const { data: srcItem } = await supabase
           .from(srcTable)
-          .select('thumbnail_url')
+          .select('thumbnail_url, data')
           .eq('id', refId)
           .maybeSingle()
-        if ((srcItem as any)?.thumbnail_url) resolvedImages = [(srcItem as any).thumbnail_url]
+        const thumb = (srcItem as any)?.thumbnail_url || (srcItem as any)?.data?.thumbnail
+        if (thumb) resolvedImages = [thumb]
       }
     }
 
