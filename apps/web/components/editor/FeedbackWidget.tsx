@@ -218,6 +218,7 @@ export default function FeedbackWidget() {
           hover:shadow-md transition-all
           sm:bottom-[5rem]
         "
+        data-tour="feedback-btn"
         aria-label="Open feedback form"
       >
         <span className="text-sm">💬</span>

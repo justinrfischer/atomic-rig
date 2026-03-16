@@ -52,6 +52,11 @@ const TOUR_STEPS: TourStep[] = [
     body: "The ☰ menu has Save, Export GLB for your favorite platform, Undo/Redo, and more. You're basically an engineer now.",
   },
   {
+    target: 'feedback-btn',
+    title: 'Tell Us What You Think 💬',
+    body: "You're a beta tester — your feedback shapes Atomic Rig. Hit this button anytime to report bugs, pitch ideas, or just let us know how it's going.",
+  },
+  {
     target: null,
     title: 'Tour Complete! 🎉',
     body: 'You\'re all bolted up. Go build something weird. The "🗺️ Take the Tour" option in the menu brings this back anytime.',
