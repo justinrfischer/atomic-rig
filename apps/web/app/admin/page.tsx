@@ -37,6 +37,12 @@ const ADMIN_PAGES = [
     title: 'Thumbnail Updater',
     description: 'Regenerate and upload catalog bit thumbnails to Supabase storage.',
   },
+  {
+    href: '/admin/feedback',
+    emoji: '💬',
+    title: 'User Feedback',
+    description: 'Browse in-app feedback submitted by beta testers.',
+  },
 ]
 
 export default async function AdminIndexPage() {

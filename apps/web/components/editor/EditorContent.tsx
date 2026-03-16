@@ -11,6 +11,7 @@ import OnboardingTour from '@/components/editor/OnboardingTour'
 import Viewport from '@/components/three/Viewport'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import BitUploadModal from '@/components/editor/BitUploadModal'
+import FeedbackWidget from '@/components/editor/FeedbackWidget'
 import { useAutoSave } from '@/lib/hooks/useAutoSave'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { hydrateStoreAsync, serializeCurrentAvatar, loadAvatarFromJSON } from '@/lib/avatarSerializer'
@@ -327,6 +328,9 @@ export default function EditorContent() {
           setPendingDropFile(null)
         }}
       />
+
+      {/* Feedback Widget */}
+      <FeedbackWidget />
 
       {/* Bit Upload Modal */}
       <BitUploadModal
