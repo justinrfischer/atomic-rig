@@ -211,8 +211,10 @@ trellis2_image = (
         # Force-pin torch again after --basic in case any dep tried to upgrade it.
         "/opt/conda/envs/trellis2/bin/pip install 'torch==2.6.0+cu124' torchvision==0.21.0 --extra-index-url https://download.pytorch.org/whl/cu124 --force-reinstall",
     )
-    # flash-attn kept installed (preserves layer-cache ordering for cumesh/o_voxel builds
-    # that follow). Not actually used at inference — ATTN_BACKEND=xformers takes over.
+    # flash-attn: install here to preserve layer-cache ordering for the
+    # cumesh/o_voxel CUDA builds that follow. It is UNINSTALLED in the pip step
+    # below after xformers is installed — kornia imports flash_attn unconditionally
+    # in lightglue.py and the pre-built wheel has a CXX ABI mismatch with torch 2.6.
     .run_commands(
         "/opt/conda/envs/trellis2/bin/pip install "
         "https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/"
@@ -245,13 +247,20 @@ trellis2_image = (
     # Additional pip packages needed for our Modal service.
     # xformers is included here (not at the flash-attn position above) so the
     # expensive cumesh/o_voxel CUDA build layers stay cached when only attention
-    # backend changes. flash-attn stays installed but is never imported because
-    # ATTN_BACKEND=xformers — xformers has no CXX ABI mismatch with torch 2.6.
+    # backend changes.
+    #
+    # flash-attn is UNINSTALLED here after xformers is in place. It must be
+    # removed because kornia (imported by BiRefNet via transformers trust_remote_code)
+    # unconditionally imports flash_attn in lightglue.py regardless of ATTN_BACKEND.
+    # The pre-built flash_attn wheel has a CXX ABI mismatch with torch 2.6 so that
+    # import crashes the process. Removing flash_attn breaks the import chain cleanly;
+    # xformers handles all attention operations instead.
     .run_commands(
         "/opt/conda/envs/trellis2/bin/pip install "
         "supabase httpx rembg onnxruntime fastapi[standard] pillow "
         "opencv-python-headless pyrender PyOpenGL "
-        "'xformers==0.0.29.post3' --extra-index-url https://download.pytorch.org/whl/cu124",
+        "'xformers==0.0.29.post3' --extra-index-url https://download.pytorch.org/whl/cu124 && "
+        "/opt/conda/envs/trellis2/bin/pip uninstall flash-attn -y",
     )
     # Pre-download u2net background-removal model into the image layer so it is
     # available on cold starts without a 176MB runtime download.
