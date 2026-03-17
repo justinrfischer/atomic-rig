@@ -125,6 +125,17 @@ def _download_weights():
         token=token,
     )
 
+    # TRELLIS.2's pipeline.json references sub-models by HF repo ID
+    # (e.g. "microsoft/TRELLIS-image-large") for their config JSON files.
+    # base.py calls hf_hub_download(repo_id, "ckpts/xxx.json") which hits the
+    # Hub at runtime — blocked by HF_HUB_OFFLINE=1. Pre-download the base
+    # TRELLIS model so those config files are in the HF cache.
+    print("Downloading microsoft/TRELLIS-image-large (base model configs for TRELLIS.2)...")
+    snapshot_download(
+        "microsoft/TRELLIS-image-large",
+        token=token,
+    )
+
     print("All weights downloaded.")
 
 
@@ -259,7 +270,7 @@ trellis2_image = (
     #   2. Create a HF Read token: https://huggingface.co/settings/tokens
     #   3. modal secret create huggingface HF_TOKEN=hf_xxx...
     # Cache-bust: bump this string when _download_weights changes to force rebuild.
-    .run_commands("echo 'weights-v3-xformers'")
+    .run_commands("echo 'weights-v4-trellis-base'")
     .run_function(
         _download_weights,
         secrets=[modal.Secret.from_name("AtomicRigDinoV3")],
