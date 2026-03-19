@@ -12,6 +12,7 @@ import GenerationHistory from './GenerationHistory'
 import { useJobStatus } from '@/lib/hooks/useJobStatus'
 import { useCredits } from '@/lib/hooks/useCredits'
 import { startGeneration, addGeneratedBitToLibrary, type GenerationJob } from '@/lib/imageToModelService'
+import { QUALITY_CREDIT_COSTS } from '@/lib/creditManager'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { loadUserBitsClient } from '@/lib/bitCatalog'
 
@@ -32,7 +33,7 @@ export default function ImageTo3DPanel({ collapsed, onToggle }: ImageTo3DPanelPr
   const [view, setView] = useState<PanelView>('upload')
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
-  const [quality, setQuality] = useState<'fast' | 'balanced' | 'high'>('balanced')
+  const [quality, setQuality] = useState<'fast' | 'balanced' | 'high'>('fast')
   const [activeJobId, setActiveJobId] = useState<string | null>(null)
   const [modelName, setModelName] = useState('My Custom Bit')
   const [selectedBone, setSelectedBone] = useState<string | null>(null)
@@ -132,7 +133,7 @@ export default function ImageTo3DPanel({ collapsed, onToggle }: ImageTo3DPanelPr
     setCompletedJob(null)
     setSelectedBone(null)
     setModelName('My Custom Bit')
-    setQuality('balanced')
+    setQuality('fast')
   }, [])
 
   // Handle "Add to Avatar" → go to bone selection
@@ -295,10 +296,11 @@ export default function ImageTo3DPanel({ collapsed, onToggle }: ImageTo3DPanelPr
               <p className="text-xs text-slate-500 mb-2">Quality</p>
               <div className="space-y-1.5">
                 {([
-                  { value: 'fast' as const, label: 'Fast', time: '~30s', dots: 1 },
-                  { value: 'balanced' as const, label: 'Balanced', time: '~45s', dots: 2 },
-                  { value: 'high' as const, label: 'High', time: '~60s', dots: 3 },
-                ]).map((q) => (
+                  { value: 'fast' as const, label: 'Fast', time: '~90s', credits: QUALITY_CREDIT_COSTS.fast },
+                  // balanced + high temporarily disabled — timeout on current Modal config
+                  // { value: 'balanced' as const, label: 'Balanced', time: '~3 min', credits: QUALITY_CREDIT_COSTS.balanced },
+                  // { value: 'high' as const,     label: 'High',     time: '~5 min', credits: QUALITY_CREDIT_COSTS.high },
+                ] as const).map((q) => (
                   <label
                     key={q.value}
                     className="flex items-center gap-2 cursor-pointer"
@@ -314,8 +316,8 @@ export default function ImageTo3DPanel({ collapsed, onToggle }: ImageTo3DPanelPr
                     <span className="text-sm text-slate-700">
                       {q.label} ({q.time})
                     </span>
-                    <span className="text-xs text-slate-400 ml-auto">
-                      {'●'.repeat(q.dots)}{'○'.repeat(3 - q.dots)}
+                    <span className="text-xs text-amber-500 ml-auto">
+                      {q.credits}💎
                     </span>
                   </label>
                 ))}
@@ -336,7 +338,7 @@ export default function ImageTo3DPanel({ collapsed, onToggle }: ImageTo3DPanelPr
                 className="flex-1 blue-glow-btn px-3 py-2 text-sm rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
               >
                 {isSubmitting ? 'Starting...' : 'Generate 3D Model'}
-                <span className="text-amber-500">1💎</span>
+                <span className="text-amber-500">{QUALITY_CREDIT_COSTS[quality]}💎</span>
               </button>
             </div>
           </>

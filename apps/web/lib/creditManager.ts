@@ -42,6 +42,15 @@ export interface CreditBalance {
   freeTrialUsed: boolean
 }
 
+// Credits consumed per generation, by quality preset
+export const QUALITY_CREDIT_COSTS = {
+  fast: 1,
+  balanced: 2,
+  high: 3,
+} as const
+
+export type QualityPreset = keyof typeof QUALITY_CREDIT_COSTS
+
 // Rate limits
 export const RATE_LIMITS = {
   MAX_CONCURRENT_JOBS: 5,

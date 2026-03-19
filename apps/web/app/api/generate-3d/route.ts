@@ -8,7 +8,7 @@
 import { auth } from '@clerk/nextjs/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase'
-import { RATE_LIMITS } from '@/lib/creditManager'
+import { RATE_LIMITS, QUALITY_CREDIT_COSTS, type QualityPreset } from '@/lib/creditManager'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     // Parse multipart form data
     const formData = await request.formData()
     const imageFile = formData.get('image') as File | null
-    const quality = (formData.get('quality') as string) || 'balanced'
+    const quality = (formData.get('quality') as string) || 'fast'
     const detectionMode = 'auto-detect'
 
     if (!imageFile) {
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (!['fast', 'balanced', 'high'].includes(quality)) {
+    if (!['fast'].includes(quality)) {
       return NextResponse.json(
         { success: false, error: 'Invalid quality setting' },
         { status: 400 }
@@ -114,9 +114,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Atomic credit deduction
+    // Atomic credit deduction — tiered by quality (fast=1, balanced=2, high=3)
+    const creditCost = QUALITY_CREDIT_COSTS[quality as QualityPreset] ?? 2
     const { data: creditResult, error: creditError } = await supabaseAdmin
-      .rpc('deduct_credit' as any, { p_user_id: userId } as any)
+      .rpc('deduct_credit' as any, { p_user_id: userId, p_amount: creditCost } as any)
 
     if (creditError || !(creditResult as any)?.success) {
       return NextResponse.json(
@@ -139,7 +140,7 @@ export async function POST(request: NextRequest) {
     if (uploadError) {
       // Refund the credit since upload failed
       try {
-        await supabaseAdmin.rpc('refund_credit' as any, { p_user_id: userId } as any)
+        await supabaseAdmin.rpc('refund_credit' as any, { p_user_id: userId, p_amount: creditCost } as any)
       } catch (refundErr) {
         console.error('[generate-3d API] CRITICAL: Credit refund failed after upload error:', refundErr)
       }
@@ -157,7 +158,7 @@ export async function POST(request: NextRequest) {
 
     if (signedUrlError || !signedUrlData?.signedUrl) {
       try {
-        await supabaseAdmin.rpc('refund_credit' as any, { p_user_id: userId } as any)
+        await supabaseAdmin.rpc('refund_credit' as any, { p_user_id: userId, p_amount: creditCost } as any)
       } catch (refundErr) {
         console.error('[generate-3d API] CRITICAL: Credit refund failed after signed URL error:', refundErr)
       }
@@ -184,7 +185,7 @@ export async function POST(request: NextRequest) {
     if (jobError) {
       // Refund credit since job creation failed
       try {
-        await supabaseAdmin.rpc('refund_credit' as any, { p_user_id: userId } as any)
+        await supabaseAdmin.rpc('refund_credit' as any, { p_user_id: userId, p_amount: creditCost } as any)
       } catch (refundErr) {
         console.error('[generate-3d API] CRITICAL: Credit refund failed after job creation error:', refundErr)
       }
