@@ -38,9 +38,16 @@ export async function POST(req: NextRequest) {
   const failed = results.filter((r) => r.status === 'rejected').length
   const sent = results.length - failed
 
+  const errors: string[] = []
   if (failed > 0) {
-    console.error(`[admin/beta-signups/resend-email] ${failed} email(s) failed to send`)
+    results.forEach((r, i) => {
+      if (r.status === 'rejected') {
+        const msg = r.reason instanceof Error ? r.reason.message : String(r.reason)
+        console.error(`[admin/beta-signups/resend-email] failed for signup[${i}]: ${msg}`)
+        errors.push(msg)
+      }
+    })
   }
 
-  return NextResponse.json({ success: true, sent, failed })
+  return NextResponse.json({ success: true, sent, failed, errors })
 }

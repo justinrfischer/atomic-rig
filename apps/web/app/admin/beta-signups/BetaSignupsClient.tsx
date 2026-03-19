@@ -78,8 +78,11 @@ export default function BetaSignupsClient({
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Failed')
+      const detail = data.failed > 0 && data.errors?.length
+        ? ` — error: ${data.errors[0]}`
+        : ''
       setSuccessMsg(
-        `Intro email resent to ${data.sent} signup${data.sent !== 1 ? 's' : ''}${data.failed > 0 ? ` (${data.failed} failed)` : ''}.`,
+        `Intro email resent to ${data.sent} signup${data.sent !== 1 ? 's' : ''}${data.failed > 0 ? ` (${data.failed} failed${detail})` : ''}.`,
       )
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Something went wrong')
@@ -180,6 +183,8 @@ export default function BetaSignupsClient({
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <input
+                id="beta-signups-search"
+                name="beta-signups-search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by name or email…"
