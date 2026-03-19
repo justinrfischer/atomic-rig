@@ -437,6 +437,9 @@ function BoneConnection({
     // Parent cylinder to parent bone
     parentBone.add(meshRef.current)
     
+    // Tag as helper geometry so GLB export can strip it
+    meshRef.current.userData = { isBoneHelper: true }
+    
     // Calculate child bone's position in parent bone's local space
     parentBone.updateMatrixWorld(true)
     childBone.updateMatrixWorld(true)

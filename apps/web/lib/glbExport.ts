@@ -38,6 +38,32 @@ export function getSkeletonGLTFScene(): THREE.Object3D | null {
 // Public API
 // ---------------------------------------------------------------------------
 
+/**
+ * Remove all helper/utility geometry from a cloned scene before export.
+ *
+ * Looks for Three.js objects tagged with any of:
+ *   userData.isBoneHelper       — bone-to-bone tube cylinders (BoneConnection)
+ *   userData.isBoneHandle       — joint placement spheres (BoneVisualizer)
+ *   userData.isSelectionOutline — selection highlight meshes (BitModel)
+ *
+ * Must operate on a *clone*, not the live scene.
+ */
+function stripHelperGeometry(root: THREE.Object3D): void {
+  const toRemove: THREE.Object3D[] = []
+  root.traverse((obj) => {
+    if (
+      obj.userData.isBoneHelper ||
+      obj.userData.isBoneHandle ||
+      obj.userData.isSelectionOutline
+    ) {
+      toRemove.push(obj)
+    }
+  })
+  for (const obj of toRemove) {
+    obj.removeFromParent()
+  }
+}
+
 export interface GLBExportOptions {
   /** Export target ID — e.g. 'vrchat-pc'. Looked up from EXPORT_TARGETS registry. */
   targetId: string
@@ -283,6 +309,9 @@ export async function exportAvatarGLB(
 
   // Clone the skeleton scene root so we don't mutate the live scene
   const skeletonClone = skeletonScene.clone(true)
+  // Remove helper/utility geometry (bone tubes, joint spheres, selection outlines)
+  // that are only needed for interactive editing and must not appear in the export.
+  stripHelperGeometry(skeletonClone)
   exportScene.add(skeletonClone)
 
   // Add bit meshes (cloned) parented under the skeleton clone

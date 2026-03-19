@@ -63,6 +63,31 @@ export default function BetaSignupsClient({
     }
   }
 
+  async function resendEmail(overrideIds?: string[]) {
+    const ids = overrideIds ?? [...selected]
+    if (!ids.length) return
+    setLoading(true)
+    setSuccessMsg('')
+    setErrorMsg('')
+
+    try {
+      const res = await fetch('/api/admin/beta-signups/resend-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Failed')
+      setSuccessMsg(
+        `Intro email resent to ${data.sent} signup${data.sent !== 1 ? 's' : ''}${data.failed > 0 ? ` (${data.failed} failed)` : ''}.`,
+      )
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   async function applyStatus(status: 'approved' | 'denied' | 'pending', overrideIds?: string[]) {
     const ids = overrideIds ?? [...selected]
     if (!ids.length) return
@@ -187,6 +212,13 @@ export default function BetaSignupsClient({
                 >
                   Reset
                 </button>
+                <button
+                  onClick={() => resendEmail()}
+                  disabled={loading}
+                  className="flex items-center gap-1.5 bg-blue-100 hover:bg-blue-200 disabled:opacity-50 text-blue-700 text-xs font-bold px-4 py-2 rounded-xl transition"
+                >
+                  ✉ Resend Intro
+                </button>
               </div>
             )}
           </div>
@@ -281,6 +313,14 @@ export default function BetaSignupsClient({
                             Deny
                           </button>
                         )}
+                        <button
+                          onClick={() => resendEmail([row.id])}
+                          disabled={loading}
+                          className="text-xs font-semibold text-blue-500 hover:text-blue-600 hover:bg-blue-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
+                          title="Resend intro email"
+                        >
+                          ✉
+                        </button>
                       </div>
                     </td>
                   </tr>

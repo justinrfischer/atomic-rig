@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { sendEmail } from '@/lib/emailClient'
+import { betaWaitlistEmail } from '@/lib/emailTemplates'
 
 function getSupabaseAdmin() {
   return createClient(
@@ -52,6 +54,12 @@ export async function POST(req: NextRequest) {
     console.error('[beta-signups] Supabase insert error:', error)
     return NextResponse.json({ error: 'Failed to save signup. Please try again.' }, { status: 500 })
   }
+
+  // Send waitlist confirmation email (fire-and-forget — don't block the response)
+  const { subject, html } = betaWaitlistEmail({ name })
+  sendEmail({ to: email, subject, html }).catch((err) =>
+    console.error('[beta-signups] Failed to send waitlist email:', err),
+  )
 
   return NextResponse.json({ success: true })
 }

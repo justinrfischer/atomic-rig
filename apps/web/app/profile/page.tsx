@@ -144,7 +144,7 @@ export default function ProfilePage() {
 
   // Avatar handlers
   const handleEditAvatar = (avatarId: string) => {
-    router.push(`/?avatarId=${avatarId}`);
+    router.push(`/editor?avatarId=${avatarId}`);
   };
 
   const handleDuplicateAvatar = async (avatarId: string) => {

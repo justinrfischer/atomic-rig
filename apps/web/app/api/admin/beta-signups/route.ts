@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdminAuth } from '@/lib/adminAuth'
 import { getSupabaseAdminAny as getSupabaseAdmin } from '@/lib/supabase'
+import { clerkClient } from '@clerk/nextjs/server'
+import { sendEmail } from '@/lib/emailClient'
+import { betaApprovedEmail } from '@/lib/emailTemplates'
 
 // GET /api/admin/beta-signups — paginated list
 export async function GET(req: NextRequest) {
@@ -51,5 +54,41 @@ export async function PATCH(req: NextRequest) {
     .in('id', ids)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  // When approving: send acceptance emails and grant pro tier in Clerk
+  if (status === 'approved') {
+    const { data: signups } = await supabase
+      .from('beta_signups')
+      .select('name, email')
+      .in('id', ids)
+
+    if (signups && signups.length > 0) {
+      const clerk = await clerkClient()
+
+      await Promise.allSettled(
+        signups.map(async ({ name, email }: { name: string; email: string }) => {
+          // 1. Send acceptance email
+          const { subject, html } = betaApprovedEmail({ name })
+          await sendEmail({ to: email, subject, html }).catch((err) =>
+            console.error(`[admin/beta-signups] Failed to send approval email to ${email}:`, err),
+          )
+
+          // 2. Grant pro tier if a Clerk account exists for this email
+          try {
+            const result = await clerk.users.getUserList({ emailAddress: [email] })
+            const user = result.data[0]
+            if (user) {
+              await clerk.users.updateUserMetadata(user.id, {
+                publicMetadata: { ...user.publicMetadata, tier: 'pro' },
+              })
+            }
+          } catch (err) {
+            console.error(`[admin/beta-signups] Failed to set pro tier for ${email}:`, err)
+          }
+        }),
+      )
+    }
+  }
+
   return NextResponse.json({ success: true, updated: ids.length })
 }

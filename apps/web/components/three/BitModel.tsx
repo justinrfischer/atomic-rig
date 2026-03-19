@@ -276,6 +276,9 @@ export default function BitModel({
           
           const outlineMesh = new Mesh(outlineGeometry, outlineMat)
           
+          // Tag as helper geometry so GLB export can strip it
+          outlineMesh.userData = { isSelectionOutline: true }
+          
           outlineMesh.position.copy(child.position)
           outlineMesh.rotation.copy(child.rotation)
           outlineMesh.scale.copy(child.scale)

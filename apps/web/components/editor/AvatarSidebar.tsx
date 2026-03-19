@@ -76,7 +76,7 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
       onClose();
       
       // Update URL with avatar ID
-      router.push(`/?avatarId=${avatarId}`);
+      router.push(`/editor?avatarId=${avatarId}`);
     } catch (error) {
       console.error('Failed to load avatar:', error);
       toast.error(`Failed to load avatar: ${error instanceof Error ? error.message : 'Unknown error'}`);
