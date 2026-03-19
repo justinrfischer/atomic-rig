@@ -17,7 +17,7 @@ const PLANS = [
       'VRChat GLB export (PC + Quest)',
       'Commercial use on purchased items',
       'Access to full marketplace',
-      '3 free generation credits / month',
+      '5 free generation credits / month',
     ],
     highlight: false,
     cta: 'Subscribe to Pro',

@@ -92,7 +92,7 @@ export default function CreditDisplay({ onCreditsChanged }: CreditDisplayProps) 
           ) : (
             <Sparkles className="w-3 h-3" />
           )}
-          Claim 3 Free Generations
+          Claim 5 Free Generations
         </button>
       )}
 

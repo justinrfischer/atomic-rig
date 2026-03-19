@@ -108,7 +108,7 @@ DECLARE
 BEGIN
   -- Atomic upsert: try to insert with free trial, or lock existing row
   INSERT INTO user_credits (user_id, remaining, total_purchased, free_trial_used)
-  VALUES (p_user_id, 3, 0, TRUE)
+  VALUES (p_user_id, 5, 0, TRUE)
   ON CONFLICT (user_id) DO NOTHING;
 
   -- If insert succeeded, we're done
@@ -128,7 +128,7 @@ BEGIN
 
   -- Grant trial atomically
   UPDATE user_credits
-  SET remaining = remaining + 3, free_trial_used = TRUE
+  SET remaining = remaining + 5, free_trial_used = TRUE
   WHERE user_id = p_user_id AND free_trial_used = FALSE
   RETURNING remaining INTO v_remaining;
 

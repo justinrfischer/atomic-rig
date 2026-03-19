@@ -55,7 +55,7 @@ export type QualityPreset = keyof typeof QUALITY_CREDIT_COSTS
 export const RATE_LIMITS = {
   MAX_CONCURRENT_JOBS: 5,
   MAX_DAILY_GENERATIONS: 50,
-  FREE_TRIAL_CREDITS: 3,
+  FREE_TRIAL_CREDITS: 5,
 } as const
 
 /**

@@ -3,7 +3,7 @@
  *
  * POST /api/onboarding/claim
  *
- * Grants a 30-day Pro trial and 25 Image-to-3D credits to a new VIP user.
+ * Grants a 30-day Pro trial and 5 Image-to-3D credits to a new VIP user.
  * Idempotent — returns 409 if the user has already claimed.
  *
  * Success 200: { success: true, creditsGranted: 25, trialDays: 30 }
@@ -15,7 +15,7 @@ import { auth, clerkClient } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import { getSupabaseAdminAny } from '@/lib/supabase'
 
-const TRIAL_CREDITS = 25
+const TRIAL_CREDITS = 5
 const TRIAL_DAYS = 30
 
 export async function POST() {

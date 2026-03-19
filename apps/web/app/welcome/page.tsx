@@ -5,7 +5,7 @@ import WelcomeClaim from './WelcomeClaim'
 
 export const metadata: Metadata = {
   title: 'Welcome to Atomic Rig 🤖 — VIP Early Access',
-  description: 'You\'re on the list! Claim your free 30-day Pro trial and 25 Image-to-3D credits.',
+  description: 'You\'re on the list! Claim your free 30-day Pro trial and 5 Image-to-3D credits.',
 }
 
 export default async function WelcomePage() {
@@ -84,7 +84,7 @@ export default async function WelcomePage() {
               <h2 className="text-2xl font-black text-slate-900 mb-2">You&apos;re on the list</h2>
               <p className="text-slate-500 max-w-md mx-auto">
                 We&apos;ve reserved a <strong className="text-slate-800">30-day Pro trial</strong> and{' '}
-                <strong className="text-slate-800">25 Image-to-3D credits</strong> just for you.
+                <strong className="text-slate-800">5 Image-to-3D credits</strong> just for you.
                 No credit card. No catch. Just robots.
               </p>
             </div>
@@ -92,7 +92,7 @@ export default async function WelcomePage() {
             {/* Pro badge row */}
             <div className="flex items-center justify-center gap-6 mb-8 flex-wrap">
               <OfferBadge emoji="⭐" label="30-day Pro trial" />
-              <OfferBadge emoji="✨" label="25 AI credits" />
+              <OfferBadge emoji="✨" label="5 AI credits" />
               <OfferBadge emoji="🚀" label="Platform-ready GLB export" />
             </div>
 
