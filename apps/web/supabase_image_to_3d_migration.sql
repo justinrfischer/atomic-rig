@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS user_credits (
 
 ALTER TABLE user_credits ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can read own credits" ON user_credits;
 CREATE POLICY "Users can read own credits"
   ON user_credits FOR SELECT
   USING (user_id = current_setting('request.jwt.claims', true)::json->>'sub');
@@ -43,14 +44,15 @@ CREATE TABLE IF NOT EXISTS image_to_3d_jobs (
   completed_at TIMESTAMPTZ
 );
 
-CREATE INDEX idx_image_to_3d_user_jobs
+CREATE INDEX IF NOT EXISTS idx_image_to_3d_user_jobs
   ON image_to_3d_jobs (user_id, created_at DESC);
 
-CREATE INDEX idx_image_to_3d_status
+CREATE INDEX IF NOT EXISTS idx_image_to_3d_status
   ON image_to_3d_jobs (status, created_at);
 
 ALTER TABLE image_to_3d_jobs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can read own jobs" ON image_to_3d_jobs;
 CREATE POLICY "Users can read own jobs"
   ON image_to_3d_jobs FOR SELECT
   USING (user_id = current_setting('request.jwt.claims', true)::json->>'sub');
@@ -68,31 +70,35 @@ CREATE TABLE IF NOT EXISTS credit_purchases (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_credit_purchases_user
+CREATE INDEX IF NOT EXISTS idx_credit_purchases_user
   ON credit_purchases (user_id, created_at DESC);
 
-CREATE INDEX idx_credit_purchases_stripe_session
+CREATE INDEX IF NOT EXISTS idx_credit_purchases_stripe_session
   ON credit_purchases (stripe_session_id);
 
 ALTER TABLE credit_purchases ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can read own purchases" ON credit_purchases;
 CREATE POLICY "Users can read own purchases"
   ON credit_purchases FOR SELECT
   USING (user_id = current_setting('request.jwt.claims', true)::json->>'sub');
 
 -- 4. Atomic credit deduction function (prevents race conditions)
-CREATE OR REPLACE FUNCTION deduct_credit(p_user_id TEXT)
+-- Accepts p_amount so different quality presets consume different credits.
+-- Defaults to 1 so existing callers without p_amount still work.
+CREATE OR REPLACE FUNCTION deduct_credit(p_user_id TEXT, p_amount INTEGER DEFAULT 1)
 RETURNS JSONB AS $$
 DECLARE
   v_remaining INTEGER;
 BEGIN
   UPDATE user_credits
-  SET remaining = remaining - 1
-  WHERE user_id = p_user_id AND remaining > 0
+  SET remaining = remaining - p_amount
+  WHERE user_id = p_user_id AND remaining >= p_amount
   RETURNING remaining INTO v_remaining;
 
   IF NOT FOUND THEN
-    RETURN jsonb_build_object('success', false, 'remaining', 0);
+    SELECT remaining INTO v_remaining FROM user_credits WHERE user_id = p_user_id;
+    RETURN jsonb_build_object('success', false, 'remaining', COALESCE(v_remaining, 0));
   END IF;
 
   RETURN jsonb_build_object('success', true, 'remaining', v_remaining);
@@ -113,7 +119,7 @@ BEGIN
 
   -- If insert succeeded, we're done
   IF FOUND THEN
-    RETURN jsonb_build_object('success', true, 'credits_granted', 3);
+    RETURN jsonb_build_object('success', true, 'credits_granted', 5);
   END IF;
 
   -- Row exists — lock it FOR UPDATE to prevent race condition
@@ -137,7 +143,7 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'credits_granted', 0, 'reason', 'trial_already_used');
   END IF;
 
-  RETURN jsonb_build_object('success', true, 'credits_granted', 3);
+  RETURN jsonb_build_object('success', true, 'credits_granted', 5);
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
@@ -160,7 +166,9 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- 7. Refund credit on failed generation (requires valid failed job)
-CREATE OR REPLACE FUNCTION refund_credit(p_user_id TEXT, p_job_id UUID DEFAULT NULL)
+-- Accepts p_amount to refund the same amount that was deducted.
+-- Defaults to 1 to match the fast preset cost.
+CREATE OR REPLACE FUNCTION refund_credit(p_user_id TEXT, p_job_id UUID DEFAULT NULL, p_amount INTEGER DEFAULT 1)
 RETURNS JSONB AS $$
 DECLARE
   v_remaining INTEGER;
@@ -192,7 +200,7 @@ BEGIN
   END IF;
 
   UPDATE user_credits
-  SET remaining = remaining + 1
+  SET remaining = remaining + p_amount
   WHERE user_id = p_user_id
   RETURNING remaining INTO v_remaining;
 

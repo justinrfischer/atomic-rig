@@ -11,6 +11,12 @@
 -- that omit the parameter continue to work unchanged.
 -- ============================================================
 
+-- Drop the old single-param overloads if they exist (created by the
+-- initial base migration before tiered credits were introduced).
+-- Safe to run multiple times — IF EXISTS prevents errors.
+DROP FUNCTION IF EXISTS deduct_credit(TEXT);
+DROP FUNCTION IF EXISTS refund_credit(TEXT, UUID);
+
 -- Updated atomic credit deduction: deducts p_amount in one operation
 -- and guards that remaining >= p_amount (prevents negative balances).
 CREATE OR REPLACE FUNCTION deduct_credit(p_user_id TEXT, p_amount INTEGER DEFAULT 1)
