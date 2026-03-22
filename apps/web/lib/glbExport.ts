@@ -15,10 +15,15 @@ import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { BitInstance } from './avatarStore'
 import { getBoneObject, getBoneObjects, getActiveSkeleton } from './skeleton'
-import { applyFormatters, type ExportComponent } from './exportFormatter'
+import { applyFormatters, type ExportComponent, type FormatterContext, type FormatterMeta } from './exportFormatter'
 import { getExportTarget } from './exportTargets/index'
 import type { ValidationIssue } from './validators/vrchat'
 import { applyPose, restoreSnapshot, type PoseId, type BoneSnapshot } from './skeletonPoser'
+import { mergeProcessingOptions, type ExportProcessingOptions } from './exportProcessingOptions'
+import { applySkeletonPatches } from './skeletonPatcher'
+import { meshCombiner } from './formatters/meshCombiner'
+import { decimateMeshes, initMeshopt } from './formatters/meshDecimator'
+import { buildTextureAtlas } from './formatters/textureAtlas'
 
 // ---------------------------------------------------------------------------
 // Skeleton scene registry — set by Skeleton.tsx after GLTF loads
@@ -64,6 +69,24 @@ function stripHelperGeometry(root: THREE.Object3D): void {
   }
 }
 
+/**
+ * Remove bit groups (tagged with userData.instanceId) from a cloned skeleton
+ * scene.  Bit geometry must NOT come through the skeleton clone — it must come
+ * exclusively from the formatter pipeline so that combining / decimation / atlas
+ * settings are actually applied.
+ */
+function stripBitGroups(root: THREE.Object3D): void {
+  const toRemove: THREE.Object3D[] = []
+  root.traverse((obj) => {
+    if (obj.userData?.instanceId) {
+      toRemove.push(obj)
+    }
+  })
+  for (const obj of toRemove) {
+    obj.removeFromParent()
+  }
+}
+
 export interface GLBExportOptions {
   /** Export target ID — e.g. 'vrchat-pc'. Looked up from EXPORT_TARGETS registry. */
   targetId: string
@@ -74,6 +97,17 @@ export interface GLBExportOptions {
    * use the export target's `recommendedPose` field to pick the right default.
    */
   poseId?: PoseId
+  /**
+   * When true, runs the formatter pipeline step-by-step and returns a preview
+   * scene for each named stage (meshCombiner, decimation, atlas, rigidSkin).
+   * Useful for the Export Quality Debug panel to visualise intermediate stages.
+   */
+  captureSteps?: boolean
+  /**
+   * User-specified processing overrides. Merged with target.defaultProcessing
+   * before the pipeline runs. Omit to use the target's preset defaults.
+   */
+  processing?: Partial<ExportProcessingOptions>
 }
 
 export interface GLBExportResult {
@@ -83,6 +117,101 @@ export interface GLBExportResult {
   /** Non-blocking notes (performance warnings, etc.) */
   warnings: ValidationIssue[]
   blob?: Blob
+  /** Pipeline step preview scenes. Only populated when options.captureSteps is true. */
+  steps?: PipelineStepResult[]
+}
+
+/**
+ * A single stage in the formatter pipeline, captured as a directly-renderable
+ * Three.js scene (no GLTF round-trip).  Returned by exportAvatarGLB when
+ * options.captureSteps is true.
+ */
+export interface PipelineStepResult {
+  /** Human-readable label for the step selector UI */
+  label: string
+  /** Formatter name key (e.g. 'raw', 'meshCombiner', 'decimateMeshes') */
+  formatterName: string
+  /** Directly renderable Three.js scene — bit meshes at correct world positions */
+  scene: THREE.Group
+  /** Triangle count at this stage */
+  triCount: number
+  /** Mesh count at this stage (excluding skeleton carrier) */
+  meshCount: number
+}
+
+// ---------------------------------------------------------------------------
+// Pipeline step capture helpers
+// ---------------------------------------------------------------------------
+
+/** Formatter names at which to capture a snapshot for the step preview */
+const STEP_CAPTURE_POINTS = new Set([
+  'meshCombiner',
+  'decimateMeshes',
+  'buildTextureAtlas',
+  'rigidSkinParentedMeshes',
+])
+
+const STEP_LABELS: Record<string, string> = {
+  raw: 'Raw (scene)',
+  meshCombiner: 'Mesh Combiner',
+  decimateMeshes: 'Decimation',
+  buildTextureAtlas: 'Texture Atlas',
+  rigidSkinParentedMeshes: 'Rigid Skinning',
+}
+
+/**
+ * Build a directly-renderable Three.js preview scene for one pipeline snapshot.
+ *
+ * For meshes that are still live (have a parent in the scene), their world-space
+ * transform is baked so they appear at the correct position.  For
+ * formatter-generated meshes (no parent), they are added at their own local
+ * coordinates — combined/decimated meshes already have world-space vertices.
+ */
+function assembleStepPreviewScene(
+  label: string,
+  formatterName: string,
+  components: ExportComponent[],
+  skeletonRef: THREE.Object3D
+): PipelineStepResult {
+  const root = new THREE.Group()
+  root.name = `step_${formatterName}`
+  root.add(skeletonRef.clone(true))
+
+  let triCount = 0
+  let meshCount = 0
+
+  for (const comp of components) {
+    if (comp.id === 'skeleton') continue
+
+    const mesh = comp.mesh.clone()
+    const geo = mesh.geometry
+    if (geo) {
+      triCount += geo.index
+        ? geo.index.count / 3
+        : (geo.attributes.position?.count ?? 0) / 3
+    }
+    meshCount++
+
+    if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+      // Skinned mesh: add at root; skeleton rebinding is not performed here
+      // but the geometry is still visible for inspection.
+      root.add(mesh)
+    } else if (comp.mesh.parent !== null) {
+      // Live scene mesh — bake world-space transform so it appears correctly
+      // regardless of the Armature's 0.01 scale.
+      comp.mesh.updateWorldMatrix(true, false)
+      mesh.matrixAutoUpdate = false
+      mesh.matrix.copy(comp.mesh.matrixWorld)
+      mesh.matrixWorld.copy(comp.mesh.matrixWorld)
+      root.add(mesh)
+    } else {
+      // Formatter-generated mesh (no parent in scene) — add as-is;
+      // combined/decimated meshes carry world-space vertices already.
+      root.add(mesh)
+    }
+  }
+
+  return { label, formatterName, scene: root, triCount: Math.floor(triCount), meshCount }
 }
 
 // ---------------------------------------------------------------------------
@@ -118,6 +247,16 @@ export async function exportAvatarGLB(
       warnings: [],
       errors: [sysErr(`Unknown export target: "${targetId}". Available targets: vrchat-pc, vrchat-quest, generic.`)],
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // Resolve processing options (target defaults + user overrides)
+  // -------------------------------------------------------------------------
+  const resolvedProcessing = mergeProcessingOptions(target.defaultProcessing, options.processing)
+
+  // Pre-load wasm if decimation is active — avoids blocking mid-pipeline
+  if (resolvedProcessing.decimation.enabled) {
+    await initMeshopt()
   }
 
   // -------------------------------------------------------------------------
@@ -157,40 +296,52 @@ export async function exportAvatarGLB(
 
   try {
   // -------------------------------------------------------------------------
-  // Find or synthesise the SkinnedMesh that carries the shared skeleton.
+  // Clone skeleton scene early — before synthesising the carrier SkinnedMesh.
   //
-  // mixamo_skel.glb is a bone-only armature — it has no SkinnedMesh renderer.
-  // We build one synthetically from the bone objects registered by Skeleton.tsx
-  // so the formatter pipeline (rigidSkinParentedMeshes) has a THREE.Skeleton to
-  // bind bit meshes to.
+  // Building the skeleton carrier from CLONED bones (not live-scene bones)
+  // ensures that the SkinnedMesh joint references point to nodes that are
+  // actually present in the export scene, so GLTFExporter writes correct
+  // joint indices.
+  // -------------------------------------------------------------------------
+  const skeletonClone = skeletonScene.clone(true)
+  stripHelperGeometry(skeletonClone)
+  // Remove bit groups so formatter output is the only source of bit geometry.
+  // (Bits are parented to live bone objects which are inside skeletonScene,
+  //  so skeletonScene.clone(true) would otherwise include every unprocessed bit.)
+  stripBitGroups(skeletonClone)
+
+  // Build a name→node map from the cloned scene for bone lookup.
+  const clonedBoneMap = new Map<string, THREE.Object3D>()
+  skeletonClone.traverse((obj) => { clonedBoneMap.set(obj.name, obj) })
+
+  // Apply target-specific structural patches (e.g. reparent Neck/Shoulders to
+  // the correct Chest bone for VRChat) BEFORE the validator runs so the
+  // hierarchy is correct when validation checks parent relationships.
+  if (target.patches?.length) {
+    applySkeletonPatches(clonedBoneMap, target.patches)
+    console.log(`[glbExport] Applied ${target.patches.length} skeleton patch(es) for target "${targetId}".`)
+  }
+
+  // -------------------------------------------------------------------------
+  // Synthesise the SkinnedMesh skeleton carrier from cloned bone nodes.
   // -------------------------------------------------------------------------
   let foundMesh: THREE.SkinnedMesh | null = null
 
-  // First, check if the scene already contains a SkinnedMesh (future-proof)
-  skeletonScene.traverse((obj) => {
+  // Check if the cloned scene already carries a SkinnedMesh (future-proof).
+  skeletonClone.traverse((obj) => {
     if (!foundMesh && (obj as THREE.SkinnedMesh).isSkinnedMesh) {
       foundMesh = obj as THREE.SkinnedMesh
     }
   })
 
   if (!foundMesh) {
-    // Synthesise a SkinnedMesh from the live bone objects map.
-    // Collect THREE.Bone instances in the order they appear in skeletonData.boneNames
-    // so the bone index mapping is stable.
-    const boneObjectsMap = getBoneObjects()
-    const bones: THREE.Bone[] = []
-
+    const clonedBones: THREE.Bone[] = []
     for (const boneName of skeletonData.boneNames) {
-      const obj = boneObjectsMap.get(boneName)
-      if (obj) {
-        // Cast to Bone — Object3Ds from the armature have the same matrix API
-        // THREE.Skeleton only needs updateMatrixWorld / matrixWorld, which
-        // Object3D fully implements.
-        bones.push(obj as unknown as THREE.Bone)
-      }
+      const b = clonedBoneMap.get(boneName)
+      if (b) clonedBones.push(b as unknown as THREE.Bone)
     }
 
-    if (bones.length === 0) {
+    if (clonedBones.length === 0) {
       return {
         success: false,
         warnings: [],
@@ -198,25 +349,21 @@ export async function exportAvatarGLB(
       }
     }
 
-    // Compute bind-pose inverse matrices from current world matrices
-    bones.forEach((b) => b.updateMatrixWorld(true))
-    const boneInverses = bones.map((b) => {
+    clonedBones.forEach((b) => b.updateMatrixWorld(true))
+    const boneInverses = clonedBones.map((b) => {
       const inv = new THREE.Matrix4()
       inv.copy(b.matrixWorld).invert()
       return inv
     })
 
-    const skeleton = new THREE.Skeleton(bones, boneInverses)
-
-    // Empty geometry — this SkinnedMesh is a skeleton carrier, not a renderer.
-    // The actual visible mesh comes from the bone-only armature in the scene.
+    const skeleton = new THREE.Skeleton(clonedBones, boneInverses)
     const carrierGeo = new THREE.BufferGeometry()
     const carrierMat = new THREE.MeshBasicMaterial({ visible: false })
     foundMesh = new THREE.SkinnedMesh(carrierGeo, carrierMat)
     foundMesh.name = 'SkeletonCarrier'
     foundMesh.bind(skeleton, new THREE.Matrix4())
 
-    console.log(`[glbExport] Synthesised skeleton carrier with ${bones.length} bones.`)
+    console.log(`[glbExport] Synthesised skeleton carrier with ${clonedBones.length} cloned bones.`)
   }
 
   // -------------------------------------------------------------------------
@@ -232,58 +379,173 @@ export async function exportAvatarGLB(
     originalName: foundMesh.name || 'Skeleton',
   })
 
-  // Placed bit components — find the first Mesh in each bit's bone subtree
+  // Placed bit components
+  //
+  // TransformableBit sets userData.instanceId on the <group> element, NOT on
+  // the child meshes inside the loaded GLB.  Searching for isMesh+instanceId
+  // therefore never matches.  We find the group by instanceId, then collect
+  // every static Mesh inside it as a separate ExportComponent so the formatter
+  // pipeline sees all geometry.
   for (const bit of placedBits) {
     const boneObj = getBoneObject(bit.jointId)
     if (!boneObj) continue
 
-    let bitMesh: THREE.Mesh | null = null
-
-    // The bit group is parented to the boneObj; find the first Mesh child
+    // Find the root group tagged with this bit's instanceId.
+    // TransformableBit sets userData.instanceId on the <group> element, so it's
+    // on a THREE.Group, not on any child Mesh.
+    // Use an array to avoid TypeScript narrowing issues with callback assignments.
+    const bitGroupArr: THREE.Object3D[] = []
     boneObj.traverse((child) => {
-      if (!bitMesh && (child as THREE.Mesh).isMesh && child.userData?.instanceId === bit.id) {
-        bitMesh = child as THREE.Mesh
+      if (bitGroupArr.length === 0 && child.userData?.instanceId === bit.id) {
+        bitGroupArr.push(child)
       }
     })
 
-    // Fallback: search parent scene for object tagged with this instanceId
-    if (!bitMesh) {
+    if (bitGroupArr.length === 0) {
+      // Wider fallback: search the whole scene
       skeletonScene.parent?.traverse((child) => {
-        if (!bitMesh && (child as THREE.Mesh).isMesh && child.userData?.instanceId === bit.id) {
-          bitMesh = child as THREE.Mesh
+        if (bitGroupArr.length === 0 && child.userData?.instanceId === bit.id) {
+          bitGroupArr.push(child)
         }
       })
     }
 
-    if (bitMesh) {
-      components.push({
-        id: bit.id,
-        boneName: bit.jointId,
-        mesh: bitMesh,
-        originalName: (bitMesh as THREE.Mesh).name || `bit_${bit.bitId}`,
-      })
+    if (bitGroupArr.length === 0) {
+      console.warn(`[glbExport] Could not find bit group for instance "${bit.id}" (bitId: ${bit.bitId}, joint: ${bit.jointId}) — this bit will be missing from the export.`)
+      continue
     }
+    const bitGroup = bitGroupArr[0]
+
+    // Reassign to const so TypeScript control-flow analysis tracks the non-null type.
+    const resolvedBitGroup = bitGroup
+
+    // Collect all static meshes within the bit group.
+    // Multi-mesh bits (e.g. separate visor + frame meshes) get one component each.
+    let subIdx = 0
+    resolvedBitGroup.traverse((child) => {
+      const m = child as THREE.Mesh
+      if (m.isMesh && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh) {
+        components.push({
+          id: subIdx === 0 ? bit.id : `${bit.id}_m${subIdx}`,
+          boneName: bit.jointId,
+          mesh: m,
+          originalName: m.name || `bit_${bit.bitId}`,
+        })
+        subIdx++
+      }
+    })
+    console.log(`[glbExport] Bit "${bit.bitId}" (joint: ${bit.jointId}): found ${subIdx} mesh(es)`)
   }
 
   // -------------------------------------------------------------------------
   // Run formatter pipeline
+  //
+  // The three batch formatters (meshCombiner, decimateMeshes, buildTextureAtlas)
+  // are injected right before rigidSkinParentedMeshes in the pipeline so that:
+  //   1. Meshes are combined while still static (no double-transform risk)
+  //   2. Decimation runs on already-combined meshes (fewer meshes = faster)
+  //   3. UV remapping happens after decimation (fewer tris = less UV waste)
+  //   4. rigidSkinParentedMeshes wraps the final geometry in SkinnedMesh + bind
   // -------------------------------------------------------------------------
-  const { components: formatted, meta } = applyFormatters(
-    components,
-    target.formatters,
-    {
-      target: {
-        id: target.id,
-        label: target.label,
-        limits: target.limits,
-      },
-      avatarName,
-      skeletonData,
+  const rigidSkinIdx = target.formatters.findIndex((f) => f.name === 'rigidSkinParentedMeshes')
+  let extendedFormatters = target.formatters.filter((f) => f.name !== 'flattenStaticMeshes')
+
+  if (rigidSkinIdx >= 0) {
+    // Inject batch formatters immediately before rigidSkinParentedMeshes
+    const skinIdx = extendedFormatters.findIndex((f) => f.name === 'rigidSkinParentedMeshes')
+    extendedFormatters = [
+      ...extendedFormatters.slice(0, skinIdx),
+      meshCombiner,
+      decimateMeshes,
+      buildTextureAtlas,
+      ...extendedFormatters.slice(skinIdx),
+    ]
+  } else {
+    // Target has no rigidSkin (parented/generic) — append batch formatters at end
+    extendedFormatters = [...extendedFormatters, meshCombiner, decimateMeshes, buildTextureAtlas]
+  }
+
+  const contextBase: Omit<FormatterContext, 'allComponents' | 'meta'> = {
+    target: {
+      id: target.id,
+      label: target.label,
+      limits: target.limits,
+    },
+    avatarName,
+    skeletonData,
+    processing: resolvedProcessing,
+  }
+
+  // When captureSteps is requested, run the pipeline step-by-step so we can
+  // snapshot ExportComponent[] after each named formatter stage.  Otherwise
+  // use the standard applyFormatters batch runner.
+  type PipelineSnapshot = { formatterName: string; components: ExportComponent[] }
+  const pipelineSnapshots: PipelineSnapshot[] = []
+
+  let formatted: ExportComponent[]
+  let meta: FormatterMeta
+
+  if (options.captureSteps) {
+    // Capture the initial "raw" state before any formatters run.
+    pipelineSnapshots.push({ formatterName: 'raw', components: [...components] })
+
+    const captureMeta: FormatterMeta = {
+      estimatedTriangles: 0,
+      estimatedBones: 0,
+      skinnedMeshCount: 0,
+      staticMeshCount: 0,
+      materialCount: 0,
+      warnings: [],
     }
-  )
+    let current = [...components]
+    for (const formatter of extendedFormatters) {
+      const ctx: FormatterContext = { ...contextBase, allComponents: current, meta: captureMeta }
+      if (formatter.applyAll) {
+        current = formatter.applyAll(current, ctx)
+      } else {
+        current = current.map((comp) => formatter.apply(comp, ctx))
+      }
+      if (STEP_CAPTURE_POINTS.has(formatter.name)) {
+        pipelineSnapshots.push({ formatterName: formatter.name, components: [...current] })
+      }
+    }
+    formatted = current
+    meta = captureMeta
+  } else {
+    const result = applyFormatters(components, extendedFormatters, contextBase)
+    formatted = result.components
+    meta = result.meta
+  }
 
   // Carry over any warnings generated during formatting
   const formatterWarnings = [...meta.warnings]
+
+  console.log(`[glbExport] Pipeline complete: ${formatted.length} components (${formatted.filter(c => c.id !== 'skeleton').length} bits). Warnings: ${meta.warnings.length}`)
+
+  // -------------------------------------------------------------------------
+  // Second-pass patch application — belt-and-suspenders
+  //
+  // Patches were already applied to clonedBoneMap before synthesis.  Apply
+  // them once more on the FINAL formatted carrier's skeleton.bones so the
+  // validator is guaranteed to see corrected parent relationships even if a
+  // formatter step recreated or reordered bone references.
+  // -------------------------------------------------------------------------
+  const autoPatchWarnings: string[] = []
+  if (target.patches?.length) {
+    const skeletonComp = formatted.find((c) => c.id === 'skeleton')
+    const sm = skeletonComp?.mesh as THREE.SkinnedMesh | undefined
+    if (sm?.isSkinnedMesh && sm.skeleton) {
+      const finalBoneMap = new Map<string, THREE.Object3D>()
+      sm.skeleton.bones.forEach((b) => finalBoneMap.set(b.name, b))
+      const changed = applySkeletonPatches(finalBoneMap, target.patches)
+      if (changed > 0) {
+        console.log(`[glbExport] Second-pass: auto-corrected ${changed} bone hierarchy issue(s) for target "${targetId}".`)
+        autoPatchWarnings.push(
+          `${changed} bone hierarchy issue(s) were automatically corrected for "${targetId}" compatibility (Neck/Shoulder parent reparenting). The download is fully valid.`
+        )
+      }
+    }
+  }
 
   // -------------------------------------------------------------------------
   // Run validator
@@ -295,6 +557,7 @@ export async function exportAvatarGLB(
       success: false,
       warnings: [
         ...formatterWarnings.map(sysWarn),
+        ...autoPatchWarnings.map(sysWarn),
         ...validation.warnings,
       ],
       errors: validation.errors,
@@ -302,27 +565,51 @@ export async function exportAvatarGLB(
   }
 
   // -------------------------------------------------------------------------
+  // Build pipeline step preview scenes (when captureSteps requested)
+  //
+  // This MUST be done before the assembly loop below, because that loop calls
+  // targetBone.add(clonedMesh) which mutates skeletonClone's bone children.
+  // assembleStepPreviewScene clones skeletonClone, so a clean copy is needed.
+  // -------------------------------------------------------------------------
+  const steps: PipelineStepResult[] | undefined = options.captureSteps
+    ? pipelineSnapshots.map((snap) =>
+        assembleStepPreviewScene(
+          STEP_LABELS[snap.formatterName] ?? snap.formatterName,
+          snap.formatterName,
+          snap.components,
+          skeletonClone  // clean at this point — bit meshes added after this block
+        )
+      )
+    : undefined
+
+  // -------------------------------------------------------------------------
   // Assemble export scene
   // -------------------------------------------------------------------------
   const exportScene = new THREE.Group()
   exportScene.name = sanitizeFilename(avatarName)
 
-  // Clone the skeleton scene root so we don't mutate the live scene
-  const skeletonClone = skeletonScene.clone(true)
-  // Remove helper/utility geometry (bone tubes, joint spheres, selection outlines)
-  // that are only needed for interactive editing and must not appear in the export.
-  stripHelperGeometry(skeletonClone)
+  // The skeleton clone is already stripped of helper geometry and bit groups.
   exportScene.add(skeletonClone)
 
-  // Add bit meshes (cloned) parented under the skeleton clone
+  // Ensure bone world matrices in the export scene are computed before we use
+  // them to calculate bone-local transforms for static bit meshes below.
+  exportScene.updateMatrixWorld(true)
+
+  // Add bit meshes from the formatter output.
   for (const comp of formatted) {
     if (comp.id === 'skeleton') continue
 
     const clonedMesh = comp.mesh.clone()
     clonedMesh.name = comp.originalName
 
-    // Try to parent to the correct bone in the cloned skeleton
-    if (comp.boneName) {
+    // SkinnedMeshes must sit at scene root — their skinIndex / skinWeight
+    // attributes and boneInverse matrices already encode bone attachment.
+    // Parenting a SkinnedMesh to one of its own bones would double-apply
+    // that bone's transform and corrupt vertex positions.
+    if ((clonedMesh as THREE.SkinnedMesh).isSkinnedMesh) {
+      exportScene.add(clonedMesh)
+    } else if (comp.boneName) {
+      // Static mesh — parent to its bone in the cloned skeleton.
       let targetBone: THREE.Object3D | null = null
       skeletonClone.traverse((obj) => {
         if (!targetBone && obj.name === comp.boneName) {
@@ -330,6 +617,21 @@ export async function exportAvatarGLB(
         }
       })
       if (targetBone) {
+        // Bake world-space transform into bone-local coordinates.
+        //
+        // Works correctly for all three mesh provenance cases:
+        //   live scene mesh  — updateWorldMatrix traverses parent chain
+        //   decimated proxy  — matrixAutoUpdate=false, matrix==matrixWorld explicitly set
+        //   atlas-cloned mesh — same proxy pattern (atlas now mirrors decimator)
+        // The old `parent !== null` guard broke the atlas case because the atlas
+        // clones detach the mesh from its parent while preserving matrixWorld.
+        comp.mesh.updateWorldMatrix(true, false)
+        const boneWorldInv = new THREE.Matrix4()
+          .copy((targetBone as THREE.Object3D).matrixWorld)
+          .invert()
+        boneWorldInv
+          .multiply(comp.mesh.matrixWorld)
+          .decompose(clonedMesh.position, clonedMesh.quaternion, clonedMesh.scale)
         ;(targetBone as THREE.Object3D).add(clonedMesh)
       } else {
         exportScene.add(clonedMesh)
@@ -379,10 +681,12 @@ export async function exportAvatarGLB(
       success: true,
       warnings: [
         ...formatterWarnings.map(sysWarn),
+        ...autoPatchWarnings.map(sysWarn),
         ...validation.warnings,
       ],
       errors: [],
       blob,
+      steps,
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

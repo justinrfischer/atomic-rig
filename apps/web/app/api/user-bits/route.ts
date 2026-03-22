@@ -79,7 +79,7 @@ export async function GET() {
         const { bucket, path } = resolveStoragePath(row.model_path, 'user-uploads')
         const { data: modelUrl } = await supabaseAdmin.storage
           .from(bucket)
-          .createSignedUrl(path, 3600)
+          .createSignedUrl(path, 604800) // 7 days
         modelSignedUrl = modelUrl?.signedUrl || null
       }
 
@@ -88,7 +88,7 @@ export async function GET() {
         const { bucket, path } = resolveStoragePath(row.thumbnail_path, 'thumbnails')
         const { data: thumbUrl } = await supabaseAdmin.storage
           .from(bucket)
-          .createSignedUrl(path, 3600)
+          .createSignedUrl(path, 604800) // 7 days
         thumbnailUrl = thumbUrl?.signedUrl || null
       }
 

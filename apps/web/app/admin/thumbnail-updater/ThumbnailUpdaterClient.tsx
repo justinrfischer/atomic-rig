@@ -14,8 +14,10 @@ interface QueueItem {
   type: ItemType
   id: string
   name: string
-  modelPath: string           // resolved model URL to render
+  modelPath: string           // resolved model URL to render (empty string for collection items)
   defaultMaterial?: MaterialChannels  // applied to all meshes during thumbnail render
+  /** For 'collection' items — full bit data for 3D render; falls back to mosaic if jointId absent */
+  bits?: Array<{ bitId: string; jointId?: string; transform?: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] } }>
 }
 
 interface CollectionRow {
@@ -23,6 +25,9 @@ interface CollectionRow {
   name: string
   bitCount: number
   firstBitId?: string | null
+  bitIds?: string[]
+  /** Full bit instance data — present when the API is at the latest version */
+  bits?: Array<{ bitId: string; jointId: string; transform: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] } }>
 }
 
 interface ThumbnailResult extends QueueItem {
@@ -85,24 +90,25 @@ export default function ThumbnailUpdaterClient() {
             defaultMaterial: b.defaultMaterial ?? getCategoryDefaultMaterial(b.category),
           }))
 
-        // 4. Collections — use first bit's modelPath as representative render
+        // 4. Collections — use bit IDs to build the mosaic thumbnail
         const colRes = await fetch('/api/bit-collections')
         let collectionItems: QueueItem[] = []
         if (colRes.ok) {
           const { collections }: { collections: CollectionRow[] } = await colRes.json()
-          const allBits = getAllBits() // cache is now warm with user bits
 
           for (const col of collections) {
-            const firstBitId = col.firstBitId
-            if (!firstBitId) continue
-            const bit = allBits.find(b => b.id === firstBitId)
-            if (!bit?.modelPath) continue
+            const ids = col.bitIds?.length
+              ? col.bitIds
+              : col.firstBitId ? [col.firstBitId] : []
+            if (ids.length === 0) continue
             collectionItems.push({
               type: 'collection' as const,
               id: col.id,
               name: col.name,
-              modelPath: bit.modelPath,
-              defaultMaterial: bit.defaultMaterial ?? getCategoryDefaultMaterial(bit.category),
+              modelPath: '',
+              // Use full bit data (jointId + transform) when available — enables 3D render.
+              // Fall back to bitId-only array for older API responses.
+              bits: col.bits?.length ? col.bits : ids.map(bitId => ({ bitId })),
             })
           }
         }
@@ -118,24 +124,36 @@ export default function ThumbnailUpdaterClient() {
   }, [])
 
   // ── Generate + upload ────────────────────────────────────────────────────
-  async function runGeneration() {
+  async function runSubset(items: QueueItem[]) {
     setIsGenerating(true)
     setResults([])
     setCurrentIndex(0)
 
     const newResults: ThumbnailResult[] = []
+    const total = items.length
 
-    for (let i = 0; i < queue.length; i++) {
-      const item = queue[i]
+    for (let i = 0; i < total; i++) {
+      const item = items[i]
       setCurrentIndex(i + 1)
 
       try {
-        const modelRes = await fetch(item.modelPath)
-        if (!modelRes.ok) throw new Error(`Model fetch failed: ${modelRes.statusText}`)
+        let thumbnailBlob: Blob
+        let thumbnailUrl: string
 
-        const arrayBuffer = await modelRes.arrayBuffer()
-        const thumbnailBlob = await generateThumbnail(arrayBuffer, item.defaultMaterial)
-        const thumbnailUrl = URL.createObjectURL(thumbnailBlob)
+        if (item.type === 'collection' && item.bits) {
+          const { generateCollectionThumbnail } = await import('@/lib/thumbnailGenerator')
+          const dataUrl = await generateCollectionThumbnail(item.bits, { width: 320, height: 180 })
+          if (!dataUrl) throw new Error('generateCollectionThumbnail returned null')
+          thumbnailUrl = dataUrl
+          const fetchRes = await fetch(dataUrl)
+          thumbnailBlob = await fetchRes.blob()
+        } else {
+          const modelRes = await fetch(item.modelPath)
+          if (!modelRes.ok) throw new Error(`Model fetch failed: ${modelRes.statusText}`)
+          const arrayBuffer = await modelRes.arrayBuffer()
+          thumbnailBlob = await generateThumbnail(arrayBuffer, item.defaultMaterial)
+          thumbnailUrl = URL.createObjectURL(thumbnailBlob)
+        }
 
         let uploadedUrl: string | undefined
 
@@ -143,7 +161,6 @@ export default function ThumbnailUpdaterClient() {
           let uploadRes: Response
 
           if (item.type === 'catalog') {
-            // Existing catalog API (no DB update needed — static files)
             const fd = new FormData()
             fd.append('bitId', item.id)
             fd.append('thumbnail', thumbnailBlob, `${item.id}.png`)
@@ -153,11 +170,9 @@ export default function ThumbnailUpdaterClient() {
               uploadedUrl = d.thumbnailPath
             }
           } else {
-            // New admin API — handles 'bit' (updates bits.thumbnail_path)
-            // and 'collection' (updates bit_collections.thumbnail_url)
             const fd = new FormData()
             fd.append('type', item.type)
-            fd.append('id',   item.id)
+            fd.append('id', item.id)
             fd.append('thumbnail', thumbnailBlob, `${item.id}.png`)
             uploadRes = await fetch('/api/admin/upload-thumbnail', { method: 'POST', body: fd })
             if (uploadRes.ok) {
@@ -182,6 +197,14 @@ export default function ThumbnailUpdaterClient() {
     setIsGenerating(false)
   }
 
+  async function runGeneration() {
+    return runSubset(queue)
+  }
+
+  async function runCollectionsOnly() {
+    return runSubset(queue.filter(q => q.type === 'collection'))
+  }
+
   function downloadThumbnail(url: string, name: string) {
     const a = document.createElement('a')
     a.href = url
@@ -201,7 +224,11 @@ export default function ThumbnailUpdaterClient() {
   const successCount  = results.filter(r => r.status === 'success').length
   const errorCount    = results.filter(r => r.status === 'error').length
   const uploadedCount = results.filter(r => r.uploadedUrl).length
-  const progress      = queue.length > 0 ? Math.round((currentIndex / queue.length) * 100) : 0
+  // progress is relative to the current subset being processed (not full queue)
+  const runTotal = results.length > 0 ? results.length + (isGenerating ? 1 : 0) : queue.length
+  const progress = runTotal > 0 ? Math.round((currentIndex / runTotal) * 100) : 0
+
+  const allCollections = queue.filter(q => q.type === 'collection')
 
   const sections: ItemType[] = ['catalog', 'bit', 'collection']
 
@@ -220,7 +247,10 @@ export default function ThumbnailUpdaterClient() {
             <ul className="text-sm text-slate-500 space-y-1">
               <li>Catalog bits: <span className="font-semibold text-slate-800">{queue.filter(q => q.type === 'catalog').length}</span></li>
               <li>Admin bits (primitives etc.): <span className="font-semibold text-slate-800">{queue.filter(q => q.type === 'bit').length}</span></li>
-              <li>Collections: <span className="font-semibold text-slate-800">{queue.filter(q => q.type === 'collection').length}</span></li>
+              <li>
+                Collections:{' '}
+                <span className="font-semibold text-slate-800">{allCollections.length}</span>
+              </li>
               <li className="pt-1 text-slate-700 font-semibold">Total: {queue.length}</li>
             </ul>
           )}
@@ -260,8 +290,16 @@ export default function ThumbnailUpdaterClient() {
             className="bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white px-5 py-2 rounded-xl text-sm font-semibold transition-colors"
           >
             {isGenerating
-              ? `Generating… (${currentIndex}/${queue.length})`
+              ? `Generating… (${currentIndex}/${results.length + (isGenerating ? 1 : 0)})`
               : results.length > 0 ? 'Re-generate All' : 'Generate All Thumbnails'}
+          </button>
+
+          <button
+            onClick={runCollectionsOnly}
+            disabled={isGenerating || isLoading || queue.filter(q => q.type === 'collection').length === 0}
+            className="bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white px-5 py-2 rounded-xl text-sm font-semibold transition-colors"
+          >
+            Collections Only ({allCollections.length})
           </button>
 
           {results.length > 0 && !isGenerating && (
@@ -306,7 +344,7 @@ export default function ThumbnailUpdaterClient() {
                 >
                   {result.status === 'success' && result.thumbnailUrl ? (
                     <>
-                      <div className="aspect-square bg-slate-50">
+                      <div className={`${result.type === 'collection' ? 'aspect-video' : 'aspect-square'} bg-slate-900 relative`}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={result.thumbnailUrl}

@@ -49,6 +49,11 @@ export const vrchatPCTarget: ExportTarget = {
     skinnedMeshes: 16,
     materials: 32,
   },
+  defaultProcessing: {
+    meshCombining: 'per-material',
+    decimation: { enabled: false, targetTriangles: 70_000 },
+    atlasing: { enabled: false, resolution: 1024 },
+  },
   patches: buildVRChatPatches(),
   recommendedPose: 'a-pose',
 }
@@ -84,6 +89,11 @@ export const vrchatQuestTarget: ExportTarget = {
     bones: 150,
     skinnedMeshes: 2,
     materials: 4,
+  },
+  defaultProcessing: {
+    meshCombining: 'full',
+    decimation: { enabled: true, targetTriangles: 10_000 },
+    atlasing: { enabled: true, resolution: 512 },
   },
   patches: buildVRChatPatches(),
   recommendedPose: 'a-pose',
@@ -125,6 +135,11 @@ export const vrchatQuestParentedTarget: ExportTarget = {
     bones: 150,
     skinnedMeshes: 2,
     materials: 4,
+  },
+  defaultProcessing: {
+    meshCombining: 'per-bit',
+    decimation: { enabled: false, targetTriangles: 10_000 },
+    atlasing: { enabled: false, resolution: 512 },
   },
   patches: buildVRChatPatches(),
   recommendedPose: 'a-pose',

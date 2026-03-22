@@ -64,6 +64,7 @@ All transforms and parenting must be correct in the live Three.js scene graph â€
 | GLB Export (VRChat PC + Quest) | `.claude/tasks/glb-export-plan.md` | Planning |
 | Image-to-3D generation pipeline | `.claude/tasks/06-image-to-3d-generation.md` | Planning |
 | Performance optimization | `.claude/tasks/03-performance-optimization.md` | Planning |
+| MCP Integration (API keys + MCP server) | `.claude/tasks/10-mcp-integration.md` | Planning |
 
 ## Dev Commands
 See `.claude/commands.md` for full reference. Quick summary:

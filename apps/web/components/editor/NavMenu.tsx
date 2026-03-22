@@ -25,6 +25,7 @@ export interface NavMenuProps {
   onExportGLB: () => void
   glbExportEnabled: boolean
   onSellAvatar?: () => void
+  onExportQualityDebug?: () => void
 
   // Edit actions
   onUndo: () => void
@@ -234,7 +235,7 @@ export default function NavMenu(props: NavMenuProps) {
         <div
           data-testid="nav-menu-dropdown"
           role="menu"
-          className="absolute left-0 top-full mt-2 w-64 bg-white/95 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-xl py-2 z-50"
+          className="absolute left-0 top-full mt-2 w-64 bg-white/95 backdrop-blur-sm border border-blue-100 rounded-2xl shadow-xl py-2 z-50 max-h-[calc(100vh-100px)] overflow-y-auto"
         >
           {/* ── Avatar header ── */}
           <div className="px-3 py-2 border-b border-slate-100">
@@ -417,6 +418,26 @@ export default function NavMenu(props: NavMenuProps) {
               data-testid="menu-item-shortcuts"
             />
           </div>
+
+          {/* Dev tools — only in development */}
+          {props.onExportQualityDebug && (
+            <>
+              <MenuSeparator />
+              <SectionLabel>Dev Tools</SectionLabel>
+              <div className="px-1">
+                <MenuItem
+                  label="Export Quality Debug"
+                  icon={
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" className="w-4 h-4">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2v-4M9 21H5a2 2 0 01-2-2v-4m0 0h18" />
+                    </svg>
+                  }
+                  onClick={wrap(props.onExportQualityDebug)}
+                  data-testid="menu-item-export-quality-debug"
+                />
+              </div>
+            </>
+          )}
 
           {/* Tour */}
           <div className="border-t border-slate-100 pt-1.5">

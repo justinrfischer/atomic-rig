@@ -57,13 +57,13 @@ export async function GET(request: NextRequest) {
           if (job.thumbnail_path) {
             const { data } = await supabaseAdmin.storage
               .from('thumbnails')
-              .createSignedUrl(job.thumbnail_path, 3600)
+              .createSignedUrl(job.thumbnail_path, 604800) // 7 days
             thumbnailUrl = data?.signedUrl || null
           }
           if (job.output_model_path) {
             const { data } = await supabaseAdmin.storage
               .from('generated-models')
-              .createSignedUrl(job.output_model_path, 3600)
+              .createSignedUrl(job.output_model_path, 604800) // 7 days
             modelUrl = data?.signedUrl || null
           }
         }

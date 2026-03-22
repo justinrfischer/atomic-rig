@@ -33,4 +33,9 @@ export const genericTarget: ExportTarget = {
     skinnedMeshes: Infinity,
     materials: Infinity,
   },
+  defaultProcessing: {
+    meshCombining: 'per-bit',
+    decimation: { enabled: false, targetTriangles: -1 },
+    atlasing: { enabled: false, resolution: 1024 },
+  },
 }

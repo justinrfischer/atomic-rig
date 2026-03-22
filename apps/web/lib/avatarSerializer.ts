@@ -257,10 +257,52 @@ export function serializeCurrentAvatar(prettyPrint: boolean = true): string {
  * Wait for skeleton to be initialized before proceeding
  * Critical for avatar loading to work properly
  */
-async function waitForSkeleton(timeout: number = 10000): Promise<void> {
-  const startTime = Date.now()
-  
+async function waitForSkeleton(timeout: number = 30000): Promise<void> {
+  // Fast-path: already ready before we even start waiting.
+  if (getBone('Head') && isBoneObjectReady('Head')) return
+
   return new Promise((resolve, reject) => {
+    const startTime = Date.now()
+    let settled = false
+
+    function succeed() {
+      if (settled) return
+      settled = true
+      clearInterval(checkInterval)
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('skeletonBoneObjectsReady', onEvent)
+      }
+      resolve()
+    }
+
+    function fail() {
+      if (settled) return
+      settled = true
+      clearInterval(checkInterval)
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('skeletonBoneObjectsReady', onEvent)
+      }
+      reject(new Error('Timeout waiting for skeleton to initialize'))
+    }
+
+    // Listen for the event that skeleton.ts fires from setBoneObjects().
+    // This resolves the promise the moment bones become available without
+    // having to wait for the next 100 ms polling tick.
+    function onEvent() {
+      try {
+        if (getBone('Head') && isBoneObjectReady('Head')) succeed()
+      } catch {
+        // Skeleton not fully initialised yet despite the event — keep polling.
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('skeletonBoneObjectsReady', onEvent)
+    }
+
+    // Fallback polling — handles environments where the event may have already
+    // fired before we attached the listener, and guards against edge cases
+    // where setBoneObjects runs without firing the event (e.g. SSR).
     const checkInterval = setInterval(() => {
       try {
         // Require BOTH skeleton metadata (activeSkeleton) AND the actual Three.js
@@ -268,23 +310,15 @@ async function waitForSkeleton(timeout: number = 10000): Promise<void> {
         // remounted which resets both via resetSkeleton(); without checking
         // boneObjects here we would resolve immediately with stale references and
         // TransformableBit would parent to orphaned Three.js objects.
-        const bone = getBone('Head')
-        const boneObjReady = isBoneObjectReady('Head')
-        if (bone && boneObjReady) {
-          clearInterval(checkInterval)
-          resolve()
+        if (getBone('Head') && isBoneObjectReady('Head')) {
+          succeed()
         } else if (Date.now() - startTime > timeout) {
-          clearInterval(checkInterval)
-          reject(new Error('Timeout waiting for skeleton to initialize'))
+          fail()
         }
-      } catch (error) {
-        // Skeleton not ready yet, continue waiting
-        if (Date.now() - startTime > timeout) {
-          clearInterval(checkInterval)
-          reject(new Error('Timeout waiting for skeleton to initialize'))
-        }
+      } catch {
+        if (Date.now() - startTime > timeout) fail()
       }
-    }, 100) // Check every 100ms
+    }, 100)
   })
 }
 

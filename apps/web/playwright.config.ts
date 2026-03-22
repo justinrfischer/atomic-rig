@@ -1,9 +1,17 @@
 import { defineConfig, devices } from '@playwright/test'
+import dotenv from 'dotenv'
+import path from 'path'
+
+// Load .env.local so CLERK_SECRET_KEY is available to globalSetup and test processes
+dotenv.config({ path: path.resolve(__dirname, '.env.local') })
+
+export const STORAGE_STATE = path.resolve(__dirname, 'tests/.auth/user.json')
 
 export default defineConfig({
   testDir: './tests',
-  timeout: 30_000,
-  expect: { timeout: 5_000 },
+  globalSetup: './tests/global-setup.ts',
+  timeout: 120_000,
+  expect: { timeout: 10_000 },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -13,7 +21,7 @@ export default defineConfig({
     baseURL: 'http://localhost:3000',
     headless: true,
     viewport: { width: 1280, height: 720 },
-    actionTimeout: 0,
+    actionTimeout: 15_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure'
@@ -31,9 +39,24 @@ export default defineConfig({
   },
 
   projects: [
+    // Run auth setup once before the export-quality-debug tests
+    {
+      name: 'setup',
+      testMatch: /auth\.setup\.ts/,
+    },
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
+    },
+    // Authenticated project — loads saved session so individual tests skip sign-in
+    {
+      name: 'chromium-auth',
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: STORAGE_STATE,
+      },
+      dependencies: ['setup'],
+      testMatch: /export-quality-debug\.spec\.ts/,
     },
   ],
 })

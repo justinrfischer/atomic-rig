@@ -14,10 +14,12 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { exportAvatarGLB, downloadGLB } from '@/lib/glbExport'
 import { EXPORT_TARGETS } from '@/lib/exportTargets/index'
+import type { ExportProcessingOptions } from '@/lib/exportProcessingOptions'
 import type { ValidationIssue } from '@/lib/validators/vrchat'
 import { matchingPatches, applySkeletonPatches } from '@/lib/skeletonPatcher'
 import { getBoneObjects } from '@/lib/skeleton'
 import { POSE_DEFINITIONS, type PoseId } from '@/lib/skeletonPoser'
+import { isMeshoptReady, initMeshopt } from '@/lib/formatters/meshDecimator'
 
 // ---------------------------------------------------------------------------
 // Feature flag — bypass paid gate during development
@@ -75,8 +77,27 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
   const [poseId, setPoseId] = useState<PoseId>(
     EXPORT_TARGETS.find((t) => t.id === 'vrchat-pc')?.recommendedPose ?? 'a-pose'
   )
+  // Advanced processing options — initialised from the default target's preset
+  const [processingOptions, setProcessingOptions] = useState<ExportProcessingOptions>(
+    EXPORT_TARGETS.find((t) => t.id === 'vrchat-pc')!.defaultProcessing
+  )
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [meshoptLoading, setMeshoptLoading] = useState(false)
 
   const selectedTarget = EXPORT_TARGETS.find((t) => t.id === selectedTargetId) ?? EXPORT_TARGETS[0]
+
+  // Reset processing options to the new target's defaults when target changes
+  useEffect(() => {
+    const t = EXPORT_TARGETS.find((t) => t.id === selectedTargetId)
+    if (t) setProcessingOptions(t.defaultProcessing)
+  }, [selectedTargetId])
+
+  // Preload meshoptimizer wasm when decimation is enabled (avoids blocking mid-export)
+  useEffect(() => {
+    if (!processingOptions.decimation.enabled || isMeshoptReady()) return
+    setMeshoptLoading(true)
+    initMeshopt().finally(() => setMeshoptLoading(false))
+  }, [processingOptions.decimation.enabled])
 
   // Determine which currently-failing errors have an available auto-fix patch.
   const fixablePatches = (() => {
@@ -86,6 +107,11 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
     return matchingPatches(targetPatches, errorRuleIds)
   })()
   const hasFixableErrors = fixablePatches.length > 0
+
+  // Patchable errors are auto-corrected during export — they should NOT block
+  // the Download button.  Only errors WITHOUT a matching patch are truly blocking.
+  const patchableRuleIds = new Set((selectedTarget.patches ?? []).map((p) => p.ruleId))
+  const trueBlockingErrors = validation.errors.filter((e) => !patchableRuleIds.has(e.rule))
 
   // Run validation preview whenever the modal opens or the target changes.
   // Does NOT depend on placedBits/avatarName directly — reads from refs instead
@@ -98,6 +124,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
       targetId: selectedTargetId,
       avatarName: avatarNameRef.current,
       poseId,
+      processing: processingOptions,
     })
 
     setValidation({
@@ -107,7 +134,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
       ran: true,
       running: false,
     })
-  }, [selectedTargetId, poseId])  // placedBits/avatarName intentionally excluded — read via refs above
+  }, [selectedTargetId, poseId, processingOptions])  // placedBits/avatarName intentionally excluded — read via refs above
 
   // Re-run validation when modal opens or target changes
   useEffect(() => {
@@ -126,7 +153,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
 
   if (!isOpen) return null
 
-  const hasBlockingErrors = validation.errors.length > 0
+  const hasBlockingErrors = trueBlockingErrors.length > 0
   const canDownload = EXPORT_ENABLED && validation.ran && !hasBlockingErrors && !isExporting
 
   // -------------------------------------------------------------------------
@@ -159,6 +186,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
         targetId: selectedTargetId,
         avatarName: avatarNameRef.current,
         poseId,
+        processing: processingOptions,
       })
 
       if (result.success && result.blob) {
@@ -212,6 +240,8 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
                 setSelectedTargetId(e.target.value)
                 // Auto-select the recommended pose for the new target
                 if (newTarget?.recommendedPose) setPoseId(newTarget.recommendedPose)
+                // Reset processing options to the new target's defaults
+                if (newTarget?.defaultProcessing) setProcessingOptions(newTarget.defaultProcessing)
               }}
               className="w-full bg-white/60 border border-blue-200 text-slate-800 text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-400"
             >
@@ -261,6 +291,131 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
                 )
               })}
             </div>
+          </div>
+
+          {/* Advanced processing options */}
+          <div>
+            <button
+              onClick={() => setShowAdvanced((v) => !v)}
+              className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-800 transition-colors"
+            >
+              <svg
+                className={`w-3.5 h-3.5 transition-transform ${showAdvanced ? 'rotate-90' : ''}`}
+                fill="none" stroke="currentColor" viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+              Advanced
+            </button>
+
+            {showAdvanced && (
+              <div className="mt-3 space-y-4 bg-blue-50/60 border border-blue-100 rounded-2xl px-4 py-3">
+
+                {/* Mesh Combining */}
+                <div>
+                  <span className="block text-xs font-semibold text-slate-600 mb-2">Mesh Combining</span>
+                  <div className="flex gap-2">
+                    {([
+                      { value: 'full',         label: 'Full',         sublabel: '1 draw call' },
+                      { value: 'per-material', label: 'Per-material', sublabel: 'group by mat' },
+                      { value: 'per-bit',      label: 'Per-bit',      sublabel: 'no merging' },
+                    ] as const).map(({ value, label, sublabel }) => (
+                      <button
+                        key={value}
+                        onClick={() => setProcessingOptions((p) => ({ ...p, meshCombining: value }))}
+                        className={`flex-1 rounded-xl border px-2 py-2 text-left transition-colors ${
+                          processingOptions.meshCombining === value
+                            ? 'border-blue-400 bg-blue-50 text-slate-800'
+                            : 'border-blue-100 bg-white/60 text-slate-500 hover:border-blue-300'
+                        }`}
+                      >
+                        <div className="text-xs font-semibold">{label}</div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">{sublabel}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Decimation */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-semibold text-slate-600">Decimation</span>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={processingOptions.decimation.enabled}
+                        onChange={(e) => setProcessingOptions((p) => ({
+                          ...p, decimation: { ...p.decimation, enabled: e.target.checked }
+                        }))}
+                        className="rounded"
+                      />
+                      <span className="text-xs text-slate-500">Enabled</span>
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs text-slate-500 whitespace-nowrap">Target triangles</label>
+                    <input
+                      type="number"
+                      disabled={!processingOptions.decimation.enabled}
+                      value={processingOptions.decimation.targetTriangles}
+                      min={100}
+                      step={1000}
+                      onChange={(e) => setProcessingOptions((p) => ({
+                        ...p, decimation: { ...p.decimation, targetTriangles: Number(e.target.value) }
+                      }))}
+                      className="w-28 text-xs bg-white/60 border border-blue-200 rounded-lg px-2 py-1 disabled:opacity-40"
+                    />
+                    {meshoptLoading && (
+                      <span className="text-[10px] text-slate-400 flex items-center gap-1">
+                        <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                        Loading wasm…
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Texture Atlas */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-semibold text-slate-600">Texture Atlas</span>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={processingOptions.atlasing.enabled}
+                        onChange={(e) => setProcessingOptions((p) => ({
+                          ...p, atlasing: { ...p.atlasing, enabled: e.target.checked }
+                        }))}
+                        className="rounded"
+                      />
+                      <span className="text-xs text-slate-500">Enabled</span>
+                    </label>
+                  </div>
+                  <select
+                    disabled={!processingOptions.atlasing.enabled}
+                    value={processingOptions.atlasing.resolution}
+                    onChange={(e) => setProcessingOptions((p) => ({
+                      ...p, atlasing: { ...p.atlasing, resolution: Number(e.target.value) as 512 | 1024 | 2048 }
+                    }))}
+                    className="w-full text-xs bg-white/60 border border-blue-200 rounded-lg px-2 py-1 disabled:opacity-40"
+                  >
+                    <option value={512}>512 × 512 (Quest)</option>
+                    <option value={1024}>1024 × 1024</option>
+                    <option value={2048}>2048 × 2048</option>
+                  </select>
+                </div>
+
+                {/* Warning: full combine without atlasing */}
+                {processingOptions.meshCombining === 'full' && !processingOptions.atlasing.enabled && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs text-amber-700">
+                    Full combining merges all bits into one mesh. With multiple materials and atlasing disabled, only the first material will be used. Enable atlasing to preserve all material colours.
+                  </div>
+                )}
+
+              </div>
+            )}
           </div>
 
           {/* Validation panel */}

@@ -159,13 +159,6 @@ export function betaWaitlistEmail(data: BetaWaitlistEmailData): {
       Thanks for signing up for the <strong>Atomic Rig</strong> beta. You're officially on the
       waitlist — we're reviewing applications and will be in touch as soon as a spot opens up for you.
     </p>
-    <p>
-      In the meantime, you can explore the public marketplace and get a feel for what
-      Atomic Rig has to offer.
-    </p>
-    <a href="${APP_URL}/marketplace" style="display:inline-block;margin:16px 0;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
-      Browse the marketplace →
-    </a>
     <p style="color:#64748b;font-size:14px;">
       Questions? Reach us at
       <a href="mailto:support@atomicrig.com" style="color:#3b82f6;">support@atomicrig.com</a>.

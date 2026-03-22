@@ -9,6 +9,7 @@
 import * as THREE from 'three'
 import type { SkeletonData } from './skeletonLoader'
 import { rigidSkinMesh } from './skinningGenerator'
+import type { ExportProcessingOptions } from './exportProcessingOptions'
 
 // ---------------------------------------------------------------------------
 // Core types
@@ -47,6 +48,7 @@ export interface FormatterContext {
   allComponents: ExportComponent[]
   skeletonData: SkeletonData
   meta: FormatterMeta
+  processing: ExportProcessingOptions
 }
 
 /** A transform that is applied to each component; returns a (possibly new) component */
@@ -62,6 +64,12 @@ export interface ComponentFormatter {
     component: ExportComponent,
     context: FormatterContext
   ): ExportComponent
+  /**
+   * Optional batch transform — receives the full component array and returns a
+   * new array (may have fewer or more entries). When present, `apply` is NOT
+   * called individually; `applyAll` handles everything.
+   */
+  applyAll?(components: ExportComponent[], context: FormatterContext): ExportComponent[]
 }
 
 // ---------------------------------------------------------------------------
@@ -85,16 +93,12 @@ export function applyFormatters(
   let current = [...components]
 
   for (const formatter of formatters) {
-    const next: ExportComponent[] = []
-    const ctx: FormatterContext = {
-      ...contextBase,
-      allComponents: current,
-      meta,
+    const ctx: FormatterContext = { ...contextBase, allComponents: current, meta }
+    if (formatter.applyAll) {
+      current = formatter.applyAll(current, ctx)
+    } else {
+      current = current.map((comp) => formatter.apply(comp, ctx))
     }
-    for (const comp of current) {
-      next.push(formatter.apply(comp, ctx))
-    }
-    current = next
   }
 
   return { components: current, meta }
@@ -305,9 +309,6 @@ export const rigidSkinParentedMeshes: ComponentFormatter = {
     // Already a SkinnedMesh — skip
     if ((component.mesh as THREE.SkinnedMesh).isSkinnedMesh) return component
 
-    // No bone attachment — leave as static mesh
-    if (!component.boneName) return component
-
     // Locate the skeleton component to get the shared THREE.Skeleton
     const skeletonComp = context.allComponents.find((c) => c.id === 'skeleton')
     if (!skeletonComp) return component
@@ -316,6 +317,24 @@ export const rigidSkinParentedMeshes: ComponentFormatter = {
     if (!sharedSkinnedMesh.isSkinnedMesh || !sharedSkinnedMesh.skeleton) return component
 
     const skeleton = sharedSkinnedMesh.skeleton
+
+    // Meshes pre-processed by meshCombiner already have skinIndex/skinWeight embedded.
+    // Just wrap in SkinnedMesh and bind — bone assignments are already in the geometry.
+    if (component.mesh.userData.hasSkinAttributes) {
+      const skinnedMesh = new THREE.SkinnedMesh(
+        component.mesh.geometry,
+        component.mesh.material
+      )
+      skinnedMesh.name = component.mesh.name
+      skinnedMesh.userData = { ...component.mesh.userData }
+      skinnedMesh.bind(skeleton, new THREE.Matrix4())
+      context.meta.skinnedMeshCount++
+      context.meta.staticMeshCount = Math.max(0, context.meta.staticMeshCount - 1)
+      return { ...component, mesh: skinnedMesh }
+    }
+
+    // No bone attachment — leave as static mesh
+    if (!component.boneName) return component
 
     // Resolve bone index by name
     const boneIndex = skeleton.bones.findIndex((b) => b.name === component.boneName)

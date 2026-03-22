@@ -187,6 +187,7 @@ export async function saveSelectionAsCollection(
     bitCount: bits.length,
     tags,
     thumbnail,
+    bitThumbnails: [],
     createdDate: now,
     lastModified: now
   }

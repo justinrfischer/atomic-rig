@@ -255,11 +255,14 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
     if (instanceIds.length === 0) {
       throw new Error('No bits selected. Select bits in the outliner first.')
     }
-    // Capture a thumbnail from the viewport before saving
+    // Generate a composite thumbnail showing every bit in the collection
     let thumbnail: string | null = null
     try {
-      const { generateAvatarThumbnail } = await import('@/lib/thumbnailGenerator')
-      thumbnail = await generateAvatarThumbnail({ size: 320 })
+      const selectedBits = instanceIds
+        .map(id => placedBits.find(b => b.id === id))
+        .filter((b): b is NonNullable<typeof b> => Boolean(b))
+      const { generateCollectionThumbnail } = await import('@/lib/thumbnailGenerator')
+      thumbnail = await generateCollectionThumbnail(selectedBits, { width: 320, height: 180 })
     } catch {
       // thumbnail stays null — non-fatal
     }

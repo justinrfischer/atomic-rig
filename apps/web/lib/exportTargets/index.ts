@@ -14,6 +14,9 @@ import type { ComponentFormatter } from '../exportFormatter'
 import type { ValidationResult } from '../validators/vrchat'
 import type { SkeletonPatch } from '../skeletonPatcher'
 import type { PoseId } from '../skeletonPoser'
+import type { ExportProcessingOptions } from '../exportProcessingOptions'
+
+export type { ExportProcessingOptions }
 
 // ---------------------------------------------------------------------------
 // Core types
@@ -48,6 +51,11 @@ export interface ExportTarget {
   validator: ValidatorFn
   exportOptions: GLTFExporterOptions
   limits: ExportLimits
+  /**
+   * Default processing options for this target.
+   * Merged with user overrides in ExportGLBModal before the pipeline runs.
+   */
+  defaultProcessing: ExportProcessingOptions
   /**
    * Optional structural patches that can fix skeleton issues for this target.
    * Populated by targets that know their specific hierarchy requirements.

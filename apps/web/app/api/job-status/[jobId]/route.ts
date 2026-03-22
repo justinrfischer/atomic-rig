@@ -66,7 +66,7 @@ export async function GET(
       if (modelPath) {
         const { data } = await supabaseAdmin.storage
           .from('generated-models')
-          .createSignedUrl(modelPath, 3600) // 1 hour
+          .createSignedUrl(modelPath, 604800) // 7 days
         modelUrl = data?.signedUrl || (job as any).output_model_path
       }
 
@@ -74,7 +74,7 @@ export async function GET(
       if (thumbPath) {
         const { data } = await supabaseAdmin.storage
           .from('generated-models')
-          .createSignedUrl(thumbPath, 3600)
+          .createSignedUrl(thumbPath, 604800) // 7 days
         thumbnailUrl = data?.signedUrl || (job as any).thumbnail_path
       }
     }

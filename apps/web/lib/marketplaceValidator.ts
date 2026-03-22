@@ -124,6 +124,7 @@ export function validateForMarketplace(
         },
         avatarName,
         skeletonData,
+        processing: { meshCombining: 'per-bit', decimation: { enabled: false, targetTriangles: -1 }, atlasing: { enabled: false, resolution: 1024 } },
       })
       const result: PlatformValidationResult = {
         passed: meta.estimatedTriangles <= MAX_LISTING_TRIANGLES,
@@ -150,6 +151,7 @@ export function validateForMarketplace(
       },
       avatarName,
       skeletonData,
+      processing: { meshCombining: 'per-bit', decimation: { enabled: false, targetTriangles: -1 }, atlasing: { enabled: false, resolution: 1024 } },
     })
 
     // Bone count from skeleton data (estimateTriangleCount touches meta.estimatedBones = 0 by default)

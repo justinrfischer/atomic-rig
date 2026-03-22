@@ -4,12 +4,64 @@ import { useRef, useEffect, useState } from 'react'
 import { TransformControls } from '@react-three/drei'
 import { ThreeEvent, useThree } from '@react-three/fiber'
 import { useAvatarStore, type BitInstance } from '@/lib/avatarStore'
-import { getBit } from '@/lib/bitCatalog'
+import { getBit, type BitDefinition } from '@/lib/bitCatalog'
 import { getBone, getBoneObject } from '@/lib/skeleton'
 import BitModel from './BitModel'
 import * as THREE from 'three'
 import type { Group, Vector3 } from 'three'
 import type { TransformControls as TransformControlsImpl } from 'three-stdlib'
+
+// ── Signed-URL refresh helpers ───────────────────────────────────────────────
+
+function getSignedUrlExpiry(url: string): number | null {
+  try {
+    const token = new URL(url).searchParams.get('token')
+    if (!token) return null
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return typeof payload.exp === 'number' ? payload.exp : null
+  } catch {
+    return null
+  }
+}
+
+function isSignedUrlNearExpiry(url: string): boolean {
+  const exp = getSignedUrlExpiry(url)
+  if (exp === null) return false
+  return Date.now() / 1000 > exp - 300 // refresh within 5 min of expiry
+}
+
+/**
+ * Returns a valid modelPath for the bit.
+ * If the bit has an expired (or near-expiry) Supabase signed URL, fetches a
+ * fresh 7-day one. Returns null while the refresh fetch is in-flight so the
+ * caller can skip rendering BitModel until a valid URL is available.
+ */
+function useRefreshedBitUrl(bit: BitDefinition | undefined): string | null {
+  const alreadyExpired = !!(bit?.isCustom && bit.modelPath.includes('/sign/') && isSignedUrlNearExpiry(bit.modelPath))
+  const [modelPath, setModelPath] = useState<string | null>(alreadyExpired ? null : (bit?.modelPath ?? null))
+
+  useEffect(() => {
+    if (!bit) { setModelPath(null); return }
+    if (!bit.isCustom || !bit.modelPath.includes('/sign/')) {
+      setModelPath(bit.modelPath)
+      return
+    }
+    if (!isSignedUrlNearExpiry(bit.modelPath)) {
+      setModelPath(bit.modelPath)
+      return
+    }
+    // URL is expired — fetch a fresh signed URL
+    setModelPath(null)
+    fetch(`/api/refresh-bit-url?bitId=${encodeURIComponent(bit.id)}`)
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))))
+      .then(({ modelPath: fresh }: { modelPath: string }) => setModelPath(fresh))
+      .catch(() => setModelPath(bit.modelPath)) // fallback: let useGLTF show its own error
+  }, [bit?.id, bit?.modelPath])
+
+  return modelPath
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 interface TransformableBitProps {
   instance: BitInstance
@@ -520,6 +572,9 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     }, 150) // Wait for bit model to load
   }, [isParented, instance.isDirty, instance.id, instance.bitId, instance.metadata, boneObject, updateBitPosition, updateBitRotation, updateBitScale])
   
+  // Resolve a valid model URL — refreshes if the Supabase signed URL has expired
+  const modelPath = useRefreshedBitUrl(bit)
+
   // Handle click to select
   const handleClick = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
@@ -533,7 +588,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     }
   }
   
-  if (!bit || !bone) {
+  if (!bit || !bone || !modelPath) {
     return null
   }
   return (
@@ -547,7 +602,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
         userData={{ instanceId: instance.id }}
       >
         <BitModel
-          bit={bit}
+          bit={{ ...bit, modelPath }}
           materialOverride={material}
           selectionType={
             isSelected 

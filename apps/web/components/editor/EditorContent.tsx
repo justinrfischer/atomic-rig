@@ -16,6 +16,7 @@ import { useAutoSave } from '@/lib/hooks/useAutoSave'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { hydrateStoreAsync, serializeCurrentAvatar, loadAvatarFromJSON } from '@/lib/avatarSerializer'
 import { hasBone, isBoneObjectReady } from '@/lib/skeleton'
+import { getSkeletonGLTFScene } from '@/lib/glbExport'
 import { importAvatarJSON, validateImportedAvatar, isLikelyAvatarFile } from '@/lib/avatarImport'
 import { loadAvatarFromCollection, saveAvatarToCollection } from '@/lib/avatarCollection'
 
@@ -195,6 +196,42 @@ export default function EditorContent() {
         const avatar = loadAvatarFromCollection(avatarId)
         if (!avatar) return { success: false, error: 'Avatar not found' }
         return hydrateStoreAsync(avatar)
+      },
+
+      /**
+       * Wait until at least `minMeshes` non-skinned, non-helper meshes from
+       * placed bits are present in the live Three.js scene (parented to bones).
+       *
+       * This is needed in tests that call `collectLiveScene()` right after
+       * `placeBit()`, because model loading and bone-parenting are async.
+       * Resolves with the actual mesh count found, or rejects on timeout.
+       */
+      waitForBitMeshInScene: (minMeshes = 1, timeout = 15_000): Promise<number> => {
+        const startTime = Date.now()
+        return new Promise((resolve, reject) => {
+          const interval = setInterval(() => {
+            const skeletonScene = getSkeletonGLTFScene()
+            const root = skeletonScene?.parent
+            if (root) {
+              let count = 0
+              root.traverse((child: any) => {
+                if (!child.isMesh) return
+                if (child.isSkinnedMesh) return
+                if (child.userData.isBoneHelper || child.userData.isBoneHandle || child.userData.isSelectionOutline) return
+                count++
+              })
+              if (count >= minMeshes) {
+                clearInterval(interval)
+                resolve(count)
+                return
+              }
+            }
+            if (Date.now() - startTime > timeout) {
+              clearInterval(interval)
+              reject(new Error(`Timeout: expected >= ${minMeshes} bit mesh(es) in scene`))
+            }
+          }, 100)
+        })
       },
     }
 

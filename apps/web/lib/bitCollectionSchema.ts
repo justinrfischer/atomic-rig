@@ -48,6 +48,12 @@ export interface BitCollectionSummary {
   bitCount: number
   tags: string[]
   thumbnail: string | null
+  /** Catalog thumbnail URLs for each bit — used to render a mosaic when no composite thumbnail exists. */
+  bitThumbnails: string[]
+  /** All bit IDs in the collection — used by the thumbnail updater to generate the mosaic server-side. */
+  bitIds?: string[]
+  /** Full bit instance data (bitId + jointId + transform) for 3D positioned thumbnail renders. */
+  bits?: Array<{ bitId: string; jointId: string; transform: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] } }>
   createdDate: string
   lastModified: string
 }

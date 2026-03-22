@@ -16,6 +16,7 @@ import { hydrateStoreAsync } from '@/lib/avatarSerializer'
 import { saveAvatarToCollection } from '@/lib/avatarCollection'
 import { generateAvatarThumbnail } from '@/lib/thumbnailGenerator'
 import ExportGLBModal from '@/components/editor/ExportGLBModal'
+import ExportQualityDebug from '@/components/editor/ExportQualityDebug'
 import NavMenu from '@/components/editor/NavMenu'
 import PublishListingModal from '@/components/marketplace/PublishListingModal'
 import UnpurchasedBitsModal from '@/components/editor/UnpurchasedBitsModal'
@@ -60,6 +61,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const [showShortcutsDialog, setShowShortcutsDialog] = useState(false)
   const [showSidebar, setShowSidebar] = useState(false)
   const [showExportGLBModal, setShowExportGLBModal] = useState(false)
+  const [showExportQualityDebug, setShowExportQualityDebug] = useState(false)
   const [showSellAvatarModal, setShowSellAvatarModal] = useState(false)
   const [showUnpurchasedModal, setShowUnpurchasedModal] = useState(false)
   const [showShareModal, setShowShareModal] = useState(false)
@@ -362,6 +364,11 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         onClose={() => setShowExportGLBModal(false)}
       />
 
+      {/* Export Quality Debug overlay — dev only */}
+      {showExportQualityDebug && (
+        <ExportQualityDebug onClose={() => setShowExportQualityDebug(false)} />
+      )}
+
       {/* Sell Avatar Modal */}
       {showSellAvatarModal && avatarId && (
         <PublishListingModal
@@ -417,6 +424,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           isExporting={isExporting}
           onExportGLB={() => setShowExportGLBModal(true)}
           glbExportEnabled={process.env.NEXT_PUBLIC_ENABLE_GLB_EXPORT === 'true'}
+          onExportQualityDebug={process.env.NODE_ENV === 'development' ? () => setShowExportQualityDebug(true) : undefined}
           onSellAvatar={isSignedIn ? () => setShowSellAvatarModal(true) : undefined}
           onUndo={undo}
           onRedo={redo}

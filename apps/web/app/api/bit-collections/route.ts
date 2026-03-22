@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { getSupabaseAdmin } from '@/lib/supabase'
+import { getBit } from '@/lib/bitCatalog'
 
 // GET /api/bit-collections - List user's bit collections
 export async function GET() {
@@ -31,24 +32,39 @@ export async function GET() {
     }
 
     // Map to BitCollectionSummary format
-    const collections = (data || []).map((row: any) => ({
-      id: row.id,
-      collectionId: row.data?.collectionId || row.id,
-      name: row.name,
-      description: row.description || '',
-      rootBone: row.root_bone || '',
-      bitCount: row.bit_count || 0,
-      tags: row.tags || [],
-      // Prefer the dedicated thumbnail_url column; fall back to the data URL
-      // stored inside the JSONB data field for older collections that were saved
-      // before thumbnail_url was written to the column.
-      thumbnail: row.thumbnail_url || row.data?.thumbnail || null,
-      createdDate: row.created_at,
-      lastModified: row.updated_at,
-      // Expose the first bit ID so admin tools (thumbnail-updater) can resolve
-      // a representative model without fetching the full JSONB payload.
-      firstBitId: row.data?.bits?.[0]?.bitId || null,
-    }))
+    const collections = (data || []).map((row: any) => {
+      const bits: Array<{ bitId: string }> = row.data?.bits ?? []
+      const bitThumbnails: string[] = bits
+        .map((b) => getBit(b.bitId)?.thumbnailPath)
+        .filter((url): url is string => Boolean(url))
+
+      return {
+        id: row.id,
+        collectionId: row.data?.collectionId || row.id,
+        name: row.name,
+        description: row.description || '',
+        rootBone: row.root_bone || '',
+        bitCount: row.bit_count || 0,
+        tags: row.tags || [],
+        // Prefer the dedicated thumbnail_url column; fall back to the data URL
+        // stored inside the JSONB data field for older collections that were saved
+        // before thumbnail_url was written to the column.
+        thumbnail: row.thumbnail_url || row.data?.thumbnail || null,
+        bitThumbnails,
+        bitIds: bits.map(b => b.bitId),
+        // Full bit instance data so the thumbnail updater can do a 3D positioned render
+        bits: (Array.isArray(row.data?.bits) ? row.data.bits : []).map((b: any) => ({
+          bitId: b.bitId,
+          jointId: b.jointId,
+          transform: b.transform,
+        })),
+        createdDate: row.created_at,
+        lastModified: row.updated_at,
+        // Expose the first bit ID so admin tools (thumbnail-updater) can resolve
+        // a representative model without fetching the full JSONB payload.
+        firstBitId: bits[0]?.bitId || null,
+      }
+    })
 
     return NextResponse.json({ collections })
   } catch (error) {

@@ -70,6 +70,27 @@ export default function BitCollectionCard({
             alt={collection.name}
             className="w-full h-full object-cover"
           />
+        ) : collection.bitThumbnails && collection.bitThumbnails.length > 0 ? (
+          // Mosaic of individual bit thumbnails — shown for older collections
+          // that don't yet have a composite thumbnail saved.
+          (() => {
+            const n = collection.bitThumbnails.length
+            const cols = Math.max(1, Math.ceil(Math.sqrt(n * (16 / 9))))
+            return (
+              <div className="w-full h-full bg-[#1e2235] flex flex-wrap content-start overflow-hidden">
+                {collection.bitThumbnails.map((src, i) => (
+                  <div
+                    key={i}
+                    className="bg-[#252a3a] flex items-center justify-center p-0.5 box-border"
+                    style={{ width: `${100 / cols}%` }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt="" className="max-w-full max-h-full object-contain" />
+                  </div>
+                ))}
+              </div>
+            )
+          })()
         ) : (
           <div className="flex flex-col items-center text-slate-300">
             <svg className="w-8 h-8 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
