@@ -12,6 +12,7 @@ import {
   FolderOpen,
   ShoppingBag,
   LayoutDashboard,
+  Crown,
 } from "lucide-react";
 import { useCreatorStatus } from "@/lib/hooks/useCreatorStatus";
 import { AvatarGrid } from "@/components/avatars/AvatarGrid";
@@ -399,6 +400,14 @@ export default function ProfilePage() {
                 <span>Purchases</span>
               </Link>
 
+              <Link
+                href="/upgrade"
+                className="flex items-center gap-3 px-3 py-2 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
+              >
+                <Crown className="w-5 h-5" />
+                <span>Upgrade</span>
+              </Link>
+
               {isCreator && (
                 <Link
                   href="/creator/dashboard"
@@ -514,6 +523,29 @@ export default function ProfilePage() {
                       <span className="text-slate-500 ml-2">Collections</span>
                     </div>
                   </div>
+
+                  {/* Plan status */}
+                  {(() => {
+                    const tier = (user?.publicMetadata?.tier as string | undefined) ?? 'free'
+                    const isPro = tier === 'pro' || tier === 'dev'
+                    return isPro ? (
+                      <Link
+                        href="/upgrade"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-blue-100 text-blue-700 ring-1 ring-blue-300 hover:bg-blue-200 transition-colors"
+                      >
+                        <Crown className="w-3 h-3" />
+                        Pro plan
+                      </Link>
+                    ) : (
+                      <Link
+                        href="/upgrade"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-slate-100 text-slate-500 hover:bg-blue-50 hover:text-blue-600 ring-1 ring-slate-200 transition-colors"
+                      >
+                        <Crown className="w-3 h-3" />
+                        Free plan · Upgrade →
+                      </Link>
+                    )
+                  })()}
                 </div>
               </div>
 

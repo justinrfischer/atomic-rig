@@ -505,6 +505,15 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
               <p className="mt-0.5 text-xs text-amber-600">
                 GLB export requires a paid plan. Upgrade to download your avatar as a .glb file compatible with VRChat, Unity, and more.
               </p>
+              <button
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('openUpgradePanel'))
+                  onClose()
+                }}
+                className="mt-2.5 w-full py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+              >
+                Upgrade to Pro →
+              </button>
             </div>
           )}
         </div>

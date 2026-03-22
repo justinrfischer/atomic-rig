@@ -19,23 +19,8 @@ const PLANS = [
       'Access to full marketplace',
       '5 free generation credits / month',
     ],
-    highlight: false,
-    cta: 'Subscribe to Pro',
-  },
-  {
-    id: 'dev',
-    name: 'Dev',
-    price: 25,
-    description: 'Everything in Pro, plus commercial use rights on purchased marketplace items and Roblox R15 FBX exports for use in published games.',
-    features: [
-      'Everything in Pro',
-      'Commercial use in published games',
-      'Roblox R15 FBX export (Phase 2)',
-      'Priority support',
-      '10 free generation credits / month',
-    ],
     highlight: true,
-    cta: 'Subscribe to Dev',
+    cta: 'Subscribe to Pro',
   },
 ]
 
@@ -137,19 +122,10 @@ function UpgradeContent() {
             return (
               <div
                 key={plan.id}
-                className={`rounded-2xl border p-6 flex flex-col ${
-                  plan.highlight
-                    ? 'border-violet-300 bg-gradient-to-br from-violet-50 to-blue-50 ring-2 ring-violet-200'
-                    : 'border-blue-200 bg-white/90'
-                }`}
+                className="rounded-2xl border border-blue-300 bg-gradient-to-br from-blue-50 to-indigo-50 ring-2 ring-blue-200 p-6 flex flex-col"
               >
-                {plan.highlight && (
-                  <span className="self-start text-xs font-semibold uppercase tracking-wider text-violet-600 bg-violet-100 rounded-full px-3 py-0.5 mb-3">
-                    Best for Roblox devs
-                  </span>
-                )}
                 <div className="mb-4">
-                  <h2 className={`text-2xl font-bold ${plan.highlight ? 'text-violet-900' : 'text-blue-900'}`}>
+                  <h2 className="text-2xl font-bold text-blue-900">
                     {plan.name}
                   </h2>
                   <p className="text-3xl font-bold text-slate-900 mt-2">
@@ -160,7 +136,7 @@ function UpgradeContent() {
                 <ul className="space-y-2 flex-1 mb-6">
                   {plan.features.map(f => (
                     <li key={f} className="flex items-start gap-2 text-sm text-slate-700">
-                      <svg className={`w-4 h-4 mt-0.5 shrink-0 ${plan.highlight ? 'text-violet-500' : 'text-blue-500'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-4 h-4 mt-0.5 shrink-0 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                       </svg>
                       {f}
@@ -168,18 +144,14 @@ function UpgradeContent() {
                   ))}
                 </ul>
                 {isCurrentPlan ? (
-                  <div className={`text-sm text-center py-2 border rounded-xl font-medium ${plan.highlight ? 'border-violet-300 text-violet-600' : 'border-blue-200 text-blue-600'}`}>
+                  <div className="text-sm text-center py-2 border border-blue-200 text-blue-600 rounded-xl font-medium">
                     ✓ Your current plan
                   </div>
                 ) : (
                   <button
                     onClick={() => handleSubscribe(plan.id)}
                     disabled={loading === plan.id || !isLoaded}
-                    className={`w-full py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-50 ${
-                      plan.highlight
-                        ? 'bg-violet-600 hover:bg-violet-700 text-white'
-                        : 'bg-blue-600 hover:bg-blue-700 text-white'
-                    }`}
+                    className="w-full py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-50 bg-blue-600 hover:bg-blue-700 text-white"
                   >
                     {loading === plan.id ? 'Redirecting…' : plan.cta}
                   </button>

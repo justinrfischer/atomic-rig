@@ -478,13 +478,13 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
               </Link>
             )}
             {subscriptionTier === 'free' && (
-              <Link
-                href="/upgrade"
+              <button
+                onClick={() => window.dispatchEvent(new CustomEvent('openUpgradePanel'))}
                 className="text-xs font-medium text-slate-500 hover:text-blue-600 px-2 py-0.5 rounded-full hover:bg-blue-50 transition-colors"
                 title="Upgrade your plan"
               >
                 Upgrade
-              </Link>
+              </button>
             )}
             <Link
               href="/profile"

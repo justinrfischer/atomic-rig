@@ -274,6 +274,14 @@ export default function ImageTo3DPanel({ collapsed, onToggle }: ImageTo3DPanelPr
                 Purchase credits or claim your free trial to start generating
               </p>
             )}
+            {!hasCredits && (
+              <button
+                onClick={() => window.dispatchEvent(new CustomEvent('openUpgradePanel'))}
+                className="w-full py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+              >
+                Upgrade for more credits →
+              </button>
+            )}
             <div className="text-xs text-slate-400 space-y-1">
               <p className="font-medium text-slate-500">Tips:</p>
               <p>• Use images with clear subjects</p>

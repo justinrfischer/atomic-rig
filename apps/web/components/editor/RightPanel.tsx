@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   LayoutGrid,
   SlidersHorizontal,
@@ -9,15 +9,17 @@ import {
   ChevronRight,
   Search,
   X,
+  Crown,
 } from 'lucide-react'
 import { useState as useLibraryViewState } from 'react'
 import BitLibrary from '@/components/editor/BitLibrary'
 import SceneOutliner from '@/components/editor/SceneOutliner'
 import PropertiesPanelNew from '@/components/editor/PropertiesPanelNew'
 import ImageTo3DPanel from '@/components/editor/ImageTo3DPanel'
+import UpgradePanel from '@/components/editor/UpgradePanel'
 import { useAvatarStore } from '@/lib/avatarStore'
 
-type PanelTab = 'library' | 'editor' | 'outliner'
+type PanelTab = 'library' | 'editor' | 'outliner' | 'upgrade'
 
 interface RightPanelProps {
   showGeneratePanel: boolean
@@ -37,10 +39,22 @@ export default function RightPanel({
 
   const placedBits = useAvatarStore((s) => s.placedBits)
 
+  // Listen for openUpgradePanel events from paywall touchpoints
+  useEffect(() => {
+    const handler = () => {
+      setActiveTab('upgrade')
+      setCollapsed(false)
+      setShowGeneratePanel(false)
+    }
+    window.addEventListener('openUpgradePanel', handler)
+    return () => window.removeEventListener('openUpgradePanel', handler)
+  }, [setShowGeneratePanel])
+
   const tabs: { id: PanelTab; label: string; Icon: typeof LayoutGrid }[] = [
     { id: 'library',  label: 'Library',  Icon: LayoutGrid },
     { id: 'editor',   label: 'Editor',   Icon: SlidersHorizontal },
     { id: 'outliner', label: 'Outliner', Icon: Network },
+    { id: 'upgrade',  label: 'Upgrade',  Icon: Crown },
   ]
 
   /* ── Collapsed icon rail ── */
@@ -189,6 +203,8 @@ export default function RightPanel({
           />
         ) : activeTab === 'editor' ? (
           <PropertiesPanelNew />
+        ) : activeTab === 'upgrade' ? (
+          <UpgradePanel />
         ) : (
           <SceneOutliner externalSearchQuery={searchQuery} />
         )}
@@ -231,7 +247,7 @@ export default function RightPanel({
               <span>{placedBits.length} Bits</span>
             </div>
           )}
-          {activeTab === 'editor' && null}
+          {(activeTab === 'editor' || activeTab === 'upgrade') && null}
         </div>
       )}
     </aside>
