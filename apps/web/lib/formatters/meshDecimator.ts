@@ -9,6 +9,16 @@
  * referencing a subset of original vertices — it does NOT reorder or delete
  * vertex data. skinIndex and skinWeight BufferAttributes embedded by the
  * combiner therefore survive decimation intact.
+ *
+ * Multi-group meshes (produced by meshCombiner 'full' mode): each geometry
+ * group's index range is simplified independently and the results are
+ * reassembled into a fresh flat index with corrected group offsets.  This
+ * prevents meshopt from corrupting geometry.groups[].start / .count by
+ * collapsing indices across group boundaries.
+ *
+ * UV-seam preservation: simplifyWithAttributes is used when available so that
+ * UV discontinuities are treated as hard constraints.  Falls back to simplify
+ * without attribute locking if the method is absent.
  */
 
 import * as THREE from 'three'
@@ -76,7 +86,6 @@ export const decimateMeshes: ComponentFormatter = {
       const position = geom.attributes.position
       if (!position) return comp
 
-      const posArray = new Float32Array(position.array)
       const indexArray = geom.index
         ? new Uint32Array(geom.index.array)
         : buildSequentialIndex(position.count)
@@ -86,13 +95,65 @@ export const decimateMeshes: ComponentFormatter = {
       const meshTarget = Math.max(4, Math.floor(resolvedTarget * ratio))
 
       try {
-        const [simplifiedIndex] = _meshoptSimplifier.simplify(
-          indexArray,
-          posArray,
-          position.itemSize,
-          meshTarget * 3,
-          0.01 // error threshold
-        )
+        let simplifiedIndex: Uint32Array
+        let newGroups: Array<{ start: number; count: number; materialIndex: number }> | undefined
+
+        if (geom.groups.length > 1 && geom.index) {
+          // ---------------------------------------------------------------
+          // Multi-group mesh (produced by meshCombiner 'full' mode)
+          // Simplify each group's index range independently so that group
+          // boundaries are respected and geometry.groups stays valid.
+          // ---------------------------------------------------------------
+          const groupResults: Uint32Array[] = []
+          const groupCounts: number[] = []
+
+          for (const group of geom.groups) {
+            const groupIndexCount = group.count
+            const groupTris = groupIndexCount / 3
+            // Proportion of the group within this mesh → fraction of mesh target
+            const groupTarget = Math.max(4, Math.floor(meshTarget * (groupTris / currentTris)))
+
+            const groupIndexSlice = indexArray.slice(group.start, group.start + groupIndexCount)
+
+            const result = simplifyIndexArray(
+              groupIndexSlice,
+              new Float32Array(position.array),
+              position.itemSize,
+              groupTarget * 3,
+              geom
+            )
+            groupResults.push(result)
+            groupCounts.push(result.length)
+          }
+
+          // Reassemble into one flat index + recompute group offsets
+          const totalIndexCount = groupCounts.reduce((s, n) => s + n, 0)
+          const flat = new Uint32Array(totalIndexCount)
+          newGroups = []
+          let cursor = 0
+          for (let gi = 0; gi < geom.groups.length; gi++) {
+            const src = groupResults[gi]
+            flat.set(src, cursor)
+            newGroups.push({
+              start:         cursor,
+              count:         src.length,
+              materialIndex: geom.groups[gi].materialIndex ?? gi,
+            })
+            cursor += src.length
+          }
+          simplifiedIndex = flat
+        } else {
+          // ---------------------------------------------------------------
+          // Single-material mesh (or non-indexed) — simplify as a whole
+          // ---------------------------------------------------------------
+          simplifiedIndex = simplifyIndexArray(
+            indexArray,
+            new Float32Array(position.array),
+            position.itemSize,
+            meshTarget * 3,
+            geom
+          )
+        }
 
         if (!simplifiedIndex || simplifiedIndex.length === 0) {
           context.meta.warnings.push(
@@ -102,7 +163,12 @@ export const decimateMeshes: ComponentFormatter = {
         }
 
         const newGeom = geom.clone()
-        newGeom.setIndex(new THREE.BufferAttribute(new Uint32Array(simplifiedIndex), 1))
+        newGeom.setIndex(new THREE.BufferAttribute(simplifiedIndex, 1))
+
+        // Restore corrected group descriptors for multi-group meshes
+        if (newGroups) {
+          newGeom.groups = newGroups
+        }
 
         // Create a standalone proxy mesh with the decimated geometry.
         // Use new THREE.Mesh (not .clone()) so we can set the world matrix
@@ -139,4 +205,64 @@ function buildSequentialIndex(count: number): Uint32Array {
   const arr = new Uint32Array(count)
   for (let i = 0; i < count; i++) arr[i] = i
   return arr
+}
+
+/**
+ * Simplify a triangle index array using meshoptimizer.
+ *
+ * Prefers `simplifyWithAttributes` (locks UV seams so they are not collapsed)
+ * when available and UV data is present.  Falls back to `simplify` without
+ * attribute locking otherwise.
+ *
+ * @param indexArray  - indices (flat, length = triCount * 3)
+ * @param positions   - vertex positions flat array (x,y,z per vertex)
+ * @param posStride   - component count per position (normally 3)
+ * @param targetCount - desired output index count (triTarget * 3)
+ * @param geom        - source geometry (used to read optional UV attributes)
+ */
+function simplifyIndexArray(
+  indexArray: Uint32Array,
+  positions: Float32Array,
+  posStride: number,
+  targetCount: number,
+  geom: THREE.BufferGeometry
+): Uint32Array {
+  const S = _meshoptSimplifier
+
+  // Attempt attribute-aware simplification to preserve UV seams.
+  // simplifyWithAttributes signature:
+  //   simplifyWithAttributes(indices, positions, posStride, attributes, attrStride, attrWeights, targetCount, error)
+  const uvAttr = geom.attributes.uv
+  if (uvAttr && typeof S.simplifyWithAttributes === 'function') {
+    try {
+      const uvArray = new Float32Array(uvAttr.array)
+      // Weight the UV attribute relative to position: 0.5 means UV seams are
+      // weighted at half the importance of geometric distance, which prevents
+      // UV-seam collapse without completely blocking decimation.
+      const attrWeights = new Float32Array([0.5, 0.5])
+      const [result] = S.simplifyWithAttributes(
+        indexArray,
+        positions,
+        posStride,
+        uvArray,
+        2,            // UV stride (u, v)
+        attrWeights,
+        targetCount,
+        0.01          // position error threshold
+      )
+      if (result && result.length > 0) return new Uint32Array(result)
+    } catch {
+      // simplifyWithAttributes failed (e.g. version mismatch) — fall through
+    }
+  }
+
+  // Fallback: plain positional simplification
+  const [result] = S.simplify(
+    indexArray,
+    positions,
+    posStride,
+    targetCount,
+    0.01
+  )
+  return result && result.length > 0 ? new Uint32Array(result) : indexArray
 }

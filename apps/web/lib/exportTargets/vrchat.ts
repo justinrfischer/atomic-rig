@@ -52,7 +52,7 @@ export const vrchatPCTarget: ExportTarget = {
   defaultProcessing: {
     meshCombining: 'per-material',
     decimation: { enabled: false, targetTriangles: 70_000 },
-    atlasing: { enabled: false, resolution: 1024 },
+    atlasing: { enabled: false, resolution: 2048 },
   },
   patches: buildVRChatPatches(),
   recommendedPose: 'a-pose',
@@ -93,7 +93,7 @@ export const vrchatQuestTarget: ExportTarget = {
   defaultProcessing: {
     meshCombining: 'full',
     decimation: { enabled: true, targetTriangles: 10_000 },
-    atlasing: { enabled: true, resolution: 512 },
+    atlasing: { enabled: true, resolution: 1024 },
   },
   patches: buildVRChatPatches(),
   recommendedPose: 'a-pose',

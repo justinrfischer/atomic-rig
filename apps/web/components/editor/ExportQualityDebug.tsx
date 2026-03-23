@@ -221,7 +221,7 @@ async function doImageComparison(
   url2: string,
   threshold: number
 ): Promise<ComparisonResult> {
-  const SIZE = 256
+  const SIZE = 512  // Higher resolution diff canvas for better delta detection
 
   // THREE scene background: new THREE.Color(0x141420)
   // In linear → sRGB the rendered value is very close to these raw byte values.
@@ -229,7 +229,7 @@ async function doImageComparison(
   /** A pixel is considered "background" if its distance from BG is below this */
   const CONTENT_DIST = 30
   /** Two content pixels are considered "matching" if their channel-sum diff ≤ this */
-  const MATCH_DIST = 45
+  const MATCH_DIST = 30
 
   const loadImg = (src: string) =>
     new Promise<HTMLImageElement>((resolve, reject) => {
@@ -404,14 +404,33 @@ function useThreeRenderer(
     threeScene.add(scene)
     scene.updateMatrixWorld(true)
 
-    // Fit camera
-    const box = new THREE.Box3().setFromObject(scene)
-    if (!box.isEmpty()) {
-      const center = box.getCenter(new THREE.Vector3())
-      const size = box.getSize(new THREE.Vector3()).length()
-      camera.position.set(center.x, center.y + size * 0.2, center.z + size * 1.1)
-      controls.target.copy(center)
+    // Camera fit strategy:
+    // - Right panel (masterRef set):  mirror the left panel's camera immediately to avoid
+    //   box-fit blowout caused by deeply nested hierarchies with large scale factors
+    //   (e.g. generic GLB where bit meshes sit under an Armature at 0.01 scale).
+    // - Left panel (no masterRef):    fit to scene bounding box as usual.
+    if (masterRef?.current) {
+      // Right panel — sync to master camera right away
+      camera.position.copy(masterRef.current.object.position)
+      camera.quaternion.copy(masterRef.current.object.quaternion)
+      camera.updateMatrixWorld()
+      controls.target.copy(masterRef.current.target)
       controls.update()
+    } else {
+      // Left panel — fit to scene content
+      const box = new THREE.Box3().setFromObject(scene, true)
+      if (!box.isEmpty()) {
+        const center = box.getCenter(new THREE.Vector3())
+        const size = box.getSize(new THREE.Vector3())
+        const diag = size.length()
+        // Warn if the bounding box is suspiciously large (possible scale issue)
+        if (diag > 20) {
+          console.warn('[ExportQualityDebug] Scene bounding box is very large (' + diag.toFixed(1) + 'm). Possible scale mismatch in export.')
+        }
+        camera.position.set(center.x, center.y + diag * 0.2, center.z + diag * 1.1)
+        controls.target.copy(center)
+        controls.update()
+      }
     }
 
     // Expose a capture function so the parent can snapshot this renderer
@@ -430,6 +449,7 @@ function useThreeRenderer(
         camera.position.copy(mc.position)
         camera.quaternion.copy(mc.quaternion)
         camera.updateMatrixWorld()
+        controls.target.copy(masterRef.current.target)
       } else {
         controls.update()
       }
@@ -672,7 +692,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
   const [decimEnabled, setDecimEnabled] = useState(false)
   const [targetTris, setTargetTris] = useState(10000)
   const [atlasEnabled, setAtlasEnabled] = useState(false)
-  const [atlasRes, setAtlasRes] = useState<512 | 1024 | 2048>(512)
+  const [atlasRes, setAtlasRes] = useState<512 | 1024 | 2048>(1024)
 
   // Side states
   const [liveScene, setLiveScene] = useState<THREE.Object3D | null>(null)
@@ -806,7 +826,17 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
       gltf.scene.updateMatrixWorld(true)
 
       const es = collectStats(gltf.scene)
-      addLog(`Exported: ${es.totalTris.toLocaleString()} tris across ${es.meshes.length} mesh(es)`)
+      addLog(`Exported: ${es.totalTris.toLocaleString()} tris across ${es.meshes.length} mesh(es), ${es.skinnedMeshCount} skinned`)
+
+      // Diagnostic: report scene bounding box so scale issues are detectable in the log
+      const loadedBox = new THREE.Box3().setFromObject(gltf.scene, true)
+      if (loadedBox.isEmpty()) {
+        addLog('⚠ Loaded GLB scene bounding box is empty — no visible geometry found.')
+      } else {
+        const bsize = loadedBox.getSize(new THREE.Vector3())
+        addLog(`Loaded GLB bounds: ${bsize.x.toFixed(3)}×${bsize.y.toFixed(3)}×${bsize.z.toFixed(3)} m` +
+               (bsize.length() > 20 ? ' ⚠ scale may be wrong' : ''))
+      }
       setExportedScene(gltf.scene)
       setExportedStats(es)
 
