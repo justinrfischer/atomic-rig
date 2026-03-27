@@ -1,0 +1,26 @@
+name: Unit Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    name: Vitest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: RoboMill-app/package-lock.json
+
+      - name: Install dependencies
+        working-directory: RoboMill-app
+        run: npm ci
+
+      - name: Run unit tests
+        working-directory: RoboMill-app
+        run: npm run test:unit

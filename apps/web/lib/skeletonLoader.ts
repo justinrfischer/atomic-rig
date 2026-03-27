@@ -216,6 +216,106 @@ export async function loadSkeletonFromGLB(url: string): Promise<SkeletonData> {
 }
 
 /**
+ * Extract skeleton data from an already-loaded GLTF object.
+ *
+ * This is identical in logic to loadSkeletonFromGLB but operates on a GLTF
+ * that was loaded elsewhere (e.g. via R3F's useLoader) so that we never make
+ * a second HTTP request for the same file.
+ */
+export function extractSkeletonFromGLTF(gltf: { scene: any; animations?: AnimationClip[] }): SkeletonData {
+  const bones: Record<string, SkeletonBone> = {}
+  const boneNames: string[] = []
+  let rootBone: string | null = null
+
+  let foundSkeleton = false
+
+  // Primary: find SkinnedMesh skeleton (Mixamo exports)
+  gltf.scene.traverse((object: any) => {
+    if (object.isSkinnedMesh && object.skeleton) {
+      foundSkeleton = true
+      object.skeleton.bones.forEach((bone: Bone) => {
+        const worldPos = new Vector3()
+        bone.getWorldPosition(worldPos)
+        const worldQuat = new Quaternion()
+        bone.getWorldQuaternion(worldQuat)
+
+        let parentName: string | null = null
+        if (bone.parent && bone.parent instanceof Bone) {
+          parentName = bone.parent.name
+        }
+
+        const childrenNames: string[] = []
+        bone.children.forEach((child: any) => {
+          if (child instanceof Bone) childrenNames.push(child.name)
+        })
+
+        bones[bone.name] = { name: bone.name, position: worldPos.clone(), quaternion: worldQuat.clone(), parent: parentName, children: childrenNames }
+        boneNames.push(bone.name)
+        if (!parentName) rootBone = bone.name
+      })
+    }
+  })
+
+  // Fallback: Armature children
+  if (!foundSkeleton) {
+    gltf.scene.traverse((object: any) => {
+      if (object.name === 'Armature' || object.type === 'Object3D') {
+        object.traverse((child: any) => {
+          if (child === object || child.type === 'Group' || child.type === 'Scene') return
+          const worldPos = new Vector3()
+          child.getWorldPosition(worldPos)
+          const worldQuat = new Quaternion()
+          child.getWorldQuaternion(worldQuat)
+
+          let parentName: string | null = null
+          if (child.parent && child.parent.name !== 'Armature' && child.parent.name !== 'Scene') {
+            parentName = child.parent.name
+          }
+
+          const childrenNames: string[] = []
+          child.children.forEach((c: any) => {
+            if (c.type === 'Object3D' && c.name && c.name !== 'Scene') childrenNames.push(c.name)
+          })
+
+          if (child.name && child.name !== 'Armature' && child.name !== 'Scene' && !bones[child.name]) {
+            bones[child.name] = { name: child.name, position: worldPos.clone(), quaternion: worldQuat.clone(), parent: parentName, children: childrenNames }
+            boneNames.push(child.name)
+            if (!parentName) rootBone = child.name
+          }
+        })
+        foundSkeleton = true
+      }
+    })
+  }
+
+  // Final fallback: direct Bone traversal
+  if (!foundSkeleton) {
+    gltf.scene.traverse((object: any) => {
+      if (object instanceof Bone) {
+        const worldPos = new Vector3()
+        object.getWorldPosition(worldPos)
+        const worldQuat = new Quaternion()
+        object.getWorldQuaternion(worldQuat)
+
+        let parentName: string | null = null
+        if (object.parent && object.parent instanceof Bone) parentName = object.parent.name
+
+        const childrenNames: string[] = []
+        object.children.forEach((child: any) => {
+          if (child instanceof Bone) childrenNames.push(child.name)
+        })
+
+        bones[object.name] = { name: object.name, position: worldPos.clone(), quaternion: worldQuat.clone(), parent: parentName, children: childrenNames }
+        boneNames.push(object.name)
+        if (!parentName) rootBone = object.name
+      }
+    })
+  }
+
+  return { bones, boneNames, rootBone, meshUrl: '', animations: gltf.animations ?? [] }
+}
+
+/**
  * Get bone by name
  */
 export function getBone(skeletonData: SkeletonData, boneName: string): SkeletonBone | null {

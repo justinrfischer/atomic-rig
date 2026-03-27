@@ -12,15 +12,58 @@ import path from 'path'
 export const STORAGE_STATE = path.resolve(__dirname, '.auth/user.json')
 
 setup('authenticate', async ({ page }) => {
-  // Navigate to a public page so window.Clerk is available
+  // Long budget: sign-in + cold-start compilation of ExportQualityDebug (~12 min first run)
+  setup.setTimeout(1_200_000) // 20 min
+
   await page.goto('/')
-  // Sign in via ticket strategy (no password — Clerk backend generates token)
   await clerk.signIn({
     page,
     emailAddress: process.env.TEST_USER_EMAIL ?? 'hunkevinlee@gmail.com',
   })
-  // Verify navigation to the editor works
+
+  // Navigate to editor and wait for it to fully mount
   await page.goto('/editor')
-  // Save the authenticated session to disk
+  await page.waitForFunction(
+    () => !!(window as any).__AVATAR_TEST_HELPERS__,
+    undefined,
+    { timeout: 120_000 },
+  )
+
+  // Pre-warm: open ExportQualityDebug so its large R3F/pipeline chunk compiles
+  // now (once, server-cached) instead of during each test's beforeEach.
+  // Best-effort — if it fails we still save auth state.
+  try {
+    await page.waitForFunction(
+      () => !!document.querySelector('[data-testid="nav-menu-trigger"]'),
+      undefined,
+      { timeout: 30_000, polling: 250 },
+    )
+    const clicked = await page.evaluate(async () => {
+      const trigger = document.querySelector(
+        '[data-testid="nav-menu-trigger"]',
+      ) as HTMLElement | null
+      if (!trigger) return false
+      trigger.click()
+      await new Promise(r => setTimeout(r, 100))
+      const item = document.querySelector(
+        '[data-testid="menu-item-export-quality-debug"]',
+      ) as HTMLElement | null
+      if (!item) return false
+      item.click()
+      ;(window as any).__ar_devDebugPanelOpen = true
+      return true
+    })
+    if (clicked) {
+      // Wait up to 15 min for the chunk to compile and the panel to render
+      await page.getByTestId('export-quality-debug-panel').waitFor({
+        state: 'visible',
+        timeout: 900_000,
+      })
+      console.log('[auth.setup] ExportQualityDebug pre-warm complete ✓')
+    }
+  } catch (e) {
+    console.warn('[auth.setup] ExportQualityDebug pre-warm failed (non-fatal):', e)
+  }
+
   await page.context().storageState({ path: STORAGE_STATE })
 })

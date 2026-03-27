@@ -104,11 +104,39 @@ export default function ProfilePage() {
     }
   }, []);
 
-  const loadAvatarsData = () => {
+  const loadAvatarsData = async () => {
     setIsLoadingAvatars(true);
     try {
-      const loadedAvatars = listAvatars();
-      setAvatars(loadedAvatars);
+      // Load from localStorage
+      const localAvatars = listAvatars();
+      const localIds = new Set(localAvatars.map((a) => a.avatarId));
+
+      // Also fetch cloud-saved avatars from the API
+      let cloudAvatars: AvatarSummary[] = [];
+      try {
+        const res = await fetch('/api/avatars');
+        if (res.ok) {
+          const data = await res.json();
+          cloudAvatars = (data.avatars ?? []).map((a: any) => ({
+            avatarId: a.id,
+            name: a.name,
+            thumbnail: a.thumbnail_url ?? null,
+            lastModified: a.updated_at,
+            bitCount: a.data?.bits?.length ?? 0,
+            createdDate: a.created_at,
+          }));
+        }
+      } catch (e) {
+        // Cloud fetch is best-effort
+        console.warn('Failed to fetch cloud avatars:', e);
+      }
+
+      // Merge: cloud avatars not already in localStorage come first
+      const merged = [
+        ...localAvatars,
+        ...cloudAvatars.filter((a) => !localIds.has(a.avatarId)),
+      ];
+      setAvatars(merged);
     } catch (error) {
       console.error("Failed to load avatars:", error);
       toast.error("Failed to load avatars");

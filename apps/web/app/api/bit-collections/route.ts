@@ -6,14 +6,14 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@clerk/nextjs/server'
 import { getSupabaseAdmin } from '@/lib/supabase'
+import { getAuthenticatedUserId } from '@/lib/apiAuth'
 import { getBit } from '@/lib/bitCatalog'
 
 // GET /api/bit-collections - List user's bit collections
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const { userId } = await auth()
+    const userId = await getAuthenticatedUserId(request)
 
     if (!userId) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
@@ -76,7 +76,7 @@ export async function GET() {
 // POST /api/bit-collections - Create a new bit collection
 export async function POST(request: NextRequest) {
   try {
-    const { userId } = await auth()
+    const userId = await getAuthenticatedUserId(request)
 
     if (!userId) {
       return NextResponse.json(

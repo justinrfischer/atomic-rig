@@ -76,13 +76,22 @@ export const buildTextureAtlas: ComponentFormatter = {
     const uniqueMats = [...matMap.values()]
 
     // Bail out when all bits already share a single material — no atlas needed
-    if (uniqueMats.length <= 1) return components
+    if (uniqueMats.length <= 1) {
+      console.log(`[atlas] Skipping — only ${uniqueMats.length} unique material(s), no atlas needed`)
+      return components
+    }
 
     const n = uniqueMats.length
     const cols = Math.ceil(Math.sqrt(n))
     const rows = Math.ceil(n / cols)
     const tileW = Math.floor(resolution / cols)
     const tileH = Math.floor(resolution / rows)
+    console.log(`[atlas] ${n} mats → ${cols}×${rows} grid, tile ${tileW}×${tileH}px, resolution=${resolution}`)
+    uniqueMats.forEach((m, i) => {
+      const mat = m as THREE.MeshStandardMaterial
+      const hasMap = !!(mat.map?.image)
+      console.log(`[atlas]   tile ${i}: ${mat.name || mat.uuid.slice(0,8)} | map=${hasMap ? (mat.map!.flipY ? 'flipY=true' : 'flipY=false') : 'none'} | color=(${mat.color?.r?.toFixed(2)},${mat.color?.g?.toFixed(2)},${mat.color?.b?.toFixed(2)})`)
+    })
     // 1-pixel border inside each tile prevents UV-seam bleeding when bilinear
     // filtering samples across tile boundaries at the atlas edges.
     const BORDER = 1
@@ -270,12 +279,15 @@ export const buildTextureAtlas: ComponentFormatter = {
       const uvAttr  = geom.attributes.uv
       const newUV   = uvAttr ? new Float32Array((uvAttr.array as Float32Array).length) : null
 
+      const isMultiGroup = Array.isArray(comp.mesh.material) && geom.groups.length > 0
+      console.log(`[atlas] component "${comp.id}": groups=${geom.groups.length}, indexed=${!!geom.index}, matIsArray=${Array.isArray(comp.mesh.material)}, uvAttr=${uvAttr ? `count=${uvAttr.count}` : 'none'}`)
+
       if (newUV && uvAttr) {
         const uvArray = uvAttr.array as Float32Array
 
         if (Array.isArray(comp.mesh.material) && geom.groups.length > 0 && geom.index) {
           // ----------------------------------------------------------------
-          // Multi-group merged mesh — remap per group using its materialIndex
+          // Indexed multi-group merged mesh — remap per group using its materialIndex
           // ----------------------------------------------------------------
           newUV.set(uvArray)
           const mats     = comp.mesh.material as THREE.Material[]
@@ -299,6 +311,32 @@ export const buildTextureAtlas: ComponentFormatter = {
               newUV[vi * 2 + 1] = vOffset + v * vScale
             }
           }
+        } else if (Array.isArray(comp.mesh.material) && geom.groups.length > 0 && !geom.index) {
+          // ----------------------------------------------------------------
+          // Non-indexed multi-group merged mesh — remap per group using
+          // contiguous vertex ranges (groups use start/count as vertex indices,
+          // not index-buffer offsets, when the geometry is non-indexed)
+          // ----------------------------------------------------------------
+          newUV.set(uvArray)
+          const mats = comp.mesh.material as THREE.Material[]
+
+          for (const group of geom.groups) {
+            const mat = mats[group.materialIndex ?? 0]
+            if (!mat) continue
+            const tileIdx = matIndex.get(mat.uuid) ?? 0
+            const { uOffset, vOffset, uScale, vScale } = tileUV(tileIdx)
+
+            // In a non-indexed geometry, group.start and group.count refer to
+            // vertex positions directly (each triangle = 3 consecutive vertices).
+            const uvStart = group.start * 2
+            const uvEnd   = (group.start + group.count) * 2
+            for (let i = uvStart; i < uvEnd; i += 2) {
+              const u = uvArray[i]     - Math.floor(uvArray[i])
+              const v = uvArray[i + 1] - Math.floor(uvArray[i + 1])
+              newUV[i]     = uOffset + u * uScale
+              newUV[i + 1] = vOffset + v * vScale
+            }
+          }
         } else {
           // ----------------------------------------------------------------
           // Single-material mesh
@@ -317,6 +355,16 @@ export const buildTextureAtlas: ComponentFormatter = {
 
         geom.setAttribute('uv', new THREE.BufferAttribute(newUV, 2))
       }
+
+      // -----------------------------------------------------------------------
+      // Clear geometry groups: the atlas replaces the per-group material array
+      // with a single atlasMat.  Groups with materialIndex > 0 would cause
+      // GLTFExporter to crash looking up materials[1..N] which are undefined.
+      // UVs have already been remapped per-group above, so the single atlasMat
+      // samples the correct tile for every vertex — groups are no longer needed.
+      // -----------------------------------------------------------------------
+      geom.clearGroups()
+      console.log(`[atlas] component "${comp.id}": UV remapped, groups cleared, single atlasMat applied`)
 
       // Create a fresh Mesh preserving the world transform from the live scene
       // (mesh.clone() resets matrixWorld to identity which breaks downstream baking)

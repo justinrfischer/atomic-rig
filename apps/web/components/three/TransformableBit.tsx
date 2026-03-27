@@ -156,12 +156,13 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     })
     
     // Check if this is a clean loaded bit vs a dirty (new/modified) bit
-    // Clean bits (loaded from JSON): isDirty is false or undefined - apply transforms directly
-    // Dirty bits (newly placed or needs recalc): isDirty is true - calculate world-to-local conversion
+    // Clean bits (loaded from JSON with isDirty=false): apply stored transforms directly
+    // Dirty bits (newly placed, MCP-created, or needs recalc): defer to intelligent placement
     const needsWorldToLocalConversion = instance.isDirty === true
     
-    // Check if we have intelligent placement metadata
-    const hasIntelligentPlacement = instance.metadata?.jointWorldPosition !== undefined
+    // Intelligent placement handles: bits with pre-computed metadata OR dirty bits without
+    // metadata (MCP-created) — both are handled by the separate useEffect below.
+    const hasIntelligentPlacement = needsWorldToLocalConversion
     
     if (!needsWorldToLocalConversion) {
       // This is a clean bit - use stored local transforms directly
@@ -186,116 +187,34 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       boneObject.add(groupRef.current)
       initialTransformsApplied.current = true
       setIsParented(true)
-      return
+
+      // Cleanup: remove from bone parent on unmount / re-parent
+      return () => {
+        if (groupRef.current?.parent) {
+          groupRef.current.parent.remove(groupRef.current)
+        }
+      }
     }
     
     // Parent to bone first
     boneObject.add(groupRef.current)
-    
-    // If we have intelligent placement metadata, skip the old world-to-local conversion
-    // The intelligent placement useEffect will handle positioning
-    if (hasIntelligentPlacement) {
-      console.log(`[TransformableBit ${instance.bitId}] Has intelligent placement metadata - will be positioned by separate useEffect`)
-      initialTransformsApplied.current = true
-      setIsParented(true)
-      return
-    }
-    
-    // This is a newly placed bit without intelligent placement - calculate world-to-local conversion
-    console.log(`[TransformableBit ${instance.bitId}] Dirty bit - calculating world-to-local conversion`)
-    
-    // Get bone's actual current world position (not from skeleton data)
-    const boneWorldPos = new THREE.Vector3()
-    boneObject.getWorldPosition(boneWorldPos)
-    
-    console.log(`[TransformableBit ${instance.bitId}] Bone world position:`, {
-      x: boneWorldPos.x,
-      y: boneWorldPos.y,
-      z: boneWorldPos.z
-    })
-    console.log(`[TransformableBit ${instance.bitId}] Stored offset:`, instance.transform.position)
-    
-    // Calculate the intended world position (bone world pos + stored offset)
-    const intendedWorldX = boneWorldPos.x + instance.transform.position[0]
-    const intendedWorldY = boneWorldPos.y + instance.transform.position[1]
-    const intendedWorldZ = boneWorldPos.z + instance.transform.position[2]
-    
-    console.log(`[TransformableBit ${instance.bitId}] Intended world position:`, {
-      x: intendedWorldX,
-      y: intendedWorldY,
-      z: intendedWorldZ
-    })
-    
-    // Set world transforms before parenting
-    groupRef.current.position.set(intendedWorldX, intendedWorldY, intendedWorldZ)
-    groupRef.current.rotation.set(
-      instance.transform.rotation[0],
-      instance.transform.rotation[1],
-      instance.transform.rotation[2]
-    )
-    groupRef.current.scale.set(
-      instance.transform.scale[0],
-      instance.transform.scale[1],
-      instance.transform.scale[2]
-    )
-    groupRef.current.updateMatrixWorld(true)
-    
-    // Get world transforms before parenting
-    const worldPosBefore = new THREE.Vector3()
-    const worldRotBefore = new THREE.Quaternion()
-    const worldScaleBefore = new THREE.Vector3()
-    groupRef.current.getWorldPosition(worldPosBefore)
-    groupRef.current.getWorldQuaternion(worldRotBefore)
-    groupRef.current.getWorldScale(worldScaleBefore)
-    const worldEulerBefore = new THREE.Euler().setFromQuaternion(worldRotBefore)
-    
-    // Note: Already parented to bone earlier, no need to add again
-    
-    // Now convert back to get the correct local transforms that maintain world transforms
-    // Build a matrix from our DESIRED world transforms
-    const desiredWorldMatrix = new THREE.Matrix4()
-    desiredWorldMatrix.compose(worldPosBefore, worldRotBefore, worldScaleBefore)
-    
-    // Get bone's world transform
-    boneObject.updateMatrixWorld(true)
-    const boneWorldMatrix = boneObject.matrixWorld
-    const boneWorldMatrixInv = boneWorldMatrix.clone().invert()
-    
-    // Calculate local transform needed to achieve desired world transform
-    const localMatrix = new THREE.Matrix4()
-    localMatrix.multiplyMatrices(boneWorldMatrixInv, desiredWorldMatrix)
-    
-    // Decompose to get local position, rotation, scale
-    const localPos = new THREE.Vector3()
-    const localRot = new THREE.Quaternion()
-    const localScale = new THREE.Vector3()
-    localMatrix.decompose(localPos, localRot, localScale)
-    
-    // Apply the local transforms
-    groupRef.current.position.copy(localPos)
-    groupRef.current.quaternion.copy(localRot)
-    groupRef.current.scale.copy(localScale)
-    groupRef.current.updateMatrixWorld(true)
-    
-    // Verify world transforms are preserved
-    const worldPosAfter = new THREE.Vector3()
-    const worldRotAfter = new THREE.Quaternion()
-    const worldScaleAfter = new THREE.Vector3()
-    groupRef.current.getWorldPosition(worldPosAfter)
-    groupRef.current.getWorldQuaternion(worldRotAfter)
-    groupRef.current.getWorldScale(worldScaleAfter)
-    const worldEulerAfter = new THREE.Euler().setFromQuaternion(worldRotAfter)
-    
-    // Convert rotation to euler for storage
-    const localEuler = new THREE.Euler().setFromQuaternion(localRot)
-    
-    // Store the local transforms
-    updateBitPosition(instance.id, [localPos.x, localPos.y, localPos.z])
-    updateBitRotation(instance.id, [localEuler.x, localEuler.y, localEuler.z])
-    updateBitScale(instance.id, [localScale.x, localScale.y, localScale.z])
-    
+
+    // All dirty bits are handled by the intelligent placement useEffect below.
+    // That effect computes bone-proportional scale/position from live bone objects,
+    // covering both editor-placed bits (which have pre-computed metadata) and
+    // MCP-created / imported bits (which compute positions on-the-fly).
+    console.log(`[TransformableBit ${instance.bitId}] Dirty bit \u2014 deferring to intelligent placement`)
     initialTransformsApplied.current = true
     setIsParented(true)
+
+    // Cleanup: remove from bone parent when this effect re-runs or the component
+    // unmounts (avatar change, bit removal). Without this the Three.js group stays
+    // attached to the bone as an orphaned child when the React component is gone.
+    return () => {
+      if (groupRef.current?.parent) {
+        groupRef.current.parent.remove(groupRef.current)
+      }
+    }
   }, [boneObject, bone, instance.id, instance.jointId, updateBitPosition, updateBitRotation, updateBitScale])
   
   // Listen for external transform updates (undo/redo, property panel)
@@ -418,22 +337,81 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   // We must compute the desired world matrix mathematically, then convert to local space.
   useEffect(() => {
     if (!groupRef.current || !instance.isDirty || !isParented || !boneObject) return
-    
+
+    // Resolve placement anchor positions — either from pre-computed metadata
+    // (editor-placed bit) or computed on-the-fly from live bone objects
+    // (MCP-created bit that has no stored metadata).
+    let jointWorldPos: THREE.Vector3
+    let avgChildPos: THREE.Vector3 | null
+
     const metadata = instance.metadata
-    if (!metadata?.jointWorldPosition) {
-      console.log(`[TransformableBit ${instance.bitId}] No metadata for intelligent placement`)
-      return
+    if (metadata?.jointWorldPosition) {
+      jointWorldPos = new THREE.Vector3(...metadata.jointWorldPosition)
+      avgChildPos = metadata.averageChildPosition
+        ? new THREE.Vector3(...metadata.averageChildPosition)
+        : null
+    } else {
+      // No metadata — compute from live skeleton (MCP-created / imported bits)
+      const liveBone = getBone(instance.jointId)
+      if (!liveBone) {
+        console.log(`[TransformableBit ${instance.bitId}] No live bone for auto-placement, skipping`)
+        return
+      }
+      boneObject.updateMatrixWorld(true)
+      jointWorldPos = new THREE.Vector3()
+      boneObject.getWorldPosition(jointWorldPos)
+
+      if (liveBone.children.length > 0) {
+        const childPositions: THREE.Vector3[] = []
+        liveBone.children.forEach((childName: string) => {
+          const childObj = getBoneObject(childName)
+          if (childObj) {
+            const pos = new THREE.Vector3()
+            childObj.getWorldPosition(pos)
+            childPositions.push(pos)
+          }
+        })
+        if (childPositions.length > 0) {
+          const avg = new THREE.Vector3()
+          childPositions.forEach(p => avg.add(p))
+          avg.divideScalar(childPositions.length)
+          avgChildPos = avg
+        } else {
+          avgChildPos = null
+        }
+      } else {
+        avgChildPos = null
+      }
+      console.log(`[TransformableBit ${instance.bitId}] On-the-fly placement (no metadata):`, {
+        joint: instance.jointId,
+        jointWorldPos: jointWorldPos.toArray().map(v => v.toFixed(4)),
+        avgChildPos: avgChildPos?.toArray().map(v => v.toFixed(4)) ?? null
+      })
     }
-    
-    const jointWorldPos = new THREE.Vector3(...metadata.jointWorldPosition)
-    const avgChildPos = metadata.averageChildPosition 
-      ? new THREE.Vector3(...metadata.averageChildPosition) 
-      : null
     
     console.log(`[TransformableBit ${instance.bitId}] Starting intelligent placement`)
     
-    // Wait for BitModel to fully load so we can calculate bounding box
-    setTimeout(() => {
+    // Poll for geometry to appear (BitModel loads async via useGLTF/Suspense).
+    // Using rAF avoids a fixed-delay race: we only proceed once there is
+    // at least one mesh with geometry inside the group.
+    let rafHandle: number
+    const waitForGeometry = () => {
+      if (!groupRef.current) return
+      let hasMesh = false
+      groupRef.current.traverse((c: THREE.Object3D) => {
+        if ((c as THREE.Mesh).isMesh) hasMesh = true
+      })
+      if (!hasMesh) {
+        rafHandle = requestAnimationFrame(waitForGeometry)
+        return
+      }
+      runPlacement()
+    }
+    rafHandle = requestAnimationFrame(waitForGeometry)
+    // Return cleanup so a fast unmount cancels the pending rAF
+    return () => cancelAnimationFrame(rafHandle)
+
+    function runPlacement() {
       if (!groupRef.current) return
       
       // Reset transforms to identity so bbox reflects the model's native space
@@ -539,6 +517,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       
       // Step 7: Convert desired world matrix to bone-local matrix
       // localMatrix = boneWorldMatrixInverse * desiredWorldMatrix
+      if (!boneObject) return
       boneObject.updateMatrixWorld(true)
       const boneWorldMatrixInv = boneObject.matrixWorld.clone().invert()
       
@@ -557,20 +536,25 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       groupRef.current.scale.copy(localScale)
       groupRef.current.updateMatrixWorld(true)
       
-      // Store in state so transforms persist
+      // Store in state so transforms persist — single batched write so isDirty
+      // is cleared atomically and we only trigger one React render.
       const localEuler = new THREE.Euler().setFromQuaternion(localQuat)
-      updateBitPosition(instance.id, [localPos.x, localPos.y, localPos.z])
-      updateBitRotation(instance.id, [localEuler.x, localEuler.y, localEuler.z])
-      updateBitScale(instance.id, [localScale.x, localScale.y, localScale.z])
-      
+      const localRotArr: [number, number, number] = [localEuler.x, localEuler.y, localEuler.z]
+      updateBitTransform(
+        instance.id,
+        [localPos.x, localPos.y, localPos.z],
+        localRotArr,
+        [localScale.x, localScale.y, localScale.z]
+      )
+
       console.log(`[TransformableBit ${instance.bitId}] Intelligent placement complete:`, {
         desiredWorldPos: desiredWorldPos.toArray().map(v => v.toFixed(4)),
         localPosition: [localPos.x, localPos.y, localPos.z].map(v => v.toFixed(4)),
-        localRotation: [localEuler.x, localEuler.y, localEuler.z].map(v => v.toFixed(4)),
+        localRotation: localRotArr.map(v => v.toFixed(4)),
         localScale: [localScale.x, localScale.y, localScale.z].map(v => v.toFixed(4))
       })
-    }, 150) // Wait for bit model to load
-  }, [isParented, instance.isDirty, instance.id, instance.bitId, instance.metadata, boneObject, updateBitPosition, updateBitRotation, updateBitScale])
+    } // end runPlacement
+  }, [isParented, instance.isDirty, instance.id, instance.bitId, instance.metadata, boneObject, updateBitTransform])
   
   // Resolve a valid model URL — refreshes if the Supabase signed URL has expired
   const modelPath = useRefreshedBitUrl(bit)
@@ -593,11 +577,11 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   }
   return (
     <>
+      {/* position/rotation/scale are owned imperatively by the parenting and
+          intelligent-placement effects. Declarative props here would overwrite
+          the imperative values on every React render, causing large offsets. */}
       <group 
         ref={groupRef}
-        position={instance.transform.position}
-        rotation={instance.transform.rotation}
-        scale={instance.transform.scale}
         onClick={handleClick}
         userData={{ instanceId: instance.id }}
       >

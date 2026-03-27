@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@clerk/nextjs/server'
 import { getSupabaseAdminAny as getSupabaseAdmin, type Avatar } from '@/lib/supabase'
+import { getAuthenticatedUserId } from '@/lib/apiAuth'
+import { normalizeAvatarBitsTransforms } from '@/lib/transformNormalize'
 
 // GET /api/avatars/[id] - Get single avatar
 export async function GET(
@@ -8,7 +9,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { userId } = await auth()
+    const userId = await getAuthenticatedUserId(request)
     const { id } = await params
 
     const { data: avatar, error } = await getSupabaseAdmin()
@@ -39,11 +40,11 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { userId } = await auth()
+    const userId = await getAuthenticatedUserId(request)
     const { id } = await params
-    
+
     if (!userId) {
-      return NextResponse.json({ error: 'Human, your login session expired. This typically happens after the browser has been open for a while. Refresh and try again.' }, { status: 401 })
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const body = await request.json()
@@ -54,7 +55,7 @@ export async function PUT(
       .update({
         name,
         description,
-        data,
+        data: normalizeAvatarBitsTransforms(data),
         thumbnail_url,
         is_public
       })
@@ -81,11 +82,11 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { userId } = await auth()
+    const userId = await getAuthenticatedUserId(request)
     const { id } = await params
-    
+
     if (!userId) {
-      return NextResponse.json({ error: 'Human, your login session expired. This typically happens after the browser has been open for a while. Refresh and try again.' }, { status: 401 })
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const { error } = await getSupabaseAdmin()

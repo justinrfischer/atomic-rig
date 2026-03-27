@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { listAvatars, AvatarSummary, loadAvatarFromCollection } from '@/lib/avatarCollection';
+import { listAvatars, AvatarSummary, loadAvatarFromCollection, deleteAvatarFromCollection } from '@/lib/avatarCollection';
 import { useAvatarStore } from '@/lib/avatarStore';
 import { hydrateStoreAsync } from '@/lib/avatarSerializer';
 import { formatDistanceToNow } from 'date-fns';
@@ -24,15 +24,40 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
 
   // Load avatars when sidebar opens
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+    (async () => {
       try {
-        const loadedAvatars = listAvatars();
-        setAvatars(loadedAvatars);
+        const localAvatars = listAvatars();
+        const localIds = new Set(localAvatars.map((a) => a.avatarId));
+
+        let cloudAvatars: AvatarSummary[] = [];
+        try {
+          const res = await fetch('/api/avatars');
+          if (res.ok) {
+            const data = await res.json();
+            cloudAvatars = (data.avatars ?? []).map((a: any) => ({
+              avatarId: a.id,
+              name: a.name,
+              thumbnail: a.thumbnail_url ?? null,
+              lastModified: a.updated_at,
+              bitCount: a.data?.bits?.length ?? 0,
+              createdDate: a.created_at,
+            }));
+          }
+        } catch (e) {
+          // best-effort
+        }
+
+        const merged = [
+          ...localAvatars,
+          ...cloudAvatars.filter((a) => !localIds.has(a.avatarId)),
+        ];
+        setAvatars(merged);
       } catch (error) {
         console.error('Failed to load avatars:', error);
         toast.error('Failed to load avatars');
       }
-    }
+    })();
   }, [isOpen]);
 
   // Handle ESC key to close
@@ -63,15 +88,50 @@ export default function AvatarSidebar({ isOpen, onClose, onLoadStart, onLoadComp
     onLoadStart?.();
 
     try {
-      const avatar = loadAvatarFromCollection(avatarId);
+      let avatar = loadAvatarFromCollection(avatarId);
+      let isCloudOnly = false;
+
+      // Fall back to cloud if not in localStorage
       if (!avatar) {
-        throw new Error('Avatar not found');
+        const res = await fetch(`/api/avatars/${avatarId}`);
+        if (!res.ok) throw new Error('Avatar not found');
+        const data = await res.json();
+        const raw = data.avatar?.data ?? null;
+        if (!raw) throw new Error('Avatar not found');
+        const now = new Date().toISOString();
+        const bits = (raw.bits ?? []).map((b: any) => ({
+          instanceId: b.instanceId ?? b.id ?? crypto.randomUUID(),
+          bitId: b.bitId,
+          jointId: b.jointId,
+          transform: b.transform ?? { position: [0,0,0], rotation: [0,0,0], scale: [1,1,1] },
+          material: b.material ?? {},
+          // Preserve isDirty from saved JSON (false = bone-local transforms already correct;
+          // undefined/true = MCP-created or needs recalc → intelligent placement will run)
+          isDirty: b.isDirty,
+          ...(b.sourceCollectionId ? { sourceCollectionId: b.sourceCollectionId } : {}),
+        }));
+        avatar = {
+          version: typeof raw.version === 'string' ? raw.version : '1.0',
+          avatarId: raw.avatarId ?? data.avatar?.id ?? avatarId,
+          name: raw.name ?? data.avatar?.name ?? 'Untitled',
+          skeletonType: raw.skeletonType === 'mixamo' ? 'bipedal_v1' : (raw.skeletonType ?? 'bipedal_v1'),
+          createdDate: raw.createdDate ?? data.avatar?.created_at ?? now,
+          lastModified: raw.lastModified ?? data.avatar?.updated_at ?? now,
+          bits,
+          metadata: raw.metadata ?? {},
+        } as any;
+        isCloudOnly = true;
       }
 
       // Hydrate the store with the loaded avatar (waits for skeleton)
-      await hydrateStoreAsync(avatar);
-      
-      toast.success(`Loaded: ${avatar.name}`);
+      await hydrateStoreAsync(avatar!);
+
+      // If cloud-only, ensure no stale localStorage copy exists
+      if (isCloudOnly) {
+        deleteAvatarFromCollection(avatarId);
+      }
+
+      toast.success(`Loaded: ${avatar!.name}`);
       onLoadComplete?.();
       onClose();
       

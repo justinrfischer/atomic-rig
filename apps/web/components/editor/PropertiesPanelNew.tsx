@@ -449,7 +449,7 @@ function AvatarProperties() {
         {/* Tags */}
         <div className="space-y-1.5">
           <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Tags</label>
-          <input type="text" value={avatarMetadata.tags.join(', ')}
+          <input type="text" value={(avatarMetadata.tags ?? []).join(', ')}
             onChange={(e) => setAvatarMetadata({ tags: e.target.value.split(',').map(t => t.trim()).filter(t => t) })}
             className="w-full px-3 py-1.5 text-xs rounded-xl border bg-white/60 text-slate-700 border-blue-100 focus:border-blue-300 focus:outline-none"
             placeholder="tag1, tag2, tag3" />

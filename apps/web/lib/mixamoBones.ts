@@ -1,0 +1,80 @@
+/**
+ * Canonical Mixamo humanoid bone name list.
+ *
+ * SOURCE OF TRUTH: public/models/skeleton/mixamo_skel.glb
+ *
+ * This file is generated — do not edit by hand.
+ * To regenerate after updating the skeleton GLB run:
+ *   npm run generate:bones
+ */
+
+// prettier-ignore
+export const MIXAMO_BONES = [
+  'Hips',
+  'Spine',
+  'Spine1',
+  'Spine2',
+  'Neck',
+  'Head',
+  'HeadTop_End',
+  'LeftShoulder',
+  'LeftArm',
+  'LeftForeArm',
+  'LeftHand',
+  'LeftHandThumb1',
+  'LeftHandThumb2',
+  'LeftHandThumb3',
+  'LeftHandThumb4',
+  'LeftHandIndex1',
+  'LeftHandIndex2',
+  'LeftHandIndex3',
+  'LeftHandIndex4',
+  'LeftHandMiddle1',
+  'LeftHandMiddle2',
+  'LeftHandMiddle3',
+  'LeftHandMiddle4',
+  'LeftHandRing1',
+  'LeftHandRing2',
+  'LeftHandRing3',
+  'LeftHandRing4',
+  'LeftHandPinky1',
+  'LeftHandPinky2',
+  'LeftHandPinky3',
+  'LeftHandPinky4',
+  'RightShoulder',
+  'RightArm',
+  'RightForeArm',
+  'RightHand',
+  'RightHandThumb1',
+  'RightHandThumb2',
+  'RightHandThumb3',
+  'RightHandThumb4',
+  'RightHandIndex1',
+  'RightHandIndex2',
+  'RightHandIndex3',
+  'RightHandIndex4',
+  'RightHandMiddle1',
+  'RightHandMiddle2',
+  'RightHandMiddle3',
+  'RightHandMiddle4',
+  'RightHandRing1',
+  'RightHandRing2',
+  'RightHandRing3',
+  'RightHandRing4',
+  'RightHandPinky1',
+  'RightHandPinky2',
+  'RightHandPinky3',
+  'RightHandPinky4',
+  'RightUpLeg',
+  'RightLeg',
+  'RightFoot',
+  'RightToeBase',
+  'RightToe_End',
+  'LeftUpLeg',
+  'LeftLeg',
+  'LeftFoot',
+  'LeftToeBase',
+  'LeftToe_End',
+] as const
+
+export type MixamoBone = (typeof MIXAMO_BONES)[number]

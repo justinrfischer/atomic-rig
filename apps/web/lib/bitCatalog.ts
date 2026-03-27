@@ -148,7 +148,69 @@ export const BitCatalog: Record<string, BitDefinition> = {
     category: 'plating',
     attachmentType: 'any',
     description: 'Sample material test'
-  }
+  },
+
+  // ── Primitives ────────────────────────────────────────────────────────────
+  'primitive-box': {
+    id: 'primitive-box',
+    name: 'Box',
+    modelPath: '/models/primitives/box.glb',
+    category: 'primitives',
+    attachmentType: 'any',
+    description: 'Unit cube (1×1×1)',
+    tags: ['primitive', 'box', 'cube'],
+    defaultMaterial: PRIMITIVES_METALLIC_BLUE,
+  },
+  'primitive-sphere': {
+    id: 'primitive-sphere',
+    name: 'Sphere',
+    modelPath: '/models/primitives/sphere.glb',
+    category: 'primitives',
+    attachmentType: 'any',
+    description: 'Unit sphere (radius 0.5)',
+    tags: ['primitive', 'sphere'],
+    defaultMaterial: PRIMITIVES_METALLIC_BLUE,
+  },
+  'primitive-cylinder': {
+    id: 'primitive-cylinder',
+    name: 'Cylinder',
+    modelPath: '/models/primitives/cylinder.glb',
+    category: 'primitives',
+    attachmentType: 'any',
+    description: 'Unit cylinder (radius 0.5, height 1)',
+    tags: ['primitive', 'cylinder'],
+    defaultMaterial: PRIMITIVES_METALLIC_BLUE,
+  },
+  'primitive-capsule': {
+    id: 'primitive-capsule',
+    name: 'Capsule',
+    modelPath: '/models/primitives/capsule.glb',
+    category: 'primitives',
+    attachmentType: 'any',
+    description: 'Capsule (radius 0.3, height 1)',
+    tags: ['primitive', 'capsule'],
+    defaultMaterial: PRIMITIVES_METALLIC_BLUE,
+  },
+  'primitive-cone': {
+    id: 'primitive-cone',
+    name: 'Cone',
+    modelPath: '/models/primitives/cone.glb',
+    category: 'primitives',
+    attachmentType: 'any',
+    description: 'Unit cone (radius 0.5, height 1)',
+    tags: ['primitive', 'cone'],
+    defaultMaterial: PRIMITIVES_METALLIC_BLUE,
+  },
+  'primitive-torus': {
+    id: 'primitive-torus',
+    name: 'Torus',
+    modelPath: '/models/primitives/torus.glb',
+    category: 'primitives',
+    attachmentType: 'any',
+    description: 'Torus ring (radius 0.4, tube 0.15)',
+    tags: ['primitive', 'torus', 'ring'],
+    defaultMaterial: PRIMITIVES_METALLIC_BLUE,
+  },
 }
 
 /**

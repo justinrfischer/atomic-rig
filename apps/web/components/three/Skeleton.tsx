@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
-import { initializeSkeleton, getActiveSkeleton, setBoneObjects, getBoneObject, resetSkeleton, type SkeletonData } from '@/lib/skeleton'
+import { setActiveSkeleton, setBoneObjects, getBoneObject, resetSkeleton, type SkeletonData } from '@/lib/skeleton'
+import { extractSkeletonFromGLTF } from '@/lib/skeletonLoader'
 import { setSkeletonGLTFScene } from '@/lib/glbExport'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { Vector3, Quaternion, SkinnedMesh, Object3D, Matrix4 } from 'three'
@@ -41,24 +42,18 @@ export default function Skeleton({
   
   // State for loaded skeleton data
   const [skeletonData, setSkeletonData] = useState<SkeletonData | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
   const [animationInitialized, setAnimationInitialized] = useState(false)
-  
-  // Load skeleton on mount
+  // True once setBoneObjects() has been called — gates helper rendering so
+  // BoneVisualizer / BoneConnection components don't render with null boneObjects.
+  const [bonesReady, setBonesReady] = useState(false)
+
+  // The GLB is loaded ONCE here via R3F's Suspense-aware useLoader.
+  // This suspends the component until the file is ready — no second HTTP request.
+  const gltf = useLoader(GLTFLoader, '/models/skeleton/mixamo_skel.glb')
+
+  // Cleanup on unmount — reset module-level skeleton state so that the next
+  // Skeleton instance (after a Viewport remount) starts fresh.
   useEffect(() => {
-    initializeSkeleton()
-      .then((data) => {
-        setSkeletonData(data)
-        setLoadError(null)
-      })
-      .catch((error) => {
-        console.error('Failed to load skeleton:', error)
-        setLoadError(error.message || 'Failed to load skeleton')
-      })
-    
-    // Cleanup on unmount — reset module-level skeleton state so that the next
-    // Skeleton instance (after a Viewport remount) starts fresh and
-    // waitForSkeleton() correctly waits for the new bone objects.
     return () => {
       AnimationManager.dispose()
       setSkeletonGLTFScene(null)
@@ -66,115 +61,69 @@ export default function Skeleton({
     }
   }, [])
   
-  // Load Mixamo GLB mesh - useLoader cannot be in try-catch
-  // Use Suspense boundary in parent component to handle loading states
-  const gltf = skeletonData ? useLoader(GLTFLoader, '/models/skeleton/mixamo_skel.glb') : null
-  
-  // Initialize animation system after GLTF is loaded
+  // ── Effect 1: Skeleton init + bone mapping ───────────────────────────────
+  // Runs once when the GLTF is available (after useLoader's Suspense resolves).
+  // Extracts skeleton data SYNCHRONOUSLY from the already-loaded scene —
+  // no second HTTP request — then immediately sets up bone objects so that
+  // BoneVisualizer / BoneConnection render in the very next frame.
   useEffect(() => {
-    if (!gltf || animationInitialized) return
-    
-    // Log all children to find the actual mesh
-    let armature: THREE.Object3D | null = null
+    if (!gltf) return
+
+    // Fix Armature orientation
     gltf.scene.traverse((child: any) => {
-      if (child.isMesh || child.isSkinnedMesh) {
-        console.log('  - Mesh found:', child.name, 'Type:', child.type, 'Transform:', {
-          position: `${child.position.x}, ${child.position.y}, ${child.position.z}`,
-          rotation: `${child.rotation.x}, ${child.rotation.y}, ${child.rotation.z}`,
-          scale: `${child.scale.x}, ${child.scale.y}, ${child.scale.z}`
-        })
-      }
-      if (child.type === 'Object3D' && child.children.length > 0) {
-        console.log('  - Object3D:', child.name, 'Transform:', {
-          position: `${child.position.x}, ${child.position.y}, ${child.position.z}`,
-          rotation: `${child.rotation.x}, ${child.rotation.y}, ${child.rotation.z}`,
-          scale: `${child.scale.x}, ${child.scale.y}, ${child.scale.z}`
-        })
-        // Find and fix Armature rotation
-        if (child.name === 'Armature') {
-          armature = child
-        }
+      if (child.name === 'Armature' && child.rotation?.set) {
+        child.rotation.set(0, 0, 0)
       }
     })
-    
-    // Fix Armature orientation
-    if (armature) {
-      const a: any = armature
-      if (a.rotation && typeof a.rotation.set === 'function') {
-        a.rotation.set(0, 0, 0)
-      }
-    }
-    
-    // Get all bone objects from the GLTF scene and match with skeletonData bone names
+
+    // Extract skeleton hierarchy from the already-loaded GLTF (synchronous, no HTTP)
+    const data = extractSkeletonFromGLTF(gltf)
+    setActiveSkeleton(data)  // module singleton — makes getBone() work for all callers
+    setSkeletonData(data)    // React state — enables render in this component
+
+    // Build bone object map
     const boneObjectMap = new Map()
-    
-    // Traverse the entire scene to find all Bone objects
     gltf.scene.traverse((object: any) => {
-      // Check if this is a bone by checking if it's in our skeletonData
-      if (skeletonData && skeletonData.bones[object.name]) {
+      if (data.bones[object.name]) {
         boneObjectMap.set(object.name, object)
       }
-      
-      // Also check for bones with mixamorig prefix
-      if (object.name && object.name.startsWith('mixamorig')) {
-        const strippedName = object.name.replace(/^mixamorig/, '')
-        if (skeletonData && skeletonData.bones[strippedName]) {
-          // Store both with original and stripped names
+      if (object.name?.startsWith('mixamorig')) {
+        const stripped = object.name.replace(/^mixamorig/, '')
+        if (data.bones[stripped]) {
           boneObjectMap.set(object.name, object)
-          boneObjectMap.set(strippedName, object)
+          boneObjectMap.set(stripped, object)
         }
       }
     })
-    
-    // Store bone objects synchronously
-    setBoneObjects(boneObjectMap)
-    
-    // Register the GLTF scene for GLB export
+
+    setBoneObjects(boneObjectMap)       // sets module map + dispatches skeletonBoneObjectsReady
     setSkeletonGLTFScene(gltf.scene)
-    
-    // Find the root object to attach animations to
-    // Since there's no SkinnedMesh, we'll use the scene root with bones
+    setBonesReady(true)                 // gates BoneVisualizer / BoneConnection render
+  }, [gltf])
+
+  // ── Effect 2: Animation init ──────────────────────────────────────────────
+  // Runs once after GLTF is loaded. Does not need skeletonData.
+  useEffect(() => {
+    if (!gltf || animationInitialized) return
+
     let animationRoot: Object3D | null = null
-    
-    // Try to find SkinnedMesh first
     gltf.scene.traverse((object: any) => {
-      if (object.isSkinnedMesh && !animationRoot) {
-        animationRoot = object as SkinnedMesh
-      }
+      if (object.isSkinnedMesh && !animationRoot) animationRoot = object as SkinnedMesh
     })
-    
-    // If no SkinnedMesh, use the scene itself or Armature
     if (!animationRoot) {
       gltf.scene.traverse((object: any) => {
-        if (object.name === 'Armature' && !animationRoot) {
-          animationRoot = object
-        }
+        if (object.name === 'Armature' && !animationRoot) animationRoot = object
       })
     }
-    
-    // Fallback to scene root
-    if (!animationRoot) {
-      animationRoot = gltf.scene
-    }
-    
-    // Load FBX animations asynchronously
+    if (!animationRoot) animationRoot = gltf.scene
+
     loadAllAnimations()
       .then((animations) => {
-        if (animations.length === 0) {
-          return
-        }
-        
-        // Initialize animation mixer with loaded animations
+        if (animations.length === 0) return
         const success = AnimationManager.initAnimationMixer(animationRoot as any, animations)
-        
         if (success) {
-          // Auto-play first idle animation
-          const idleAnim = animations.find(a => 
-            a.name.toLowerCase().includes('idle')
-          )
-          const firstAnim = idleAnim || animations[0]
-          
-          AnimationManager.playAnimation(firstAnim.name)
+          const idleAnim = animations.find(a => a.name.toLowerCase().includes('idle'))
+          AnimationManager.playAnimation((idleAnim || animations[0]).name)
           setAnimationInitialized(true)
         }
       })
@@ -190,14 +139,10 @@ export default function Skeleton({
   
   if (!visible) return null
   
-  // Show loading state
-  if (!skeletonData) {
-    if (loadError) {
-      console.error('Skeleton load error:', loadError)
-      return null
-    }
-    return null // Loading...
-  }
+  // skeletonData is set synchronously from the GLTF in Effect 1.
+  // It's null only for the one render between useLoader resolving and the effect
+  // firing, which is imperceptible to the user.
+  if (!skeletonData) return null
   
   // Get bone names from skeleton data
   const boneNames = skeletonData.boneNames
@@ -250,8 +195,8 @@ export default function Skeleton({
       {/* Render the actual skeleton mesh with animations */}
       {gltf && <primitive object={gltf.scene} />}
       
-      {/* Render bone connections as cylinders */}
-      {boneNames.map((boneName: string) => {
+      {/* Render bone connections as cylinders — only once bone objects exist */}
+      {bonesReady && boneNames.map((boneName: string) => {
         const bone = skeletonData.bones[boneName]
         if (!bone || !bone.parent) return null
         
@@ -270,8 +215,8 @@ export default function Skeleton({
         )
       })}
       
-      {/* Render selection spheres at each bone position */}
-      {showJointHandles && boneNames.map((boneName: string) => {
+      {/* Render selection spheres at each bone position — only once bone objects exist */}
+      {bonesReady && showJointHandles && boneNames.map((boneName: string) => {
         const bone = skeletonData.bones[boneName]
         if (!bone) return null
         

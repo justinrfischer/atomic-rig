@@ -23,6 +23,8 @@ const isPublicRoute = createRouteMatcher([
   '/api/marketplace/listings/:id',  // Listing detail — public GET (route enforces auth for mutations)
   '/api/sentry-test(.*)',           // Sentry diagnostic
   '/api/share/:id',                 // Share GET — public (POST requires auth, enforced in route)
+  '/api/avatars/bones',             // MCP — static bone list, no auth needed
+  '/api/bits/catalog(.*)',          // MCP — public bit catalog
   '/marketplace(.*)',               // Marketplace browse pages — public
   '/share/(.*)',                    // Avatar share pages — public
   '/beta(.*)',                       // Beta landing page — public
@@ -98,15 +100,20 @@ export default clerkMiddleware(async (auth, request) => {
   if (!isPublicRoute(request)) {
     if (pathname.startsWith('/api/')) {
       // For API routes, return JSON 401 instead of redirecting to /sign-in.
-      // All API route handlers perform their own auth check and return proper errors.
-      // auth.protect() would redirect unauthenticated browser-fetch requests to /sign-in
-      // (which doesn't exist), causing the browser to surface a confusing 404.
-      const { userId } = await auth()
-      if (!userId) {
-        return NextResponse.json(
-          { error: 'Authentication required' },
-          { status: 401 }
-        )
+      // Check API key Bearer token first (MCP / machine clients), then Clerk session.
+      const internalApiKey = process.env.ATOMIC_RIG_INTERNAL_API_KEY
+      const authHeader = request.headers.get('authorization') ?? ''
+      const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null
+      const hasValidApiKey = internalApiKey && bearer === internalApiKey
+
+      if (!hasValidApiKey) {
+        const { userId } = await auth()
+        if (!userId) {
+          return NextResponse.json(
+            { error: 'Authentication required' },
+            { status: 401 }
+          )
+        }
       }
     } else {
       await auth.protect()

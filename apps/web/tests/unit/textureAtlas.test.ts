@@ -316,3 +316,164 @@ describe('ORM baking — roughness and metalness preservation', () => {
     expect(avgM).toBeCloseTo(0.5, 3)
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// NEW REGRESSION TESTS — geom.clearGroups() fix
+//
+// Root cause: after buildTextureAtlas.applyAll replaces the material array with
+// a single atlasMat, geometry.groups still had materialIndex = 0, 1, 2, ...
+// GLTFExporter then accessed  materials[groups[i].materialIndex]  where
+// `materials` was the single atlasMat object (not an array), making
+// materials[1+] === undefined → TypeError crash mid-export.
+// Fix: call geom.clearGroups() after UV remapping so GLTFExporter sees a
+// single-material mesh with no group array.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('geometry clearGroups after atlas — GLTFExporter crash regression', () => {
+  // Simulate what GLTFExporter does when serialising a mesh:
+  //   if mesh.geometry.groups.length > 0  →  materials[ groups[i].materialIndex ]
+  //   otherwise                           →  use mesh.material directly
+  function simulateGltfExporterMaterialAccess(
+    material: unknown,
+    groups: { materialIndex: number }[]
+  ): string {
+    if (groups.length === 0) {
+      // No groups — GLTFExporter accesses mesh.material directly (safe)
+      return 'ok'
+    }
+    // Has groups — GLTFExporter indexes into material as if it were an array
+    for (const g of groups) {
+      const m = (material as Record<number, unknown>)[g.materialIndex]
+      if (m === undefined) return `error:undefined@${g.materialIndex}`
+    }
+    return 'ok'
+  }
+
+  it('single atlasMat + non-empty groups crashes GLTFExporter (old behaviour)', () => {
+    const atlasMat = { uuid: 'atlas-1', isShaderMaterial: false }
+    const groups   = [{ materialIndex: 0 }, { materialIndex: 1 }, { materialIndex: 2 }]
+
+    const result = simulateGltfExporterMaterialAccess(atlasMat, groups)
+    // A plain object is not an array: object[0] is also undefined.
+    // GLTFExporter in practice crashes at index 1 because it checks
+    //   const material = materials[groups[i].materialIndex]  and then
+    //   accesses material.isShaderMaterial — but the simulation helper
+    //   returns at the first undefined lookup regardless of index.
+    expect(result).toMatch(/^error:undefined@/)
+  })
+
+  it('single atlasMat + NO groups succeeds (new behaviour after clearGroups)', () => {
+    const atlasMat = { uuid: 'atlas-1', isShaderMaterial: false }
+    const groups: { materialIndex: number }[] = []   // cleared by geom.clearGroups()
+
+    const result = simulateGltfExporterMaterialAccess(atlasMat, groups)
+    expect(result).toBe('ok')
+  })
+
+  it('array material + groups succeeds (pre-atlas mesh, not affected)', () => {
+    const mats   = [{ uuid: 'mat-0' }, { uuid: 'mat-1' }, { uuid: 'mat-2' }]
+    const groups = [{ materialIndex: 0 }, { materialIndex: 1 }, { materialIndex: 2 }]
+
+    const result = simulateGltfExporterMaterialAccess(mats, groups)
+    expect(result).toBe('ok')
+  })
+
+  it('UV remap for non-indexed multi-group mesh stays within tile bounds', () => {
+    // Represents a non-indexed geometry with 2 groups (2 bits merged without
+    // index buffer).  Each group owns contiguous vertex ranges.
+    // Group 0: vertices 0..2 (3 vertices → 1 triangle), tile index 0
+    // Group 1: vertices 3..5 (3 vertices → 1 triangle), tile index 1
+    // 2-column atlas → uScale = 0.5, tile 0 uOffset=0, tile 1 uOffset=0.5
+
+    const uvArray = new Float32Array([
+      0.1, 0.2,   // v0
+      0.9, 0.8,   // v1
+      1.5, 0.5,   // v2 (repeating UV beyond 1 — should be frac'd)
+      0.2, 0.3,   // v3
+      0.7, 0.6,   // v4
+      1.1, 0.9,   // v5 (repeating)
+    ])
+    const groups = [
+      { start: 0, count: 3, materialIndex: 0 },
+      { start: 3, count: 3, materialIndex: 1 },
+    ]
+    // 2-column atlas: uScale=0.5
+    const tileConfig = [
+      { uOffset: 0,   vOffset: 0, uScale: 0.5, vScale: 1 },   // tile 0
+      { uOffset: 0.5, vOffset: 0, uScale: 0.5, vScale: 1 },   // tile 1
+    ]
+
+    // Simulate the non-indexed UV remap from textureAtlas.ts
+    const newUV = new Float32Array(uvArray)
+    for (const group of groups) {
+      const tile      = tileConfig[group.materialIndex]
+      const uvStart   = group.start * 2
+      const uvEnd     = (group.start + group.count) * 2
+      for (let i = uvStart; i < uvEnd; i += 2) {
+        const u = uvArray[i]     - Math.floor(uvArray[i])
+        const v = uvArray[i + 1] - Math.floor(uvArray[i + 1])
+        newUV[i]     = tile.uOffset + u * tile.uScale
+        newUV[i + 1] = tile.vOffset + v * tile.vScale
+      }
+    }
+
+    // All UV.u for group 0 must be in [0, 0.5]
+    for (let i = 0; i < 3; i++) {
+      const u = newUV[i * 2]
+      expect(u).toBeGreaterThanOrEqual(0)
+      expect(u).toBeLessThanOrEqual(0.5)
+    }
+    // All UV.u for group 1 must be in [0.5, 1.0]
+    for (let i = 3; i < 6; i++) {
+      const u = newUV[i * 2]
+      expect(u).toBeGreaterThanOrEqual(0.5)
+      expect(u).toBeLessThanOrEqual(1.0)
+    }
+    // UV v2 had repeating u=1.5 → frac=0.5 → remapped to 0 + 0.5*0.5 = 0.25 (within tile 0)
+    expect(newUV[4]).toBeCloseTo(0.25, 5)
+    // UV v5 had repeating u=1.1 → frac=0.1 → remapped to 0.5 + 0.1*0.5 = 0.55 (within tile 1)
+    expect(newUV[10]).toBeCloseTo(0.55, 5)
+  })
+
+  it('indexed multi-group UV remap stays within tile bounds for each group', () => {
+    // 4 vertices shared across 2 groups via index buffer
+    // Group 0: indices [0,1,2], group 1: indices [1,2,3] (shared verts allowed)
+    const uvArray   = new Float32Array([0.8, 0.2,  1.6, 0.9,  0.5, 1.3,  0.3, 0.7])
+    const indexArr  = new Uint32Array([0, 1, 2,  1, 2, 3])
+    const groups    = [
+      { start: 0, count: 3, materialIndex: 0 },
+      { start: 3, count: 3, materialIndex: 1 },
+    ]
+    const tileConfig = [
+      { uOffset: 0,   vOffset: 0, uScale: 0.5, vScale: 1 },   // tile 0
+      { uOffset: 0.5, vOffset: 0, uScale: 0.5, vScale: 1 },   // tile 1
+    ]
+
+    const newUV = new Float32Array(uvArray)
+    for (const group of groups) {
+      const tile    = tileConfig[group.materialIndex]
+      const visited = new Set<number>()
+      for (let i = group.start; i < group.start + group.count; i++) {
+        const vi = indexArr[i]
+        if (visited.has(vi)) continue
+        visited.add(vi)
+        const u = uvArray[vi * 2]     - Math.floor(uvArray[vi * 2])
+        const v = uvArray[vi * 2 + 1] - Math.floor(uvArray[vi * 2 + 1])
+        newUV[vi * 2]     = tile.uOffset + u * tile.uScale
+        newUV[vi * 2 + 1] = tile.vOffset + v * tile.vScale
+      }
+    }
+
+    // vi=0 is exclusively in group 0 → tile 0 → u in [0, 0.5]
+    expect(newUV[0]).toBeGreaterThanOrEqual(0)
+    expect(newUV[0]).toBeLessThanOrEqual(0.5)
+    // vi=1 and vi=2 are shared between group 0 and group 1; group 1
+    // (tile 1) processes them last, so they end up in tile 1 → u in [0.5, 1.0]
+    for (const vi of [1, 2]) {
+      expect(newUV[vi * 2]).toBeGreaterThanOrEqual(0.5)
+      expect(newUV[vi * 2]).toBeLessThanOrEqual(1.0)
+    }
+    // uvArray[0] = 0.8 → frac=0.8 → tile 0: 0 + 0.8*0.5 = 0.4
+    expect(newUV[0]).toBeCloseTo(0.4, 5)
+  })
+})

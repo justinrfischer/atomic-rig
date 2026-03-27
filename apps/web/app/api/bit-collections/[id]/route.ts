@@ -7,8 +7,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@clerk/nextjs/server'
 import { getSupabaseAdmin } from '@/lib/supabase'
+import { getAuthenticatedUserId } from '@/lib/apiAuth'
 
 // GET /api/bit-collections/[id] - Get full collection data
 export async function GET(
@@ -16,7 +16,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { userId } = await auth()
+    const userId = await getAuthenticatedUserId(request)
     const { id } = await params
 
     const supabase = getSupabaseAdmin()
@@ -61,7 +61,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { userId } = await auth()
+    const userId = await getAuthenticatedUserId(request)
     const supabase = getSupabaseAdmin()
     const { id } = await params
 
@@ -121,7 +121,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { userId } = await auth()
+    const userId = await getAuthenticatedUserId(request)
     const { id } = await params
 
     if (!userId) {

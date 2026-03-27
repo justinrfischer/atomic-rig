@@ -14,9 +14,16 @@ import { serializeAvatar } from '@/lib/avatarSerializer'
 import { importAvatarJSON, validateImportedAvatar } from '@/lib/avatarImport'
 import { hydrateStoreAsync } from '@/lib/avatarSerializer'
 import { saveAvatarToCollection } from '@/lib/avatarCollection'
+import { syncAvatarToCloud } from '@/lib/cloudSync'
 import { generateAvatarThumbnail } from '@/lib/thumbnailGenerator'
+import dynamic from 'next/dynamic'
 import ExportGLBModal from '@/components/editor/ExportGLBModal'
-import ExportQualityDebug from '@/components/editor/ExportQualityDebug'
+// Lazy-loaded: chunk only downloads on first click of the dev menu item.
+// In production the menu item is hidden so this chunk is never requested.
+const ExportQualityDebug = dynamic(
+  () => import('@/components/editor/ExportQualityDebug'),
+  { ssr: false },
+)
 import NavMenu from '@/components/editor/NavMenu'
 import PublishListingModal from '@/components/marketplace/PublishListingModal'
 import UnpurchasedBitsModal from '@/components/editor/UnpurchasedBitsModal'
@@ -61,7 +68,19 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const [showShortcutsDialog, setShowShortcutsDialog] = useState(false)
   const [showSidebar, setShowSidebar] = useState(false)
   const [showExportGLBModal, setShowExportGLBModal] = useState(false)
-  const [showExportQualityDebug, setShowExportQualityDebug] = useState(false)
+  // Dev-only: persist across HMR remounts so the panel stays open when Next.js
+  // recompiles ExportQualityDebug's chunk after the first render.
+  const [showExportQualityDebug, _setShowExportQualityDebug] = useState<boolean>(
+    () => process.env.NODE_ENV === 'development' && typeof window !== 'undefined'
+      ? !!(window as any).__ar_devDebugPanelOpen
+      : false
+  )
+  const setShowExportQualityDebug = (val: boolean) => {
+    if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
+      ;(window as any).__ar_devDebugPanelOpen = val
+    }
+    _setShowExportQualityDebug(val)
+  }
   const [showSellAvatarModal, setShowSellAvatarModal] = useState(false)
   const [showUnpurchasedModal, setShowUnpurchasedModal] = useState(false)
   const [showShareModal, setShowShareModal] = useState(false)
@@ -88,6 +107,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         createdDate
       )
       saveAvatarToCollection(avatar)
+      await syncAvatarToCloud(avatar)
       markSaved()
       toast.success('Avatar saved', { description: `${avatarName} saved to collection` })
     } catch (error) {

@@ -15,6 +15,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // ── Dependencies that avatarStore.ts imports need mocking ─────────────────────
 
+vi.mock('@/lib/supabase', () => ({
+  supabase: {},
+  getSupabaseAdmin: () => ({}),
+}))
+
 vi.mock('@/lib/skeleton', () => ({
   getBone: () => null,
   getBoneObject: () => null,

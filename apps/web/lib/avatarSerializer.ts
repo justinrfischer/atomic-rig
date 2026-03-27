@@ -40,6 +40,22 @@ function migrateLegacyMaterial(old: LegacyMaterial): MaterialChannels {
 }
 
 /**
+ * Normalise a vec3 that may arrive as [x,y,z] (editor format) or {x,y,z}
+ * (MCP format), or may be missing entirely. Returns a guaranteed
+ * [number, number, number] tuple so Three.js never sees undefined indices.
+ */
+function normalizeVec3(v: unknown, def: [number, number, number]): [number, number, number] {
+  if (Array.isArray(v) && v.length === 3)
+    return [v[0] ?? def[0], v[1] ?? def[1], v[2] ?? def[2]]
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>
+    if ('x' in o || 'y' in o || 'z' in o)
+      return [(o.x as number) ?? def[0], (o.y as number) ?? def[1], (o.z as number) ?? def[2]]
+  }
+  return def
+}
+
+/**
  * Normalise a raw material value: migrate legacy format if needed.
  */
 function normalizeMaterial(raw: unknown): MaterialChannels {
@@ -76,6 +92,9 @@ export function serializeAvatar(
   const finalAvatarId = avatarId || uuidv4()
   
   // Convert runtime BitInstance to schema BitInstanceSchema
+  // isDirty is saved explicitly as false so that when the avatar is reloaded the
+  // editor can distinguish "already bone-locally placed" bits (isDirty=false)
+  // from "needs auto-sizing" bits (isDirty=undefined/true, e.g. MCP-created).
   const bits: BitInstanceSchema[] = placedBits.map(bit => ({
     instanceId: bit.id,
     bitId: bit.bitId,
@@ -86,6 +105,7 @@ export function serializeAvatar(
       scale: bit.transform.scale
     },
     material: bit.material,  // MaterialChannels — serialize as-is
+    isDirty: false,  // Serialized bits are always clean (bone-local transforms already applied)
     ...(bit.sourceCollectionId ? { sourceCollectionId: bit.sourceCollectionId } : {})
   }))
   
@@ -190,17 +210,24 @@ export function hydrateStore(avatar: Avatar): {
       continue
     }
     
-    // Convert to runtime format — migrate legacy material if needed
+    // Convert to runtime format — migrate legacy material if needed.
+    // normalizeVec3 also handles MCP-stored {x,y,z} objects and missing fields
+    // so TransformableBit never receives undefined at position/rotation/scale[i].
+    const t = bit.transform as unknown as Record<string, unknown> | undefined
     const runtimeBit: BitInstance = {
       id: bit.instanceId,
       bitId: bit.bitId,
       jointId: bit.jointId,
       transform: {
-        position: bit.transform.position,
-        rotation: bit.transform.rotation,
-        scale: bit.transform.scale
+        position: normalizeVec3(t?.position, [0, 0, 0]),
+        rotation: normalizeVec3(t?.rotation, [0, 0, 0]),
+        scale:    normalizeVec3(t?.scale,    [1, 1, 1]),
       },
       material: normalizeMaterial(bit.material),
+      // isDirty=false means the bit was saved with correct bone-local transforms and
+      // should be applied as-is.  Anything else (undefined = MCP-created, true = needs
+      // recalc) triggers auto-sizing in TransformableBit.
+      isDirty: (bit as any).isDirty === false ? false : true,
       ...(bit.sourceCollectionId ? { sourceCollectionId: bit.sourceCollectionId } : {})
     }
     

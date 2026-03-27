@@ -47,6 +47,8 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
+      // export-quality-debug requires auth (storageState) — run it only via chromium-auth
+      testIgnore: /export-quality-debug\.spec\.ts/,
     },
     // Authenticated project — loads saved session so individual tests skip sign-in
     {
@@ -56,7 +58,7 @@ export default defineConfig({
         storageState: STORAGE_STATE,
       },
       dependencies: ['setup'],
-      testMatch: /export-quality-debug\.spec\.ts/,
+      testMatch: /export-quality-debug\.spec\.ts|bisect-nav-click\.spec\.ts/,
     },
   ],
 })

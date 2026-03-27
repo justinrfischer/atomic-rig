@@ -74,8 +74,12 @@ See `.claude/commands.md` for full reference. Quick summary:
 - `npx playwright test` — E2E tests
 
 ## Deeper Context
+- `ARCHITECTURE.md` — living system map: subsystems, data flows, marketplace deep-dive, decisions summary
+- `DATABASE.md` — consolidated schema for all Supabase tables, migration order, RLS summary
+- `API.md` — full route index: auth requirements, DB tables touched, request/response notes
+- `TESTING.md` — coverage map, how to run, CI status, known gaps
 - `.claude/code-patterns.md` — canonical code examples (event-driven, history, NumberInput)
 - `.claude/file-structure.md` — full key file map with TypeScript interfaces
-- `.claude/decisions.md` — why key architectural decisions were made
-- `.claude/known-issues.md` — resolved bugs and active limitatons
+- `.claude/decisions.md` — full ADR rationale for key architectural decisions
+- `.claude/known-issues.md` — resolved bugs and active limitations
 - `.claude/tasks/` — detailed task specs for each feature area

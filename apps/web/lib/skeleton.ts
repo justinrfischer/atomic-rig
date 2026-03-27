@@ -55,6 +55,14 @@ export function getActiveSkeleton(): SkeletonData | null {
 }
 
 /**
+ * Set the active skeleton data directly (from an already-loaded GLTF).
+ * This avoids a second HTTP request inside initializeSkeleton().
+ */
+export function setActiveSkeleton(data: SkeletonData): void {
+  activeSkeleton = data
+}
+
+/**
  * Get bone by name (backward compatible with old getJoint function)
  */
 export function getBone(boneName: string): SkeletonBone | null {

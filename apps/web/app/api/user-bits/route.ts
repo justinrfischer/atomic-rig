@@ -5,17 +5,17 @@
  * GET /api/user-bits
  */
 
-import { auth } from '@clerk/nextjs/server'
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase'
+import { getAuthenticatedUserId } from '@/lib/apiAuth'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     // Get authenticated user
-    const { userId } = await auth()
-    
-    console.log('[user-bits API] userId from Clerk:', userId)
-    
+    const userId = await getAuthenticatedUserId(request)
+
+    console.log('[user-bits API] userId:', userId)
+
     if (!userId) {
       return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 })
     }

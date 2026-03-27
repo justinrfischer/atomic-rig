@@ -6,6 +6,7 @@ import { useAvatarStore } from '@/lib/avatarStore'
 import { serializeAvatar } from '@/lib/avatarSerializer'
 import { saveAvatarToCollection } from '@/lib/avatarCollection'
 import { generateAvatarThumbnail } from '@/lib/thumbnailGenerator'
+import { syncAvatarToCloud } from '@/lib/cloudSync'
 
 /**
  * Reusable hook that encapsulates the save-to-collection flow.
@@ -41,6 +42,7 @@ export function useSaveAvatar() {
         createdDate
       )
       saveAvatarToCollection(avatar)
+      await syncAvatarToCloud(avatar)
       markSaved()
       toast.success('Avatar saved', { description: `${avatarName} saved to collection` })
     } catch (error) {
