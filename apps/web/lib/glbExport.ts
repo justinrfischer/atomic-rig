@@ -414,6 +414,35 @@ export async function exportAvatarGLB(
   const clonedBoneMap = new Map<string, THREE.Object3D>()
   skeletonClone.traverse((obj) => { clonedBoneMap.set(obj.name, obj) })
 
+  // Bake Armature scale into bone positions so the exported GLB has a clean
+  // scale-1 Armature with bones stored in metres.
+  //
+  // The Mixamo FBX→GLB pipeline leaves the Armature node at scale [0.01, 0.01, 0.01]
+  // with all bone translations in centimetres. Applications (Blender, Unity, VRChat)
+  // expect avatars with no scale on the root armature node and bones positioned in
+  // metres. When the 0.01 scale is preserved in the export, users see the armature
+  // as 100× oversized after importing (applying scale in Blender or importing into
+  // Unity causes the skeleton to balloon to centimetre-unit proportions).
+  //
+  // This operation does NOT change any bone world matrix; it merely redistributes
+  // the Armature scale into each descendant's local position. The boneInverse
+  // matrices computed below (from bone.matrixWorld) are therefore identical to what
+  // they would have been without this step, and all skinning math is unaffected.
+  const armatureNode = clonedBoneMap.get('Armature')
+  if (armatureNode) {
+    const armScale = armatureNode.scale.clone()
+    if (Math.abs(armScale.x - 1) > 1e-5 || Math.abs(armScale.y - 1) > 1e-5 || Math.abs(armScale.z - 1) > 1e-5) {
+      armatureNode.traverse((child) => {
+        if (child === armatureNode) return
+        child.position.multiply(armScale)
+        child.updateMatrix()
+      })
+      armatureNode.scale.set(1, 1, 1)
+      armatureNode.updateMatrix()
+      console.log(`[glbExport] Baked Armature scale [${armScale.x.toFixed(4)}, ${armScale.y.toFixed(4)}, ${armScale.z.toFixed(4)}] into bone positions.`)
+    }
+  }
+
   // Apply target-specific structural patches (e.g. reparent Neck/Shoulders to
   // the correct Chest bone for VRChat) BEFORE the validator runs so the
   // hierarchy is correct when validation checks parent relationships.
