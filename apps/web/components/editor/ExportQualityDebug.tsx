@@ -378,6 +378,7 @@ function captureSceneSnapshot(scene: THREE.Object3D, size = 512): string {
 
   // Remove scene from threeScene so the caller's object isn't orphaned
   threeScene.remove(scene)
+  renderer.forceContextLoss()
   renderer.dispose()
 
   return dataUrl

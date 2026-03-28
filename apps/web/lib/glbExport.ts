@@ -216,7 +216,7 @@ function assembleStepPreviewScene(
       const newBones = origSkeleton.bones.map((b) => clonedBoneMap.get(b.name) ?? b)
       const newBoneInverses = origSkeleton.boneInverses.map((m) => m.clone())
       const newSkeleton = new THREE.Skeleton(newBones, newBoneInverses)
-      sm.bind(newSkeleton, new THREE.Matrix4())
+      sm.bind(newSkeleton, sm.bindMatrix.clone())
       root.add(sm)
     } else if (comp.mesh.parent !== null) {
       // Live scene mesh — bake world-space transform so it appears correctly
