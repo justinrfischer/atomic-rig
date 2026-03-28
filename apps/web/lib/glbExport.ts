@@ -227,8 +227,13 @@ function assembleStepPreviewScene(
       mesh.matrixWorld.copy(comp.mesh.matrixWorld)
       root.add(mesh)
     } else {
-      // Formatter-generated mesh (no parent in scene) — add as-is;
-      // combined/decimated meshes carry world-space vertices already.
+      // Formatter-generated mesh (no parent in scene).
+      // Two sub-cases, both render correctly:
+      //   a) Combined/decimated mesh: world-baked vertices + identity matrix.
+      //      matrixWorld = root.matrixWorld × identity = identity → vertices at world pos.
+      //   b) Per-bit atlas/decimated proxy: local-space vertices + world matrix in .matrix.
+      //      matrixAutoUpdate=false so Three.js uses .matrix directly.
+      //      matrixWorld = root.matrixWorld × world_matrix = world_matrix → vertices at world pos.
       root.add(mesh)
     }
   }
@@ -717,6 +722,14 @@ export async function exportAvatarGLB(
         boneWorldInv
           .multiply(comp.mesh.matrixWorld)
           .decompose(clonedMesh.position, clonedMesh.quaternion, clonedMesh.scale)
+        // Rebuild clonedMesh.matrix from the decomposed local p/q/s.
+        // Formatter-generated proxies (decimateMeshes, buildTextureAtlas) set
+        // matrixAutoUpdate=false and store the world matrix in .matrix.  Without
+        // this explicit sync, GLTFExporter reads the world matrix as the node's
+        // local transform (GLTFExporter only calls updateMatrix() when
+        // matrixAutoUpdate=true), causing the mesh to appear at a double-applied
+        // bone transform (0.01 armature scale × 0.01 again = 0.0001×, invisible).
+        clonedMesh.updateMatrix()
         ;(targetBone as THREE.Object3D).add(clonedMesh)
       } else {
         exportScene.add(clonedMesh)
