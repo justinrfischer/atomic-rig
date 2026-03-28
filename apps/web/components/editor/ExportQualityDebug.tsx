@@ -1061,11 +1061,13 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
               scene={selectedStepIdx >= 0 ? (pipelineSteps[selectedStepIdx]?.scene ?? null) : exportedScene}
               stats={selectedStepIdx >= 0
                 ? (pipelineSteps[selectedStepIdx] ? {
-                    meshes: [],
+                    meshes: pipelineSteps[selectedStepIdx].meshStats,
                     totalTris: pipelineSteps[selectedStepIdx].triCount,
-                    totalVerts: 0,
-                    materialCount: 0,
-                    skinnedMeshCount: 0,
+                    totalVerts: pipelineSteps[selectedStepIdx].meshStats.reduce(
+                      (s, m) => s + m.vertices, 0
+                    ),
+                    materialCount: pipelineSteps[selectedStepIdx].materialCount,
+                    skinnedMeshCount: pipelineSteps[selectedStepIdx].skinnedMeshCount,
                   } : null)
                 : exportedStats}
               loading={isRunning && !exportedScene && !exportError && pipelineSteps.length === 0}
