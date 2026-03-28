@@ -773,6 +773,8 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
   const [pipelineSteps, setPipelineSteps] = useState<PipelineStepResult[]>([])
   // -1 = show final exported GLB (round-trip), 0+ = show pipeline step preview
   const [selectedStepIdx, setSelectedStepIdx] = useState(-1)
+  // Auto-run similarity comparisons (live vs each step + final GLB) populated after runAnalysis
+  const [stepComparisons, setStepComparisons] = useState<StepComparison[]>([])
   const [log, setLog] = useState<string[]>([])
 
   const addLog = useCallback((msg: string) => {
@@ -816,6 +818,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
     setExportBlob(null)
     setPipelineSteps([])
     setSelectedStepIdx(-1)
+    setStepComparisons([])
     addLog('--- Starting quality analysis ---')
 
     try {
@@ -904,6 +907,33 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
       }
       setExportedScene(gltf.scene)
       setExportedStats(es)
+
+      // Auto-run degradation comparisons: capture live scene once, then compare
+      // each pipeline step and the final GLB against it.
+      if (result.steps && result.steps.length > 0) {
+        addLog('Running degradation comparisons…')
+        try {
+          const liveSnap = captureSceneSnapshot(live)
+          const comparisons: StepComparison[] = []
+
+          for (let i = 0; i < result.steps.length; i++) {
+            const step = result.steps[i]
+            const stepSnap = captureSceneSnapshot(step.scene)
+            const cmp = await doImageComparison(liveSnap, stepSnap, 0)
+            comparisons.push({ stepIdx: i, similarity: cmp.similarity })
+            addLog(`${step.label}: ${cmp.similarity.toFixed(1)}% vs live`)
+          }
+
+          const finalSnap = captureSceneSnapshot(gltf.scene)
+          const finalCmp = await doImageComparison(liveSnap, finalSnap, 0)
+          comparisons.push({ stepIdx: -1, similarity: finalCmp.similarity })
+          addLog(`Final GLB: ${finalCmp.similarity.toFixed(1)}% vs live`)
+
+          setStepComparisons(comparisons)
+        } catch (cmpErr) {
+          addLog(`Degradation comparison error: ${cmpErr instanceof Error ? cmpErr.message : String(cmpErr)}`)
+        }
+      }
 
       addLog('Analysis complete.')
     } catch (e) {
