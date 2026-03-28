@@ -733,6 +733,117 @@ function DiffTable({ liveStats, exportedStats }: DiffTableProps) {
 }
 
 // ---------------------------------------------------------------------------
+// Pipeline Degradation table
+// ---------------------------------------------------------------------------
+
+interface PipelineDegradationTableProps {
+  steps: PipelineStepResult[]
+  stepComparisons: StepComparison[]
+  exportedStats: SideStats | null
+  selectedStepIdx: number
+  onSelectStep: (idx: number) => void
+}
+
+function PipelineDegradationTable({
+  steps,
+  stepComparisons,
+  exportedStats,
+  selectedStepIdx,
+  onSelectStep,
+}: PipelineDegradationTableProps) {
+  const compMap = new Map<number, number>()
+  for (const c of stepComparisons) compMap.set(c.stepIdx, c.similarity)
+
+  const similarityBarColor = (pct: number) => {
+    if (pct >= 85) return 'bg-green-500'
+    if (pct >= 70) return 'bg-amber-500'
+    return 'bg-red-500'
+  }
+
+  const rows: Array<{
+    idx: number
+    label: string
+    triCount: number
+    meshCount: number
+    materialCount: number
+    skinnedMeshCount: number
+    star?: boolean
+  }> = steps.map((step, i) => ({
+    idx: i,
+    label: step.label,
+    triCount: step.triCount,
+    meshCount: step.meshCount,
+    materialCount: step.materialCount,
+    skinnedMeshCount: step.skinnedMeshCount,
+  }))
+
+  // Final GLB row
+  rows.push({
+    idx: -1,
+    label: 'Final GLB',
+    triCount: exportedStats?.totalTris ?? 0,
+    meshCount: exportedStats?.meshes.length ?? 0,
+    materialCount: exportedStats?.materialCount ?? 0,
+    skinnedMeshCount: exportedStats?.skinnedMeshCount ?? 0,
+    star: true,
+  })
+
+  return (
+    <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
+      <div className="flex items-center gap-2 mb-3">
+        <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Pipeline Degradation</h3>
+        <span className="text-xs text-gray-600 ml-auto">vs live</span>
+      </div>
+      <div className="space-y-0.5">
+        {rows.map((row) => {
+          const sim = compMap.get(row.idx)
+          const isSelected = selectedStepIdx === row.idx
+          return (
+            <button
+              key={row.idx}
+              onClick={() => onSelectStep(row.idx)}
+              className={`w-full flex items-center gap-2 px-3 py-1.5 rounded text-xs font-mono transition-colors hover:bg-gray-800 text-left ${
+                isSelected ? 'border-l-2 border-blue-500 bg-gray-800/60' : 'border-l-2 border-transparent'
+              }`}
+            >
+              <span className="w-36 shrink-0 text-gray-200 truncate">
+                {row.star ? '★ ' : ''}{row.label}
+              </span>
+              <span className="w-16 text-right text-gray-400 shrink-0">
+                {row.triCount.toLocaleString()}t
+              </span>
+              <span className="w-8 text-right text-gray-500 shrink-0">
+                {row.materialCount}m
+              </span>
+              <span className="w-14 text-right text-gray-500 shrink-0">
+                {row.skinnedMeshCount} skin
+              </span>
+              {sim !== undefined ? (
+                <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                  <div className="flex-1 h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${similarityBarColor(sim)}`}
+                      style={{ width: `${Math.max(0, Math.min(100, sim))}%` }}
+                    />
+                  </div>
+                  <span className={`w-12 text-right shrink-0 ${
+                    sim >= 85 ? 'text-green-400' : sim >= 70 ? 'text-amber-400' : 'text-red-400'
+                  }`}>
+                    {sim.toFixed(1)}%
+                  </span>
+                </div>
+              ) : (
+                <span className="flex-1 text-gray-600 text-right">—</span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Main overlay component
 // ---------------------------------------------------------------------------
 
@@ -1176,6 +1287,17 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
             />
           </div>
         </div>
+
+        {/* Pipeline Degradation table — shown after analysis when comparisons are ready */}
+        {pipelineSteps.length > 0 && stepComparisons.length > 0 && (
+          <PipelineDegradationTable
+            steps={pipelineSteps}
+            stepComparisons={stepComparisons}
+            exportedStats={exportedStats}
+            selectedStepIdx={selectedStepIdx}
+            onSelectStep={setSelectedStepIdx}
+          />
+        )}
 
         {/* Snapshot comparison result */}
         {comparison && (
