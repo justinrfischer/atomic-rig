@@ -191,9 +191,19 @@ function assembleStepPreviewScene(
   const root = new THREE.Group()
   root.name = `step_${formatterName}`
 
-  // Clone the skeleton so each step preview has its own independent hierarchy.
+  // Clone the skeleton so each step preview has independent bone objects.
+  //
+  // Important: do NOT add skeletonCloneForStep to root.  The skeleton GLTF
+  // scene (skeletonRef) includes the visible character SkinnedMesh body.  If
+  // it is in root, captureSceneSnapshot() fits the camera to a bounding box
+  // that includes the body mesh, while the live snapshot (collectLiveScene)
+  // has no body mesh — different bounding boxes → different camera positions →
+  // avatar at different pixel coords → 0% similarity in every step comparison.
+  //
+  // Bone matrixWorld values are set by the explicit updateMatrixWorld() call
+  // below and read by skeleton.update() inside the renderer.  Three.js reads
+  // bone.matrixWorld directly; the bones do not need to be in the scene graph.
   const skeletonCloneForStep = skeletonRef.clone(true)
-  root.add(skeletonCloneForStep)
   skeletonCloneForStep.updateMatrixWorld(true)
 
   // Build a name → cloned bone map so we can rebind SkinnedMeshes.
