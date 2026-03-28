@@ -11,6 +11,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useUser } from '@clerk/nextjs'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { exportAvatarGLB, downloadGLB } from '@/lib/glbExport'
 import { EXPORT_TARGETS } from '@/lib/exportTargets/index'
@@ -20,11 +21,12 @@ import { matchingPatches, applySkeletonPatches } from '@/lib/skeletonPatcher'
 import { getBoneObjects } from '@/lib/skeleton'
 import { POSE_DEFINITIONS, type PoseId } from '@/lib/skeletonPoser'
 import { isMeshoptReady, initMeshopt } from '@/lib/formatters/meshDecimator'
+import { tierAtLeast } from '@/lib/subscriptionManager'
 
 // ---------------------------------------------------------------------------
-// Feature flag — bypass paid gate during development
+// Feature flag — bypass paid gate during development (env var takes precedence)
 // ---------------------------------------------------------------------------
-const EXPORT_ENABLED = process.env.NEXT_PUBLIC_ENABLE_GLB_EXPORT === 'true'
+const DEV_EXPORT_OVERRIDE = process.env.NEXT_PUBLIC_ENABLE_GLB_EXPORT === 'true'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -56,6 +58,10 @@ const emptyValidation: ValidationState = {
 // ---------------------------------------------------------------------------
 
 export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps) {
+  const { user } = useUser()
+  const subscriptionTier = (user?.publicMetadata?.tier as string | undefined) ?? 'free'
+  const exportEnabled = DEV_EXPORT_OVERRIDE || tierAtLeast(subscriptionTier as 'free' | 'pro' | 'dev', 'pro')
+
   const placedBits = useAvatarStore((state) => state.placedBits)
   const avatarName = useAvatarStore((state) => state.avatarName)
 
@@ -154,7 +160,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
   if (!isOpen) return null
 
   const hasBlockingErrors = trueBlockingErrors.length > 0
-  const canDownload = EXPORT_ENABLED && validation.ran && !hasBlockingErrors && !isExporting
+  const canDownload = exportEnabled && validation.ran && !hasBlockingErrors && !isExporting
 
   // -------------------------------------------------------------------------
   // Handlers
@@ -499,7 +505,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
           )}
 
           {/* Paid gate notice */}
-          {!EXPORT_ENABLED && (
+          {!exportEnabled && (
             <div className="bg-amber-50 border border-amber-200 rounded-2xl px-3 py-3">
               <p className="text-sm font-medium text-amber-700">PRO Feature</p>
               <p className="mt-0.5 text-xs text-amber-600">
