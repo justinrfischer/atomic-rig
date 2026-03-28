@@ -319,6 +319,71 @@ async function doImageComparison(
 }
 
 // ---------------------------------------------------------------------------
+// StepComparison type
+// ---------------------------------------------------------------------------
+
+interface StepComparison {
+  /** Index into pipelineSteps[], or -1 for Final GLB */
+  stepIdx: number
+  /** 0–100 % similarity vs live scene */
+  similarity: number
+}
+
+// ---------------------------------------------------------------------------
+// Offscreen scene snapshot — for auto degradation comparisons
+// ---------------------------------------------------------------------------
+
+/**
+ * Render `scene` into an offscreen 512×512 canvas with the same lighting and
+ * background as the visible panels, fit the camera to the scene bounding box,
+ * and return a PNG data URL.  The renderer and controls are immediately disposed.
+ */
+function captureSceneSnapshot(scene: THREE.Object3D, size = 512): string {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true })
+  renderer.setPixelRatio(1)
+  renderer.setSize(size, size, false)
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+
+  const threeScene = new THREE.Scene()
+  threeScene.background = new THREE.Color(0x141420)
+
+  const ambient = new THREE.AmbientLight(0xffffff, 0.5)
+  const dir = new THREE.DirectionalLight(0xffffff, 1.3)
+  dir.position.set(2, 4, 3)
+  const dir2 = new THREE.DirectionalLight(0x8888ff, 0.4)
+  dir2.position.set(-2, 1, -2)
+  threeScene.add(ambient, dir, dir2)
+
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.001, 200)
+  camera.position.set(0, 1, 2)
+
+  threeScene.add(scene)
+  scene.updateMatrixWorld(true)
+
+  const box = new THREE.Box3().setFromObject(scene, true)
+  if (!box.isEmpty()) {
+    const center = box.getCenter(new THREE.Vector3())
+    const size3 = box.getSize(new THREE.Vector3())
+    const diag = size3.length()
+    camera.position.set(center.x, center.y + diag * 0.2, center.z + diag * 1.1)
+    camera.lookAt(center)
+    camera.updateMatrixWorld()
+  }
+
+  renderer.render(threeScene, camera)
+  const dataUrl = canvas.toDataURL('image/png')
+
+  // Remove scene from threeScene so the caller's object isn't orphaned
+  threeScene.remove(scene)
+  renderer.dispose()
+
+  return dataUrl
+}
+
+// ---------------------------------------------------------------------------
 // Three.js scene renderer hook
 // ---------------------------------------------------------------------------
 
