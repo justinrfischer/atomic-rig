@@ -174,10 +174,13 @@ const STEP_LABELS: Record<string, string> = {
 /**
  * Build a directly-renderable Three.js preview scene for one pipeline snapshot.
  *
- * For meshes that are still live (have a parent in the scene), their world-space
- * transform is baked so they appear at the correct position.  For
- * formatter-generated meshes (no parent), they are added at their own local
- * coordinates — combined/decimated meshes already have world-space vertices.
+ * Clones the skeleton, builds a name→bone map from the clone, then rebinds
+ * every SkinnedMesh to a new THREE.Skeleton referencing the cloned bones so
+ * that the preview deforms correctly.  Static meshes have their world-space
+ * transforms baked as before.
+ *
+ * Also computes full mesh/material/skinning stats by traversing the assembled
+ * root, which are carried in the returned PipelineStepResult.
  */
 function assembleStepPreviewScene(
   label: string,
@@ -187,27 +190,34 @@ function assembleStepPreviewScene(
 ): PipelineStepResult {
   const root = new THREE.Group()
   root.name = `step_${formatterName}`
-  root.add(skeletonRef.clone(true))
 
-  let triCount = 0
-  let meshCount = 0
+  // Clone the skeleton so each step preview has its own independent hierarchy.
+  const skeletonCloneForStep = skeletonRef.clone(true)
+  root.add(skeletonCloneForStep)
+  skeletonCloneForStep.updateMatrixWorld(true)
+
+  // Build a name → cloned bone map so we can rebind SkinnedMeshes.
+  const clonedBoneMap = new Map<string, THREE.Bone>()
+  skeletonCloneForStep.traverse((obj) => {
+    if ((obj as THREE.Bone).isBone || obj.type === 'Bone') {
+      clonedBoneMap.set(obj.name, obj as THREE.Bone)
+    }
+  })
 
   for (const comp of components) {
     if (comp.id === 'skeleton') continue
 
     const mesh = comp.mesh.clone()
-    const geo = mesh.geometry
-    if (geo) {
-      triCount += geo.index
-        ? geo.index.count / 3
-        : (geo.attributes.position?.count ?? 0) / 3
-    }
-    meshCount++
 
     if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
-      // Skinned mesh: add at root; skeleton rebinding is not performed here
-      // but the geometry is still visible for inspection.
-      root.add(mesh)
+      // Rebind to cloned bones so the skinned mesh deforms with the correct skeleton.
+      const sm = mesh as THREE.SkinnedMesh
+      const origSkeleton = sm.skeleton
+      const newBones = origSkeleton.bones.map((b) => clonedBoneMap.get(b.name) ?? b)
+      const newBoneInverses = origSkeleton.boneInverses.map((m) => m.clone())
+      const newSkeleton = new THREE.Skeleton(newBones, newBoneInverses)
+      sm.bind(newSkeleton, new THREE.Matrix4())
+      root.add(sm)
     } else if (comp.mesh.parent !== null) {
       // Live scene mesh — bake world-space transform so it appears correctly
       // regardless of the Armature's 0.01 scale.
@@ -223,7 +233,70 @@ function assembleStepPreviewScene(
     }
   }
 
-  return { label, formatterName, scene: root, triCount: Math.floor(triCount), meshCount }
+  // Collect stats by traversing the assembled root.
+  // Mirrors collectStats() in ExportQualityDebug.tsx but inlined to avoid a
+  // cross-module dependency.
+  const meshStatsArr: PipelineStepResult['meshStats'] = []
+  const matUuids = new Set<string>()
+  let triCount = 0
+  let meshCount = 0
+  let skinnedMeshCount = 0
+
+  root.traverse((obj) => {
+    const m = obj as THREE.Mesh
+    if (!m.isMesh) return
+    // Skip the invisible skeleton carrier SkinnedMesh (no geometry)
+    const geo = m.geometry
+    if (!geo || !geo.attributes.position) return
+
+    const tris = Math.round(
+      geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3
+    )
+    const verts = geo.attributes.position.count
+    const rawMat = Array.isArray(m.material) ? m.material[0] : m.material
+    // textureDim
+    let texDim = 'unknown'
+    if (rawMat) {
+      const stdMat = rawMat as THREE.MeshStandardMaterial
+      if (stdMat.map?.image) {
+        const img = stdMat.map.image as HTMLImageElement | ImageBitmap
+        const w = (img as HTMLImageElement).naturalWidth ?? (img as ImageBitmap).width ?? 0
+        const h = (img as HTMLImageElement).naturalHeight ?? (img as ImageBitmap).height ?? 0
+        texDim = w && h ? `${w}×${h}` : 'image?'
+      } else {
+        const c = stdMat.color
+        if (c) {
+          texDim = `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)})`
+        } else {
+          texDim = 'solid colour'
+        }
+      }
+    }
+    const matArr = Array.isArray(m.material) ? m.material : [m.material]
+    matArr.forEach((mt) => mt && matUuids.add(mt.uuid))
+
+    if ((m as THREE.SkinnedMesh).isSkinnedMesh) skinnedMeshCount++
+    triCount += tris
+    meshCount++
+    meshStatsArr.push({
+      name: m.name || '(unnamed)',
+      triangles: tris,
+      vertices: verts,
+      textureDim: texDim,
+      materialName: rawMat ? (rawMat.name || rawMat.type) : 'none',
+    })
+  })
+
+  return {
+    label,
+    formatterName,
+    scene: root,
+    triCount,
+    meshCount,
+    materialCount: matUuids.size,
+    skinnedMeshCount,
+    meshStats: meshStatsArr,
+  }
 }
 
 // ---------------------------------------------------------------------------
