@@ -360,6 +360,12 @@ function captureSceneSnapshot(scene: THREE.Object3D, size = 512): string {
   const camera = new THREE.PerspectiveCamera(48, 1, 0.001, 200)
   camera.position.set(0, 1, 2)
 
+  // Save the scene's current parent so we can restore it after the snapshot.
+  // THREE.Object3D.add() always removes the object from its existing parent first,
+  // so without this restore the live scene would be stolen from the left viewport
+  // and go blank after captureSceneSnapshot(live) returns.
+  const originalParent = scene.parent
+
   threeScene.add(scene)
   scene.updateMatrixWorld(true)
 
@@ -376,8 +382,11 @@ function captureSceneSnapshot(scene: THREE.Object3D, size = 512): string {
   renderer.render(threeScene, camera)
   const dataUrl = canvas.toDataURL('image/png')
 
-  // Remove scene from threeScene so the caller's object isn't orphaned
+  // Detach from local threeScene, then re-attach to original parent if any.
   threeScene.remove(scene)
+  if (originalParent) {
+    originalParent.add(scene)
+  }
   renderer.forceContextLoss()
   renderer.dispose()
 
