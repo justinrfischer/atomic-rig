@@ -137,6 +137,18 @@ export interface PipelineStepResult {
   triCount: number
   /** Mesh count at this stage (excluding skeleton carrier) */
   meshCount: number
+  /** Unique material count at this stage */
+  materialCount: number
+  /** Number of SkinnedMesh objects at this stage */
+  skinnedMeshCount: number
+  /** Per-mesh detail — mirrors MeshStat in ExportQualityDebug.tsx */
+  meshStats: Array<{
+    name: string
+    triangles: number
+    vertices: number
+    textureDim: string
+    materialName: string
+  }>
 }
 
 // ---------------------------------------------------------------------------
