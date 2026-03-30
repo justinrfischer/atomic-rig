@@ -435,7 +435,7 @@ export default function Viewport() {
     transformMode, 
     setTransformMode, 
     selectedInstanceId,
-    showSkeleton,
+    showSkeletonHelpers,
     showEnvironment,
     showJointHandles,
     splatPosition,
@@ -729,9 +729,9 @@ export default function Viewport() {
         )}
         
         {/* 3D Content */}
-        <Skeleton 
-          visible={showSkeleton} 
-          enablePlacement={true} 
+        <Skeleton
+          showHelpers={showSkeletonHelpers}
+          enablePlacement={true}
           showJointHandles={showJointHandles}
         />
         

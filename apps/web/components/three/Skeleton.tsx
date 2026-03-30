@@ -13,7 +13,7 @@ import * as AnimationManager from '@/lib/animationManager'
 import { loadAllAnimations } from '@/lib/animationLoader'
 
 interface SkeletonProps {
-  visible?: boolean
+  showHelpers?: boolean
   jointSize?: number
   boneThickness?: number
   jointColor?: string
@@ -23,7 +23,7 @@ interface SkeletonProps {
 }
 
 export default function Skeleton({
-  visible = true,
+  showHelpers = true,
   jointSize = 0.03,
   boneThickness = 0.015,
   jointColor = '#00ff88',
@@ -137,8 +137,6 @@ export default function Skeleton({
     AnimationManager.updateAnimation(delta)
   })
   
-  if (!visible) return null
-  
   // skeletonData is set synchronously from the GLTF in Effect 1.
   // It's null only for the one render between useLoader resolving and the effect
   // firing, which is imperceptible to the user.
@@ -196,16 +194,17 @@ export default function Skeleton({
           Hidden until the idle animation is initialized so the wrong Z-up
           bind pose (lying flat) is never visible at startup. */}
       {gltf && <primitive object={gltf.scene} visible={animationInitialized} />}
-      
-      {/* Render bone connections as cylinders — only once bone objects exist */}
-      {bonesReady && boneNames.map((boneName: string) => {
+
+      {/* Render bone connections as cylinders — only once bone objects exist.
+          Controlled by showHelpers (isBoneHelper tag mirrors glbExport stripHelperGeometry). */}
+      {bonesReady && showHelpers && boneNames.map((boneName: string) => {
         const bone = skeletonData.bones[boneName]
         if (!bone || !bone.parent) return null
-        
+
         const parentBoneObject = getBoneObject(bone.parent)
         const childBoneObject = getBoneObject(boneName)
         if (!parentBoneObject || !childBoneObject) return null
-        
+
         return (
           <BoneConnection
             key={`connection-${boneName}`}
@@ -216,8 +215,10 @@ export default function Skeleton({
           />
         )
       })}
-      
-      {/* Render selection spheres at each bone position — only once bone objects exist */}
+
+      {/* Render selection spheres at each bone position — only once bone objects exist.
+          Controlled independently by showJointHandles (showHelpers does not gate these
+          since they serve an interactive/functional role for bone selection). */}
       {bonesReady && showJointHandles && boneNames.map((boneName: string) => {
         const bone = skeletonData.bones[boneName]
         if (!bone) return null
