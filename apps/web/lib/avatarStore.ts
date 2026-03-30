@@ -111,7 +111,7 @@ interface AvatarStore {
   rightPanelSplitRatio: number        // Split ratio between outliner (top) and properties (bottom), 0-1
   
   // Viewport Settings
-  showSkeleton: boolean               // Show/hide skeleton in viewport
+  showSkeletonHelpers: boolean         // Show/hide skeleton helper meshes (bone cylinders + joint spheres)
   showEnvironment: boolean            // Show/hide environment (splat) in viewport
   showJointHandles: boolean           // Show/hide joint selection handles
 
@@ -154,6 +154,8 @@ interface AvatarStore {
   updateBitRotation: (instanceId: string, rotation: [number, number, number]) => void
   /** Batch update position+rotation+scale in a single store write (prevents 3× re-renders per drag frame). */
   updateBitTransform: (instanceId: string, position: [number, number, number], rotation: [number, number, number], scale: [number, number, number]) => void
+  /** Re-parent a bit to a new bone, preserving its world-space position/rotation/scale. */
+  changeBitJoint: (instanceId: string, newJointId: string) => void
   
   // Actions - Avatar Management (NEW for Phase 2)
   setAvatarName: (name: string) => void
@@ -184,7 +186,7 @@ interface AvatarStore {
   setRightPanelSplitRatio: (ratio: number) => void
   
   // Actions - Viewport Settings
-  toggleSkeleton: () => void
+  toggleSkeletonHelpers: () => void
   toggleEnvironment: () => void
   toggleJointHandles: () => void
   
@@ -274,7 +276,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   rightPanelSplitRatio: 0.5,   // 50/50 split by default
   
   // Initial Viewport Settings
-  showSkeleton: true,
+  showSkeletonHelpers: true,
   showEnvironment: typeof window !== 'undefined'
     ? localStorage.getItem('showEnvironment') !== 'false'
     : true,
@@ -628,7 +630,83 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     )
     set({ placedBits: afterState, isDirty: true })
   },
-  
+
+  changeBitJoint: (instanceId, newJointId) => {
+    const state = get()
+    const bit = state.placedBits.find(b => b.id === instanceId)
+    if (!bit) return
+
+    const beforeState = state.placedBits
+
+    // Get Three.js bone objects for old and new joints
+    const oldBoneObj = getBoneObject(bit.jointId)
+    const newBoneObj = getBoneObject(newJointId)
+    if (!oldBoneObj || !newBoneObj) {
+      // Bone objects aren't in the scene yet (e.g. skeleton not loaded).
+      // Fall back to a plain joint swap; the stored transform remains in the old
+      // bone's local space, so world-space preservation is not guaranteed here.
+      const afterState = beforeState.map(b =>
+        b.id === instanceId ? { ...b, jointId: newJointId } : b
+      )
+      set({
+        placedBits: afterState,
+        isDirty: true,
+        history: recordAction(state.history, 'changeJoint', beforeState, afterState, `Changed bit joint to "${newJointId}"`),
+      })
+      return
+    }
+
+    // Build the current local-space matrix from stored transform.
+    // Euler order 'XYZ' matches the order used throughout TransformableBit.
+    const [px, py, pz] = bit.transform.position
+    const [rx, ry, rz] = bit.transform.rotation
+    const [sx, sy, sz] = bit.transform.scale
+    const localQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'XYZ'))
+    const localMatrix = new THREE.Matrix4().compose(
+      new THREE.Vector3(px, py, pz),
+      localQuat,
+      new THREE.Vector3(sx, sy, sz)
+    )
+
+    // World matrix of the bit = oldBoneWorldMatrix × localMatrix.
+    // updateWorldMatrix(true, false) walks ancestors before computing, so the
+    // result is correct even if the skeleton's parents haven't been updated yet.
+    oldBoneObj.updateWorldMatrix(true, false)
+    const worldMatrix = new THREE.Matrix4().multiplyMatrices(oldBoneObj.matrixWorld, localMatrix)
+
+    // New local matrix = newBoneWorldInverse × worldMatrix
+    newBoneObj.updateWorldMatrix(true, false)
+    const newBoneWorldInv = newBoneObj.matrixWorld.clone().invert()
+    const newLocalMatrix = new THREE.Matrix4().multiplyMatrices(newBoneWorldInv, worldMatrix)
+
+    // Decompose into position / rotation / scale
+    const newPos = new THREE.Vector3()
+    const newQuat = new THREE.Quaternion()
+    const newScale = new THREE.Vector3()
+    newLocalMatrix.decompose(newPos, newQuat, newScale)
+    const newEuler = new THREE.Euler().setFromQuaternion(newQuat, 'XYZ')
+
+    const afterState = beforeState.map(b =>
+      b.id === instanceId
+        ? {
+            ...b,
+            jointId: newJointId,
+            transform: {
+              position: [newPos.x, newPos.y, newPos.z] as [number, number, number],
+              rotation: [newEuler.x, newEuler.y, newEuler.z] as [number, number, number],
+              scale: [newScale.x, newScale.y, newScale.z] as [number, number, number],
+            },
+            isDirty: false, // do NOT trigger auto-placement — world position is already correct
+          }
+        : b
+    )
+    set({
+      placedBits: afterState,
+      isDirty: true,
+      history: recordAction(state.history, 'changeJoint', beforeState, afterState, `Changed bit joint to "${newJointId}"`),
+    })
+  },
+
   // Avatar Management Actions
   setAvatarName: (name) => {
     set({ 
@@ -774,8 +852,8 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   },
   
   // Viewport Settings Actions
-  toggleSkeleton: () => {
-    set((state) => ({ showSkeleton: !state.showSkeleton }))
+  toggleSkeletonHelpers: () => {
+    set((state) => ({ showSkeletonHelpers: !state.showSkeletonHelpers }))
   },
   
   toggleEnvironment: () => {

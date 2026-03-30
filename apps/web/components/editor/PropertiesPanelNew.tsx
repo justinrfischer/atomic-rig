@@ -322,18 +322,13 @@ function MaterialProperties({ instance }: { instance: BitInstance }) {
  * Attachment Properties Component
  */
 function AttachmentProperties({ instance }: { instance: BitInstance }) {
-  const { placedBits } = useAvatarStore()
+  const { changeBitJoint } = useAvatarStore()
   const boneNames = getAllBoneNames()
   const bit = getBit(instance.bitId)
   const bone = getBone(instance.jointId)
-  
+
   const handleBoneChange = (newBoneId: string) => {
-    const updated = placedBits.map(b =>
-      b.id === instance.id
-        ? { ...b, jointId: newBoneId, isDirty: true }
-        : b
-    )
-    useAvatarStore.setState({ placedBits: updated, isDirty: true })
+    changeBitJoint(instance.id, newBoneId)
   }
   
   return (
@@ -410,10 +405,10 @@ function AvatarProperties() {
     avatarMetadata, 
     setAvatarMetadata, 
     placedBits,
-    showSkeleton,
+    showSkeletonHelpers,
     showEnvironment,
     showJointHandles,
-    toggleSkeleton,
+    toggleSkeletonHelpers,
     toggleEnvironment,
     toggleJointHandles,
     splatPosition,
@@ -458,7 +453,7 @@ function AvatarProperties() {
       
       <PropertySection title="Viewport Settings" defaultOpen={true}>
         <div className="space-y-3">
-          {([['Show Skeleton', showSkeleton, toggleSkeleton], ['Show Environment', showEnvironment, toggleEnvironment], ['Show Joint Handles', showJointHandles, toggleJointHandles]] as [string, boolean, () => void][]).map(([label, checked, toggle]) => (
+          {([['Show Skeleton Helpers', showSkeletonHelpers, toggleSkeletonHelpers], ['Show Environment', showEnvironment, toggleEnvironment], ['Show Joint Handles', showJointHandles, toggleJointHandles]] as [string, boolean, () => void][]).map(([label, checked, toggle]) => (
             <label key={label} className="flex items-center justify-between cursor-pointer">
               <span className="text-xs text-slate-500">{label}</span>
               <input type="checkbox" checked={checked} onChange={toggle}
@@ -566,12 +561,12 @@ function AvatarProperties() {
  */
 export default function PropertiesPanelNew() {
   const { 
-    selectedInstanceId, 
+    selectedInstanceId,
     placedBits,
-    showSkeleton,
+    showSkeletonHelpers,
     showEnvironment,
     showJointHandles,
-    toggleSkeleton,
+    toggleSkeletonHelpers,
     toggleEnvironment,
     toggleJointHandles
   } = useAvatarStore()

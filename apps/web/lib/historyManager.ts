@@ -15,13 +15,14 @@ import { BitInstance } from './avatarStore'
 /**
  * Action types that can be undone/redone
  */
-export type HistoryActionType = 
+export type HistoryActionType =
   | 'placeBit'
   | 'removeBit'
   | 'updatePosition'
   | 'updateRotation'
   | 'updateScale'
   | 'updateMaterial'
+  | 'changeJoint'
 
 /**
  * History entry - stores state snapshot before an action
