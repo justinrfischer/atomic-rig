@@ -159,23 +159,11 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       return
     }
     
-    console.log(`[TransformableBit ${instance.bitId}] Parenting to ${instance.jointId}:`, {
-      isDirty: instance.isDirty,
-      transform: instance.transform
-    })
-    
-    // Check if this is a clean loaded bit vs a dirty (new/modified) bit
-    // Clean bits (loaded from JSON with isDirty=false): apply stored transforms directly
-    // Dirty bits (newly placed, MCP-created, or needs recalc): defer to intelligent placement
+    // Clean bits (loaded from JSON with isDirty=false): apply stored transforms directly.
+    // Dirty bits (newly placed, MCP-created, or needs recalc): defer to intelligent placement.
     const needsWorldToLocalConversion = instance.isDirty === true
-    
-    // Intelligent placement handles: bits with pre-computed metadata OR dirty bits without
-    // metadata (MCP-created) — both are handled by the separate useEffect below.
-    const hasIntelligentPlacement = needsWorldToLocalConversion
-    
+
     if (!needsWorldToLocalConversion) {
-      // This is a clean bit - use stored local transforms directly
-      console.log(`[TransformableBit ${instance.bitId}] Clean bit - applying stored transforms directly`)
       groupRef.current.position.set(
         instance.transform.position[0],
         instance.transform.position[1],
@@ -212,7 +200,6 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     // That effect computes bone-proportional scale/position from live bone objects,
     // covering both editor-placed bits (which have pre-computed metadata) and
     // MCP-created / imported bits (which compute positions on-the-fly).
-    console.log(`[TransformableBit ${instance.bitId}] Dirty bit \u2014 deferring to intelligent placement`)
     initialTransformsApplied.current = true
     setIsParented(true)
 
@@ -245,8 +232,6 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       // right after the store write in PropertiesPanelNew).
       const latestBit = useAvatarStore.getState().placedBits.find(b => b.id === instance.id)
       if (!latestBit) return
-
-      console.log(`[TransformableBit ${instance.bitId}] Received transform update event, applying transforms from store`)
 
       groupRef.current.position.set(
         latestBit.transform.position[0],
@@ -300,13 +285,6 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
         const localPosition: [number, number, number] = [position.x, position.y, position.z]
         const localRotation: [number, number, number] = [rotation.x, rotation.y, rotation.z]
         const localScale: [number, number, number] = [scale.x, scale.y, scale.z]
-
-        console.log(`[TransformableBit ${instance.bitId}@${instance.jointId}] handleChange (rAF):`, {
-          instanceId: instance.id.slice(0, 8),
-          position: localPosition,
-          rotation: localRotation,
-          scale: localScale,
-        })
 
         // Single batched store write instead of three separate set() calls.
         updateBitTransform(instance.id, localPosition, localRotation, localScale)
@@ -368,10 +346,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     } else {
       // No metadata — compute from live skeleton (MCP-created / imported bits)
       const liveBone = getBone(instance.jointId)
-      if (!liveBone) {
-        console.log(`[TransformableBit ${instance.bitId}] No live bone for auto-placement, skipping`)
-        return
-      }
+      if (!liveBone) return
       boneObject.updateMatrixWorld(true)
       jointWorldPos = new THREE.Vector3()
       boneObject.getWorldPosition(jointWorldPos)
@@ -397,14 +372,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       } else {
         avgChildPos = null
       }
-      console.log(`[TransformableBit ${instance.bitId}] On-the-fly placement (no metadata):`, {
-        joint: instance.jointId,
-        jointWorldPos: jointWorldPos.toArray().map(v => v.toFixed(4)),
-        avgChildPos: avgChildPos?.toArray().map(v => v.toFixed(4)) ?? null
-      })
     }
-    
-    console.log(`[TransformableBit ${instance.bitId}] Starting intelligent placement`)
     
     // Poll for geometry to appear (BitModel loads async via useGLTF/Suspense).
     // Using rAF avoids a fixed-delay race: we only proceed once there is
@@ -470,12 +438,6 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
         localBox.getSize(size)
       }
       
-      console.log(`[TransformableBit ${instance.bitId}] Bounding box size:`, {
-        x: size.x.toFixed(4),
-        y: size.y.toFixed(4),
-        z: size.z.toFixed(4)
-      })
-      
       // Step 2: Find the longest axis of the bounding box
       let longestAxisLocal = new THREE.Vector3(0, 1, 0) // Default Y-up
       let longestLength = size.y
@@ -487,8 +449,6 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
         longestAxisLocal = new THREE.Vector3(0, 0, 1)
         longestLength = size.z
       }
-      
-      console.log(`[TransformableBit ${instance.bitId}] Longest axis:`, longestAxisLocal.toArray(), 'length:', longestLength.toFixed(4))
       
       // Step 3: Calculate desired world position (midpoint between joint and avg children)
       let desiredWorldPos: THREE.Vector3
@@ -521,12 +481,8 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
           if (longestLength > 0.0001) {
             scaleFactor = boneLength / longestLength
           }
-
-          console.log(`[TransformableBit ${instance.bitId}] Bone direction:`, boneDirection.toArray().map(v => v.toFixed(4)))
-          console.log(`[TransformableBit ${instance.bitId}] Bone length: ${boneLength.toFixed(4)}, Scale factor: ${scaleFactor.toFixed(4)}`)
         }
       } else if (isCenterJoint) {
-        console.log(`[TransformableBit ${instance.bitId}] Center joint "${instance.jointId}" — skipping auto-rotation`)
         // Still apply scale based on avg child distance if available
         if (avgChildPos && longestLength > 0.0001) {
           const distToChildren = new THREE.Vector3().subVectors(avgChildPos, jointWorldPos).length()
@@ -573,16 +529,8 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
         [localScale.x, localScale.y, localScale.z]
       )
 
-      console.log(`[TransformableBit ${instance.bitId}] Intelligent placement complete:`, {
-        desiredWorldPos: desiredWorldPos.toArray().map(v => v.toFixed(4)),
-        localPosition: [localPos.x, localPos.y, localPos.z].map(v => v.toFixed(4)),
-        localRotation: localRotArr.map(v => v.toFixed(4)),
-        localScale: [localScale.x, localScale.y, localScale.z].map(v => v.toFixed(4))
-      })
-
       // Signal that placement (including parenting + transform) is complete so
       // Viewport can safely blend the skeleton back to the idle animation.
-      console.log('[TransformableBit] dispatching bitRunPlacementComplete')
       window.dispatchEvent(new CustomEvent('bitRunPlacementComplete'))
     } // end runPlacement
   }, [isParented, instance.isDirty, instance.id, instance.bitId, instance.metadata, boneObject, updateBitTransform])

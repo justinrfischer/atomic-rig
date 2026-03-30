@@ -209,22 +209,20 @@ function DragDropPlacement() {
 
     const scheduleBlendBack = () => {
       cancelPending()
-      console.log('[DragDrop] scheduleBlendBack — waiting for bitRunPlacementComplete or 1.5s timeout')
 
       let fired = false
-      const doBlendBack = (source?: string) => {
+      const doBlendBack = () => {
         if (fired) return
         fired = true
         cancelPending()
-        console.log('[DragDrop] doBlendBack fired via', source ?? 'unknown')
         blendBackFromPlacementPose(0.35)
       }
 
-      const onEvent = () => doBlendBack('event')
+      const onEvent = () => doBlendBack()
       pendingListener = onEvent
       // Wait for runPlacement to signal completion (or fall back after 1.5 s)
       window.addEventListener('bitRunPlacementComplete', onEvent, { once: true })
-      pendingTimer = setTimeout(() => doBlendBack('timeout'), 1500)
+      pendingTimer = setTimeout(doBlendBack, 1500)
     }
 
     const unsub = useAvatarStore.subscribe((state) => {

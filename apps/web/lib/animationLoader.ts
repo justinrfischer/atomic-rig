@@ -13,30 +13,14 @@ import { AnimationClip, KeyframeTrack, Quaternion as ThreeQuaternion } from 'thr
  * but our skeleton bones don't have it
  */
 function stripMixamoRigPrefix(clip: AnimationClip): AnimationClip {
+  // Track names are in format: "boneName.property[.component]"
+  // e.g., "mixamorigHips.position" or "mixamorigLeftArm.quaternion"
   const tracks = clip.tracks.map(track => {
-    // Track names are in format: "boneName.property[.component]"
-    // e.g., "mixamorigHips.position" or "mixamorigLeftArm.quaternion"
-    const trackName = track.name
-    
-    // Remove "mixamorig" prefix if present
-    const newTrackName = trackName.replace(/^mixamorig/, '')
-    
-    // Create new track with updated name
-    return track.clone()
+    const cloned = track.clone()
+    cloned.name = track.name.replace(/^mixamorig/, '')
+    return cloned
   })
-  
-  // Update track names
-  tracks.forEach((track, i) => {
-    const originalName = clip.tracks[i].name
-    track.name = originalName.replace(/^mixamorig/, '')
-  })
-  
-  // Create new clip with updated tracks
-  const newClip = new AnimationClip(clip.name, clip.duration, tracks)
-  
-  console.log(`[AnimationLoader] Stripped "mixamorig" prefix from ${clip.tracks.length} tracks`)
-  
-  return newClip
+  return new AnimationClip(clip.name, clip.duration, tracks)
 }
 
 /**
@@ -126,20 +110,13 @@ export async function loadFBXAnimation(path: string, name: string): Promise<Anim
             clip = fixTPoseRootOrientation(clip)
           }
 
-          console.log(`[AnimationLoader] Loaded animation: ${name} (${clip.duration.toFixed(2)}s, ${clip.tracks.length} tracks)`)
           resolve(clip)
         } else {
           console.warn(`[AnimationLoader] No animations found in FBX: ${path}`)
           resolve(null)
         }
       },
-      (progress) => {
-        // Optional: Track loading progress
-        if (progress.lengthComputable) {
-          const percentComplete = (progress.loaded / progress.total) * 100
-          console.log(`[AnimationLoader] Loading ${name}: ${percentComplete.toFixed(0)}%`)
-        }
-      },
+      undefined,
       (error) => {
         console.error(`[AnimationLoader] Error loading ${path}:`, error)
         reject(error)
@@ -154,21 +131,12 @@ export async function loadFBXAnimation(path: string, name: string): Promise<Anim
  * @returns Array of AnimationClips
  */
 export async function loadAllAnimations(): Promise<AnimationClip[]> {
-  console.log(`[AnimationLoader] Loading ${ANIMATION_FILES.length} animation files...`)
-  
-  const loadPromises = ANIMATION_FILES.map(animFile => 
+  const loadPromises = ANIMATION_FILES.map(animFile =>
     loadFBXAnimation(animFile.path, animFile.name)
   )
-  
   try {
     const results = await Promise.all(loadPromises)
-    // Filter out null results (failed loads)
-    const animations = results.filter(clip => clip !== null) as AnimationClip[]
-    
-    console.log(`[AnimationLoader] Successfully loaded ${animations.length}/${ANIMATION_FILES.length} animations`)
-    console.log('[AnimationLoader] Available animations:', animations.map(a => a.name))
-    
-    return animations
+    return results.filter(clip => clip !== null) as AnimationClip[]
   } catch (error) {
     console.error('[AnimationLoader] Failed to load animations:', error)
     return []
@@ -183,19 +151,12 @@ export async function loadAllAnimations(): Promise<AnimationClip[]> {
  */
 export async function loadAnimationsByName(names: string[]): Promise<AnimationClip[]> {
   const filesToLoad = ANIMATION_FILES.filter(file => names.includes(file.name))
-  
-  console.log(`[AnimationLoader] Loading ${filesToLoad.length} specific animations...`)
-  
-  const loadPromises = filesToLoad.map(animFile => 
+  const loadPromises = filesToLoad.map(animFile =>
     loadFBXAnimation(animFile.path, animFile.name)
   )
-  
   try {
     const results = await Promise.all(loadPromises)
-    const animations = results.filter(clip => clip !== null) as AnimationClip[]
-    
-    console.log(`[AnimationLoader] Successfully loaded ${animations.length} animations`)
-    return animations
+    return results.filter(clip => clip !== null) as AnimationClip[]
   } catch (error) {
     console.error('[AnimationLoader] Failed to load animations:', error)
     return []

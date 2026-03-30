@@ -63,13 +63,8 @@ export function initAnimationMixer(
       if (state.mixer) {
         const action = state.mixer.clipAction(clip)
         state.actions.set(clip.name, action)
-        console.log(`[AnimationManager] Created action for: ${clip.name}`)
       }
     })
-
-    console.log(`[AnimationManager] Initialized with ${animations.length} animations`)
-    console.log('[AnimationManager] Available animations:', animations.map(a => a.name))
-    console.log('[AnimationManager] Mixer root:', root.name || root.type)
 
     return true
   } catch (error) {
@@ -114,7 +109,6 @@ export function playAnimation(animationName: string, fadeIn: number = 0.2): bool
     state.currentAnimationName = animationName
     state.isPlaying = true
 
-    console.log(`[AnimationManager] Playing animation: ${animationName}`)
     return true
   } catch (error) {
     console.error(`[AnimationManager] Failed to play animation ${animationName}:`, error)
@@ -131,7 +125,6 @@ export function stopAnimation(): void {
     state.isPlaying = false
     state.currentAction = null
     state.currentAnimationName = null
-    console.log('[AnimationManager] Animation stopped')
   }
 }
 
@@ -142,7 +135,6 @@ export function pauseAnimation(): void {
   if (state.currentAction && state.isPlaying) {
     state.currentAction.paused = true
     state.isPlaying = false
-    console.log('[AnimationManager] Animation paused')
   }
 }
 
@@ -153,7 +145,6 @@ export function resumeAnimation(): void {
   if (state.currentAction && !state.isPlaying) {
     state.currentAction.paused = false
     state.isPlaying = true
-    console.log('[AnimationManager] Animation resumed')
   }
 }
 
@@ -236,7 +227,6 @@ export function blendToPlacementPose(fadeTime: number = 0.35): void {
   if (state.currentAnimationName === 'T-Pose') return // already there
 
   savedAnimationName = state.currentAnimationName
-  console.log('[AnimMgr] blendToPlacementPose — savedAnimationName =', savedAnimationName)
   playAnimation('T-Pose', fadeTime)
 }
 
@@ -255,10 +245,6 @@ export function blendBackFromPlacementPose(fadeTime: number = 0.35): void {
   const targetName = savedAnimationName
   savedAnimationName = null
 
-  console.log('[AnimMgr] blendBackFromPlacementPose — targetName =', targetName,
-    '| currentAnimName =', state.currentAnimationName,
-    '| currentAction =', state.currentAction?.getClip().name ?? 'null')
-
   if (!targetName) {
     // Nothing was playing before — just stop the T-Pose cleanly
     if (state.currentAction) {
@@ -273,12 +259,6 @@ export function blendBackFromPlacementPose(fadeTime: number = 0.35): void {
     playAnimation(targetName, fadeTime)
     return
   }
-
-  console.log('[AnimMgr] targetAction state — weight:', targetAction.weight,
-    '| enabled:', targetAction.enabled,
-    '| isRunning:', targetAction.isRunning(),
-    '| paused:', targetAction.paused,
-    '| timeScale:', targetAction.timeScale)
 
   // Three.js auto-sets enabled=false when a fadeOut completes (weight hits 0).
   // _updateWeight short-circuits to 0 when enabled=false, so weight/interpolant
@@ -295,10 +275,6 @@ export function blendBackFromPlacementPose(fadeTime: number = 0.35): void {
   if (state.currentAction && state.currentAction !== targetAction) {
     state.currentAction.crossFadeTo(targetAction, fadeTime, false)
   }
-
-  console.log('[AnimMgr] after setup — weight:', targetAction.weight,
-    '| enabled:', targetAction.enabled,
-    '| isRunning:', targetAction.isRunning())
 
   state.currentAction = targetAction
   state.currentAnimationName = targetName
@@ -322,6 +298,4 @@ export function dispose(): void {
   state.currentAnimationName = null
   state.isPlaying = false
   savedAnimationName = null
-
-  console.log('[AnimationManager] Disposed')
 }
