@@ -13,7 +13,7 @@ import MirrorDialog from '../ui/MirrorDialog'
 import { Box3, Vector3, Sphere, Raycaster, Vector2 } from 'three'
 import { clearSplatCache } from '@/lib/splatLoader'
 import { toast } from 'sonner'
-import { setPlaybackSpeed, getPlaybackSpeed } from '@/lib/animationManager'
+import { blendToPlacementPose, blendBackFromPlacementPose } from '@/lib/animationManager'
 import { captureChoreoState, applyCameraChoreography } from '@/lib/cameraChoreography'
 
 // Sets the WebGL clear color to match the light page background
@@ -187,24 +187,60 @@ function findBoneAtPosition(
 function DragDropPlacement() {
   const { scene, camera, gl } = useThree()
   const { placeBit, setDragHoveredBone, stopDraggingBit } = useAvatarStore()
-  const savedSpeedRef = useRef<number>(1.0)
-  const isDraggingRef = useRef(false)
-  
-  // Listen for drag start/stop to control animation speed imperatively (not via useEffect)
+  const dragRafRef = useRef<number | null>(null)
+
+  // Watch the composite "placement active" state: true when the user is either
+  // dragging a bit OR has clicked to select one for placement.
+  // Transition false→true: blend skeleton into T-Pose.
+  // Transition true→false: blend back to the original animation where it left off.
   useEffect(() => {
-    const unsub = useAvatarStore.subscribe((state, prevState) => {
-      if (state.isDraggingBit && !prevState.isDraggingBit) {
-        // Drag started — save speed and stop immediately
-        savedSpeedRef.current = getPlaybackSpeed()
-        setPlaybackSpeed(0)
-        isDraggingRef.current = true
-      } else if (!state.isDraggingBit && prevState.isDraggingBit) {
-        // Drag ended — restore speed immediately
-        setPlaybackSpeed(savedSpeedRef.current)
-        isDraggingRef.current = false
+    let wasActive = false
+    // Refs to pending blend-back so we can cancel if placement re-activates
+    let pendingTimer: ReturnType<typeof setTimeout> | null = null
+    let pendingListener: (() => void) | null = null
+
+    const cancelPending = () => {
+      if (pendingTimer !== null) { clearTimeout(pendingTimer); pendingTimer = null }
+      if (pendingListener !== null) {
+        window.removeEventListener('bitRunPlacementComplete', pendingListener)
+        pendingListener = null
       }
+    }
+
+    const scheduleBlendBack = () => {
+      cancelPending()
+      console.log('[DragDrop] scheduleBlendBack — waiting for bitRunPlacementComplete or 1.5s timeout')
+
+      let fired = false
+      const doBlendBack = (source?: string) => {
+        if (fired) return
+        fired = true
+        cancelPending()
+        console.log('[DragDrop] doBlendBack fired via', source ?? 'unknown')
+        blendBackFromPlacementPose(0.35)
+      }
+
+      const onEvent = () => doBlendBack('event')
+      pendingListener = onEvent
+      // Wait for runPlacement to signal completion (or fall back after 1.5 s)
+      window.addEventListener('bitRunPlacementComplete', onEvent, { once: true })
+      pendingTimer = setTimeout(() => doBlendBack('timeout'), 1500)
+    }
+
+    const unsub = useAvatarStore.subscribe((state) => {
+      const isActive = state.isDraggingBit || state.selectedBitId !== null
+      if (isActive && !wasActive) {
+        cancelPending() // abort any pending blend-back if placement re-activates
+        blendToPlacementPose(0.35)
+      } else if (!isActive && wasActive) {
+        scheduleBlendBack()
+      }
+      wasActive = isActive
     })
-    return unsub
+    return () => {
+      unsub()
+      cancelPending()
+    }
   }, [])
   
   useEffect(() => {
@@ -222,31 +258,43 @@ function DragDropPlacement() {
       if (!e.dataTransfer?.types.includes('application/atomicrig-bit')) return
       e.preventDefault()
       e.dataTransfer.dropEffect = 'copy'
-      
-      // Continuous raycast to highlight hovered bone
-      const boneName = findBoneAtPosition(e.clientX, e.clientY, gl, camera, scene)
-      setDragHoveredBone(boneName)
+
+      // Throttle raycasting to one per animation frame — dragover fires every few ms
+      if (dragRafRef.current !== null) return
+      const clientX = e.clientX
+      const clientY = e.clientY
+      dragRafRef.current = requestAnimationFrame(() => {
+        dragRafRef.current = null
+        const boneName = findBoneAtPosition(clientX, clientY, gl, camera, scene)
+        setDragHoveredBone(boneName)
+      })
     }
-    
+
     const handleDragLeave = (e: DragEvent) => {
       // Only act when truly leaving the canvas
       const related = e.relatedTarget as Node | null
       if (related && canvas.contains(related)) return
+      if (dragRafRef.current !== null) {
+        cancelAnimationFrame(dragRafRef.current)
+        dragRafRef.current = null
+      }
       setDragHoveredBone(null)
     }
     
     const handleDrop = (e: DragEvent) => {
       e.preventDefault()
       const bitId = e.dataTransfer?.getData('application/atomicrig-bit')
-      
+
       if (!bitId) return
-      
+
+      // Cancel any pending rAF from dragover before reading final position
+      if (dragRafRef.current !== null) {
+        cancelAnimationFrame(dragRafRef.current)
+        dragRafRef.current = null
+      }
+
       const boneName = findBoneAtPosition(e.clientX, e.clientY, gl, camera, scene)
-      
-      // Restore animation speed IMMEDIATELY before any state changes
-      // that could trigger expensive re-renders (placeBit mounts TransformableBit + loads GLB)
-      setPlaybackSpeed(savedSpeedRef.current)
-      isDraggingRef.current = false
+
       setDragHoveredBone(null)
       stopDraggingBit()
       

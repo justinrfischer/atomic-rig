@@ -30,6 +30,10 @@ let state: AnimationManagerState = {
   playbackSpeed: 1.0
 }
 
+// Name of the animation that was playing before blending to the placement pose.
+// Null means we are not currently in a placement-pose blend.
+let savedAnimationName: string | null = null
+
 /**
  * Initialize animation mixer with skeleton and animations
  * Call this once after skeleton is loaded
@@ -218,6 +222,90 @@ export function getPlaybackSpeed(): number {
 }
 
 /**
+ * Blend from the current animation into the T-Pose ("placement pose").
+ * Saves the current animation name so blendBackFromPlacementPose can restore it.
+ * Safe to call while already in T-Pose (no-op).
+ *
+ * The T-Pose clip's Hips bone orientation is corrected at load time in
+ * animationLoader.ts so the skeleton stands upright during placement.
+ *
+ * @param fadeTime - Crossfade duration in seconds (default 0.35)
+ */
+export function blendToPlacementPose(fadeTime: number = 0.35): void {
+  if (!state.mixer) return
+  if (state.currentAnimationName === 'T-Pose') return // already there
+
+  savedAnimationName = state.currentAnimationName
+  console.log('[AnimMgr] blendToPlacementPose — savedAnimationName =', savedAnimationName)
+  playAnimation('T-Pose', fadeTime)
+}
+
+/**
+ * Blend back from T-Pose to the animation that was playing before
+ * blendToPlacementPose was called.  The saved animation is NOT reset —
+ * its time has been advancing in the background at weight 0, so it resumes
+ * exactly where it would have been had it kept playing.
+ * Safe to call when not in a blend (no-op if nothing was saved).
+ *
+ * @param fadeTime - Crossfade duration in seconds (default 0.35)
+ */
+export function blendBackFromPlacementPose(fadeTime: number = 0.35): void {
+  if (!state.mixer) return
+
+  const targetName = savedAnimationName
+  savedAnimationName = null
+
+  console.log('[AnimMgr] blendBackFromPlacementPose — targetName =', targetName,
+    '| currentAnimName =', state.currentAnimationName,
+    '| currentAction =', state.currentAction?.getClip().name ?? 'null')
+
+  if (!targetName) {
+    // Nothing was playing before — just stop the T-Pose cleanly
+    if (state.currentAction) {
+      state.currentAction.fadeOut(fadeTime)
+    }
+    return
+  }
+
+  const targetAction = state.actions.get(targetName)
+  if (!targetAction) {
+    // Fallback: normal play (resets time, but better than nothing)
+    playAnimation(targetName, fadeTime)
+    return
+  }
+
+  console.log('[AnimMgr] targetAction state — weight:', targetAction.weight,
+    '| enabled:', targetAction.enabled,
+    '| isRunning:', targetAction.isRunning(),
+    '| paused:', targetAction.paused,
+    '| timeScale:', targetAction.timeScale)
+
+  // Three.js auto-sets enabled=false when a fadeOut completes (weight hits 0).
+  // _updateWeight short-circuits to 0 when enabled=false, so weight/interpolant
+  // changes are invisible until enabled is restored. Must set it BEFORE anything else.
+  // setEffectiveWeight reads this.enabled — if false, it writes _effectiveWeight=0.
+  targetAction.enabled = true          // MUST come first
+  targetAction.paused = false
+  targetAction.setLoop(2201, Infinity)
+  targetAction.timeScale = state.playbackSpeed
+  targetAction.setEffectiveWeight(1)   // now enabled=true so _effectiveWeight=1 too
+  if (!targetAction.isRunning()) targetAction.play()
+
+  // crossFadeTo fades out T-Pose and schedules idle's interpolant from 0→1
+  if (state.currentAction && state.currentAction !== targetAction) {
+    state.currentAction.crossFadeTo(targetAction, fadeTime, false)
+  }
+
+  console.log('[AnimMgr] after setup — weight:', targetAction.weight,
+    '| enabled:', targetAction.enabled,
+    '| isRunning:', targetAction.isRunning())
+
+  state.currentAction = targetAction
+  state.currentAnimationName = targetName
+  state.isPlaying = true
+}
+
+/**
  * Cleanup animation manager
  * Call this when disposing the skeleton
  */
@@ -233,6 +321,7 @@ export function dispose(): void {
   state.currentAction = null
   state.currentAnimationName = null
   state.isPlaying = false
-  
+  savedAnimationName = null
+
   console.log('[AnimationManager] Disposed')
 }

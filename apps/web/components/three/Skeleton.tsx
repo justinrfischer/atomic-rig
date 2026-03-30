@@ -192,8 +192,10 @@ export default function Skeleton({
   
   return (
     <group name="skeleton">
-      {/* Render the actual skeleton mesh with animations */}
-      {gltf && <primitive object={gltf.scene} />}
+      {/* Render the actual skeleton mesh with animations.
+          Hidden until the idle animation is initialized so the wrong Z-up
+          bind pose (lying flat) is never visible at startup. */}
+      {gltf && <primitive object={gltf.scene} visible={animationInitialized} />}
       
       {/* Render bone connections as cylinders — only once bone objects exist */}
       {bonesReady && boneNames.map((boneName: string) => {

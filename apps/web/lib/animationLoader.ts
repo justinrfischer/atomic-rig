@@ -5,7 +5,7 @@
  */
 
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
-import { AnimationClip, KeyframeTrack } from 'three'
+import { AnimationClip, KeyframeTrack, Quaternion as ThreeQuaternion } from 'three'
 
 /**
  * Remove "mixamorig" prefix from bone names in animation tracks
@@ -37,6 +37,44 @@ function stripMixamoRigPrefix(clip: AnimationClip): AnimationClip {
   console.log(`[AnimationLoader] Stripped "mixamorig" prefix from ${clip.tracks.length} tracks`)
   
   return newClip
+}
+
+/**
+ * Fix the T-Pose clip's root bone orientation so the skeleton stands upright.
+ *
+ * The GLB Armature originally had rotation quaternion (0.7071, 0, 0, 0.7071)
+ * — a +90° rotation around X (Blender Z-up → GLTF Y-up conversion).
+ * Skeleton.tsx resets that to (0,0,0). Idle FBX clips have the Y-up upright
+ * orientation baked into their Hips bone keyframe tracks, so they look correct.
+ * The T-Pose FBX has near-identity Hips rotation (bind/rest pose), so without
+ * the Armature's +90° X correction it renders the skeleton lying flat.
+ *
+ * Fix: pre-multiply every Hips.quaternion keyframe value by the original
+ * Armature quaternion. This is equivalent to "apply the +90° X rotation that
+ * the Armature used to provide", producing the same Y-up upright pose that
+ * idle animations show.
+ */
+function fixTPoseRootOrientation(clip: AnimationClip): AnimationClip {
+  // -90° around X: rotates the lying-flat skeleton "forward" so it stands upright
+  const armatureQuat = new ThreeQuaternion(-0.0, 0, 0, 0.7071068)
+
+  const fixedTracks = clip.tracks.map(track => {
+    if (track.name !== 'Hips.quaternion') return track
+
+    const src = track.values
+    const dst = new Float32Array(src.length)
+    for (let i = 0; i < src.length; i += 4) {
+      const q = new ThreeQuaternion(src[i], src[i + 1], src[i + 2], src[i + 3])
+      q.premultiply(armatureQuat).normalize()
+      dst[i] = q.x; dst[i + 1] = q.y; dst[i + 2] = q.z; dst[i + 3] = q.w
+    }
+
+    const fixed = track.clone()
+    fixed.values = dst as unknown as Float32Array
+    return fixed
+  })
+
+  return new AnimationClip(clip.name, clip.duration, fixedTracks)
 }
 
 /**
@@ -78,9 +116,16 @@ export async function loadFBXAnimation(path: string, name: string): Promise<Anim
           const originalClip = fbx.animations[0]
           
           // Strip "mixamorig" prefix from bone names
-          const clip = stripMixamoRigPrefix(originalClip)
+          let clip = stripMixamoRigPrefix(originalClip)
           clip.name = name // Override name with our custom name
-          
+
+          // The T-Pose FBX has near-identity Hips rotation (bind/rest pose), so it
+          // renders lying flat when the Armature rotation has been reset to (0,0,0).
+          // Fix the root bone orientation so T-Pose stands upright like idle clips.
+          if (name === 'T-Pose') {
+            clip = fixTPoseRootOrientation(clip)
+          }
+
           console.log(`[AnimationLoader] Loaded animation: ${name} (${clip.duration.toFixed(2)}s, ${clip.tracks.length} tracks)`)
           resolve(clip)
         } else {

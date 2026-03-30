@@ -11,6 +11,15 @@ import * as THREE from 'three'
 import type { Group, Vector3 } from 'three'
 import type { TransformControls as TransformControlsImpl } from 'three-stdlib'
 
+// Center/bilateral joints where auto-rotation makes no sense (multiple children
+// going in different directions). Auto-position and auto-scale still apply.
+const CENTER_JOINTS = new Set([
+  'mixamorig:Head', 'mixamorig:Neck',
+  'mixamorig:Hips', 'mixamorig:Spine', 'mixamorig:Spine1', 'mixamorig:Spine2',
+  // Without prefix (used in some imported skeletons)
+  'Head', 'Neck', 'Hips', 'Spine', 'Spine1', 'Spine2',
+])
+
 // ── Signed-URL refresh helpers ───────────────────────────────────────────────
 
 function getSignedUrlExpiry(url: string): number | null {
@@ -227,36 +236,42 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       if (event.detail?.instanceId && event.detail.instanceId !== instance.id) {
         return
       }
-      
+
       if (!groupRef.current) return
-      
+
+      // Read from the store directly so we always get the latest values.
+      // Using `instance.transform` here would be a stale closure — React hasn't
+      // re-rendered yet when this event fires (it's dispatched synchronously
+      // right after the store write in PropertiesPanelNew).
+      const latestBit = useAvatarStore.getState().placedBits.find(b => b.id === instance.id)
+      if (!latestBit) return
+
       console.log(`[TransformableBit ${instance.bitId}] Received transform update event, applying transforms from store`)
-      
-      // Apply transforms from store to THREE.js object
+
       groupRef.current.position.set(
-        instance.transform.position[0],
-        instance.transform.position[1],
-        instance.transform.position[2]
+        latestBit.transform.position[0],
+        latestBit.transform.position[1],
+        latestBit.transform.position[2]
       )
       groupRef.current.rotation.set(
-        instance.transform.rotation[0],
-        instance.transform.rotation[1],
-        instance.transform.rotation[2]
+        latestBit.transform.rotation[0],
+        latestBit.transform.rotation[1],
+        latestBit.transform.rotation[2]
       )
       groupRef.current.scale.set(
-        instance.transform.scale[0],
-        instance.transform.scale[1],
-        instance.transform.scale[2]
+        latestBit.transform.scale[0],
+        latestBit.transform.scale[1],
+        latestBit.transform.scale[2]
       )
     }
-    
+
     // Listen for custom event
     window.addEventListener('avatarTransformsUpdated', handleTransformUpdate as EventListener)
-    
+
     return () => {
       window.removeEventListener('avatarTransformsUpdated', handleTransformUpdate as EventListener)
     }
-  }, [instance.id, instance.bitId, instance.transform])
+  }, [instance.id, instance.bitId])
   
   // Handle transform changes
   useEffect(() => {
@@ -484,29 +499,40 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
         desiredWorldPos = jointWorldPos.clone()
       }
       
-      // Step 4: Calculate desired world rotation 
-      // Orient the bit's longest axis toward the average child direction
+      // Step 4: Calculate desired world rotation
+      // Skip auto-rotation for center/bilateral joints — they have children going in
+      // multiple directions so there's no meaningful "bone direction" to align to.
+      const isCenterJoint = CENTER_JOINTS.has(instance.jointId)
       let desiredWorldQuat = new THREE.Quaternion() // identity
       let scaleFactor = 1.0
-      
-      if (avgChildPos) {
+
+      if (!isCenterJoint && avgChildPos) {
         // Direction from joint to average child in world space
         const boneDirection = new THREE.Vector3().subVectors(avgChildPos, jointWorldPos)
         const boneLength = boneDirection.length()
-        
+
         if (boneLength > 0.0001) {
           boneDirection.normalize()
-          
+
           // Rotation that aligns the bit's longest local axis with the bone direction
           desiredWorldQuat = new THREE.Quaternion().setFromUnitVectors(longestAxisLocal, boneDirection)
-          
+
           // Step 5: Scale the longest axis to span from joint to avg child
           if (longestLength > 0.0001) {
             scaleFactor = boneLength / longestLength
           }
-          
+
           console.log(`[TransformableBit ${instance.bitId}] Bone direction:`, boneDirection.toArray().map(v => v.toFixed(4)))
           console.log(`[TransformableBit ${instance.bitId}] Bone length: ${boneLength.toFixed(4)}, Scale factor: ${scaleFactor.toFixed(4)}`)
+        }
+      } else if (isCenterJoint) {
+        console.log(`[TransformableBit ${instance.bitId}] Center joint "${instance.jointId}" — skipping auto-rotation`)
+        // Still apply scale based on avg child distance if available
+        if (avgChildPos && longestLength > 0.0001) {
+          const distToChildren = new THREE.Vector3().subVectors(avgChildPos, jointWorldPos).length()
+          if (distToChildren > 0.0001) {
+            scaleFactor = distToChildren / longestLength
+          }
         }
       }
       
@@ -553,6 +579,11 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
         localRotation: localRotArr.map(v => v.toFixed(4)),
         localScale: [localScale.x, localScale.y, localScale.z].map(v => v.toFixed(4))
       })
+
+      // Signal that placement (including parenting + transform) is complete so
+      // Viewport can safely blend the skeleton back to the idle animation.
+      console.log('[TransformableBit] dispatching bitRunPlacementComplete')
+      window.dispatchEvent(new CustomEvent('bitRunPlacementComplete'))
     } // end runPlacement
   }, [isParented, instance.isDirty, instance.id, instance.bitId, instance.metadata, boneObject, updateBitTransform])
   
