@@ -1,5 +1,8 @@
 import type { Metadata } from 'next'
+import { auth } from '@clerk/nextjs/server'
 import BetaSignupForm from '@/app/beta/_components/BetaSignupForm'
+import { getSessionTier } from '@/lib/auth'
+import HomeAuthButton from '@/app/_components/HomeAuthButton'
 
 export const metadata: Metadata = {
   title: 'Atomic Rig — Request Early Access',
@@ -7,13 +10,37 @@ export const metadata: Metadata = {
     'Atomic Rig is a modular 3D avatar builder. Snap bits onto a live skeleton, generate parts with AI, browse a creator marketplace, and export a finished 3D file — all in your browser. Request early access.',
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const { sessionClaims } = await auth()
+  const tier = getSessionTier(sessionClaims as Record<string, unknown> | null)
+  const isBetaTester = tier === 'pro' || tier === 'dev'
+
   return (
     <div className="h-screen overflow-y-auto flex flex-col bg-gradient-to-br from-slate-50 to-blue-50">
 
+      {/* ── Beta tester welcome banner ──────────────────────────── */}
+      {isBetaTester && (
+        <div className="bg-gradient-to-r from-violet-600 to-blue-600 text-white px-4 py-2.5 flex items-center justify-between gap-4 flex-wrap">
+          <p className="text-sm font-medium">
+            🤖 🎂 🎈 Welcome to the party, Beta Tester — come on in, have fun, and please leave feedback!
+          </p>
+        </div>
+      )}
+
       {/* ── Nav ──────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-sm border-b border-slate-200/60 flex items-center px-6 h-14">
+      <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-sm border-b border-slate-200/60 flex items-center justify-between px-6 h-14">
         <span className="text-slate-800 font-bold text-base">Atomic Rig</span>
+        <div className="flex items-center gap-4">
+          {isBetaTester && (
+            <a
+              href="/editor"
+              className="text-sm font-medium text-blue-600 hover:text-blue-700 transition-colors"
+            >
+              Go to Editor →
+            </a>
+          )}
+          <HomeAuthButton />
+        </div>
       </header>
 
       <main className="flex-1 flex flex-col">

@@ -13,53 +13,53 @@ interface TourStep {
 const TOUR_STEPS: TourStep[] = [
   {
     target: null,
-    title: 'Hello, Robot Builder! 🤖',
-    body: "Let's take a 2-minute tour of your new workshop. Buckle up — or bolt up, rather.",
+    title: 'Welcome to Atomic Rig! ⚛️',
+    body: "Everything here is made of Bits — the smallest unit of your character. Snap enough of them together and you've got a rig. Let's take a quick tour of the workshop.",
   },
   {
     target: 'viewport',
-    title: 'The Forge 🔥',
-    body: 'This is your 3D canvas. Right-click to rotate, scroll to zoom. Your robot lives here.',
+    title: 'The Nucleus 🔬',
+    body: 'This is your 3D canvas — the center of everything. Right-click and drag to orbit your character, scroll to zoom, middle-click to pan.',
   },
   {
     target: 'library-tab',
-    title: 'The Parts Bin 🔩',
-    body: 'Click Library to browse every Bit — helmets, limbs, jet packs. Click or drag to snap them onto your skeleton.',
+    title: 'The Elements Table 🔩',
+    body: 'The Library is your periodic table of parts — helmets, shoulder pads, jet packs, and more. Click any Bit to attach it to the skeleton, or drag it straight onto a bone.',
   },
   {
     target: 'editor-tab',
-    title: 'The Control Panel ⚙️',
-    body: 'Select any Bit then open Editor to tweak its position, rotation, scale, and material color.'
+    title: 'The Lab ⚗️',
+    body: 'Select a Bit, then open Editor to fine-tune its position, rotation, and scale with precision handles. Adjust material color, metalness, and roughness too — changes bake into your final export.',
   },
   {
     target: 'outliner-tab',
-    title: 'The Family Tree 🌳',
-    body: "The Outliner lists every Bit you've attached, by bone. Great for selecting hard-to-click parts.",
+    title: 'The Molecular Structure 🧬',
+    body: "The Outliner shows every Bit on your rig, organized by bone. Perfect for selecting parts that are buried under other geometry or hard to click in the viewport.",
   },
   {
     target: 'animation-controls',
-    title: 'Bring It to Life 💃',
-    body: 'Hit Play to preview animations. Mix idle, walk, and emote clips — your robot, your vibe.',
+    title: 'Set It in Motion 💃',
+    body: 'Hit Play to preview your character animating. Blend between idle, walk, and emote clips — or load custom Mixamo FBX animations. What you see is what exports.',
   },
   {
     target: 'generate-btn',
-    title: 'The Magic Button ✨',
-    body: 'Got an image? Image-to-3D turns photos and sketches into Bits using AI credits. Basically sorcery.',
+    title: 'Atomic Synthesis ✨',
+    body: 'Got a reference image? Image-to-3D transmutes photos, sketches, or concept art into a 3D Bit using AI credits. Attach it to any bone and keep building.',
   },
   {
     target: 'nav-menu',
     title: 'Mission Control 🚀',
-    body: "The ☰ menu has Save, Export GLB for your favorite platform, Undo/Redo, and more. You're basically an engineer now.",
+    body: 'The Menu is your command center. Save or auto-save your avatar, undo/redo any change, download a platform-ready GLB, share a link, or list your creation on the Marketplace.',
   },
   {
     target: 'feedback-btn',
-    title: 'Tell Us What You Think 💬',
-    body: "You're a beta tester — your feedback shapes Atomic Rig. Hit this button anytime to report bugs, pitch ideas, or just let us know how it's going.",
+    title: 'You Have the Power 💬',
+    body: "You're a beta tester — your feedback is what shapes Atomic Rig into something great. Hit this button to report bugs, pitch features, or just tell us how it feels.",
   },
   {
     target: null,
-    title: 'Tour Complete! 🎉',
-    body: 'You\'re all bolted up. Go build something weird. The "🗺️ Take the Tour" option in the menu brings this back anytime.',
+    title: "You're Ready to Build! ⚛️",
+    body: 'Go assemble something extraordinary, atom by atom. The "🗺️ Take the Tour" option in the Menu brings this back anytime.',
   },
 ]
 
