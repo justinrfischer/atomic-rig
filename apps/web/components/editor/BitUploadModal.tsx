@@ -18,7 +18,7 @@ import { BODY_REGIONS } from '@/lib/constants/bodyRegions'
 interface BitUploadModalProps {
   open: boolean
   onClose: () => void
-  onSuccess: () => void
+  onSuccess: (bitId: string) => void
   preloadedFile?: File | null
 }
 
@@ -289,7 +289,7 @@ export default function BitUploadModal({
         
         // Wait a moment before closing to show 100% progress
         setTimeout(() => {
-          onSuccess()
+          onSuccess(result.bitId)
           onClose()
         }, 500)
       } else {

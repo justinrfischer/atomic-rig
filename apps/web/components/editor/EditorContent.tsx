@@ -446,9 +446,11 @@ export default function EditorContent() {
           setShowBitUploadModal(false)
           setPendingBitFile(null)
         }}
-        onSuccess={() => {
+        onSuccess={(bitId: string) => {
           setShowBitUploadModal(false)
           setPendingBitFile(null)
+          // Notify BitLibrary (which may be mounted in RightPanel) to refresh and highlight
+          window.dispatchEvent(new CustomEvent('bitUploaded', { detail: { bitId } }))
         }}
         preloadedFile={pendingBitFile}
       />

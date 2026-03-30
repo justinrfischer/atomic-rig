@@ -35,12 +35,10 @@ function buildProps(overrides: Partial<NavMenuProps> = {}): NavMenuProps {
     onNew: vi.fn(),
     onSave: vi.fn(),
     isSavingToCollection: false,
-    onImportClick: vi.fn(),
-    isImporting: false,
-    onExport: vi.fn(),
-    isExporting: false,
     onExportGLB: vi.fn(),
     glbExportEnabled: true,
+    onShare: vi.fn(),
+    shareDisabled: false,
     onUndo: vi.fn(),
     onRedo: vi.fn(),
     canUndo: true,
@@ -192,28 +190,17 @@ describe('NavMenu', () => {
       expect(within(menu).getByTestId('menu-item-save')).toHaveTextContent('Saving…')
     })
 
-    it('calls onImportClick and closes the menu', async () => {
-      const onImportClick = vi.fn()
-      const menu = await openMenu(user, buildProps({ onImportClick }))
-      await user.click(within(menu).getByTestId('menu-item-import'))
-      expect(onImportClick).toHaveBeenCalledOnce()
+    it('calls onShare and closes the menu', async () => {
+      const onShare = vi.fn()
+      const menu = await openMenu(user, buildProps({ onShare }))
+      await user.click(within(menu).getByTestId('menu-item-share'))
+      expect(onShare).toHaveBeenCalledOnce()
+      expect(screen.queryByTestId('nav-menu-dropdown')).toBeNull()
     })
 
-    it('disables Import while importing', async () => {
-      const menu = await openMenu(user, buildProps({ isImporting: true }))
-      expect(within(menu).getByTestId('menu-item-import')).toBeDisabled()
-    })
-
-    it('calls onExport and closes the menu', async () => {
-      const onExport = vi.fn()
-      const menu = await openMenu(user, buildProps({ onExport }))
-      await user.click(within(menu).getByTestId('menu-item-export-json'))
-      expect(onExport).toHaveBeenCalledOnce()
-    })
-
-    it('disables Export JSON while exporting', async () => {
-      const menu = await openMenu(user, buildProps({ isExporting: true }))
-      expect(within(menu).getByTestId('menu-item-export-json')).toBeDisabled()
+    it('disables Share when shareDisabled is true', async () => {
+      const menu = await openMenu(user, buildProps({ shareDisabled: true }))
+      expect(within(menu).getByTestId('menu-item-share')).toBeDisabled()
     })
 
     it('calls onExportGLB and closes the menu', async () => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { getAllBits, loadUserBitsClient, loadPurchasedBitsClient, type BitDefinition } from '@/lib/bitCatalog'
 import { useAvatarStore } from '@/lib/avatarStore'
@@ -42,6 +42,13 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
   const [showSaveCollectionModal, setShowSaveCollectionModal] = useState(false)
   // Custom bits: user-uploaded + trial marketplace bits registered this session
   const [customBits, setCustomBits] = useState<BitDefinition[]>([])
+  const [highlightedBitId, setHighlightedBitId] = useState<string | null>(null)
+  const highlightedBitRef = useCallback((el: HTMLDivElement | null) => {
+    if (el) {
+      // Wait one frame for layout, then scroll the new bit into view
+      requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+    }
+  }, [])
   // Purchased bits: marketplace bits whose payment is completed (persisted via Supabase)
   const [purchasedBits, setPurchasedBits] = useState<BitDefinition[]>([])
   
@@ -182,12 +189,34 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
     setShowUploadModal(true)
   }
   
-  const handleUploadSuccess = async () => {
-    // Refresh user bits from Supabase
+  const handleUploadSuccess = async (newBitId: string) => {
+    // Switch to My Bits tab and clear any region filter so the new bit is visible
+    setLibraryView('my-bits')
+    onStoreTabChange?.(false)
+    setSelectedRegion('All')
+
     const freshBits = await loadUserBitsClient()
     setCustomBits(freshBits)
+
+    // Highlight the newly uploaded bit using the id returned by the API
+    setHighlightedBitId(newBitId)
+    setTimeout(() => setHighlightedBitId(null), 4000)
   }
-  
+
+  // Stable ref so the event listener always calls the latest version without re-subscribing
+  const handleUploadSuccessRef = useRef(handleUploadSuccess)
+  handleUploadSuccessRef.current = handleUploadSuccess
+
+  // Listen for uploads triggered by the EditorContent modal (footer "Import Custom Asset" button)
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { bitId } = (e as CustomEvent<{ bitId: string }>).detail
+      handleUploadSuccessRef.current(bitId)
+    }
+    window.addEventListener('bitUploaded', handler)
+    return () => window.removeEventListener('bitUploaded', handler)
+  }, [])
+
   // --- Collection handlers ---
   
   const handleApplyCollection = async (collection: BitCollectionSummary, mirror?: 'leftToRight' | 'rightToLeft') => {
@@ -451,6 +480,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
                   {filteredUploaded.map(bit => (
                     <div
                       key={bit.id}
+                      ref={bit.id === highlightedBitId ? highlightedBitRef : undefined}
                       onClick={() => handleBitClick(bit)}
                       draggable
                       onDragStart={(e) => {
@@ -473,7 +503,11 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
                       }}
                       onDragEnd={() => stopDraggingBit()}
                       className={`part-preview aspect-square rounded-[28px] cursor-grab active:cursor-grabbing transition-all flex items-center justify-center overflow-hidden relative ${
-                        selectedBitId === bit.id ? 'ring-2 ring-blue-400 bg-blue-50/80' : 'hover:scale-[1.03]'
+                        selectedBitId === bit.id
+                          ? 'ring-2 ring-blue-400 bg-blue-50/80'
+                          : bit.id === highlightedBitId
+                            ? 'ring-[3px] ring-emerald-400 ring-offset-1 animate-pulse'
+                            : 'hover:scale-[1.03]'
                       }`}
                       title={`${bit.name} — drag onto the skeleton to place`}
                     >
@@ -481,6 +515,11 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
                         <img src={bit.thumbnailPath} alt={bit.name} className="w-full h-full object-cover" />
                       ) : (
                         <span className="text-4xl">🔧</span>
+                      )}
+                      {bit.id === highlightedBitId && (
+                        <span className="absolute top-1.5 right-1.5 text-[8px] font-bold bg-emerald-500 text-white px-1.5 py-0.5 rounded-full leading-none pointer-events-none">
+                          NEW
+                        </span>
                       )}
                     </div>
                   ))}

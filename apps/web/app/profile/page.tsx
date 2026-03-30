@@ -277,7 +277,7 @@ export default function ProfilePage() {
     }
   };
 
-  const handleUploadSuccess = () => {
+  const handleUploadSuccess = (_bitId: string) => {
     loadBitsData();
     setShowUploadModal(false);
   };
