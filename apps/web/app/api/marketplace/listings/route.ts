@@ -7,9 +7,12 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
+import { clerkClient } from '@clerk/nextjs/server'
 import { getSupabaseAdminAny as getSupabaseAdmin } from '@/lib/supabase'
 import { sanitisePlatformStats, isListingPublishable } from '@/lib/marketplaceValidator'
 import type { CreateListingRequest, MarketplaceListing } from '@/lib/types/marketplace'
+import { sendEmail } from '@/lib/emailClient'
+import { listingSubmittedEmail, listingApprovedEmail } from '@/lib/emailTemplates'
 
 // ---------------------------------------------------------------------------
 // GET — creator's own listings
@@ -232,6 +235,26 @@ export async function POST(request: NextRequest) {
     if (insertError) {
       console.error('[marketplace/listings POST] Insert error:', insertError)
       return NextResponse.json({ error: 'Failed to create listing' }, { status: 500 })
+    }
+
+    // Send notification email (fire-and-forget)
+    try {
+      const clerk = await clerkClient()
+      const user = await clerk.users.getUser(userId)
+      const creatorEmail = user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)
+        ?.emailAddress
+      const creatorName = user.firstName || creatorEmail?.split('@')[0] || 'there'
+      if (creatorEmail) {
+        const emailData = { creatorName, listingTitle: newListing.title, listingId: newListing.id }
+        const { subject, html } = initialStatus === 'pending'
+          ? listingSubmittedEmail(emailData)
+          : listingApprovedEmail(emailData)
+        sendEmail({ to: creatorEmail, subject, html }).catch((err) =>
+          console.error('[marketplace/listings POST] Failed to send listing email:', err),
+        )
+      }
+    } catch (err) {
+      console.error('[marketplace/listings POST] Failed to look up creator for email:', err)
     }
 
     return NextResponse.json(

@@ -19,6 +19,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Webhook } from 'svix'
 import { clerkClient } from '@clerk/nextjs/server'
 import { createClient } from '@supabase/supabase-js'
+import { sendEmail } from '@/lib/emailClient'
+import { welcomeEmail } from '@/lib/emailTemplates'
 
 function getSupabaseAdmin() {
   return createClient(
@@ -40,6 +42,8 @@ interface ClerkUserCreatedEvent {
     email_addresses: ClerkEmailAddress[]
     primary_email_address_id: string
     public_metadata: Record<string, unknown>
+    first_name: string | null
+    last_name: string | null
   }
 }
 
@@ -79,7 +83,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true })
   }
 
-  const { id: userId, email_addresses, primary_email_address_id, public_metadata } = event.data
+  const { id: userId, email_addresses, primary_email_address_id, public_metadata, first_name } = event.data
 
   // Find primary email
   const primaryEmailObj = email_addresses.find((e) => e.id === primary_email_address_id)
@@ -108,6 +112,13 @@ export async function POST(request: NextRequest) {
       console.error(`[clerk-webhook] Failed to grant tier for ${email}:`, err)
     }
   }
+
+  // Send welcome email (fire-and-forget)
+  const name = first_name || email.split('@')[0]
+  const { subject, html } = welcomeEmail({ name })
+  sendEmail({ to: email, subject, html }).catch((err) =>
+    console.error(`[clerk-webhook] Failed to send welcome email to ${email}:`, err),
+  )
 
   return NextResponse.json({ received: true })
 }

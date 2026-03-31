@@ -1,7 +1,7 @@
 /**
  * Email Templates
  *
- * HTML email bodies for marketplace creator notifications.
+ * HTML email bodies for transactional notifications.
  * All templates are plain HTML; no React components needed for server-side email rendering.
  */
 
@@ -43,7 +43,7 @@ function emailWrapper(content: string): string {
             <td style="padding:20px 32px;border-top:1px solid #e2e8f0;">
               <p style="margin:0;font-size:12px;color:#94a3b8;">
                 © ${new Date().getFullYear()} Atomic Rig. All rights reserved.<br>
-                <a href="${APP_URL}/marketplace" style="color:#3b82f6;text-decoration:none;">Visit Marketplace</a>
+                <a href="${APP_URL}/marketplace" style="color:#3b82f6;text-decoration:none;">Explore the Marketplace</a>
               </p>
             </td>
           </tr>
@@ -54,6 +54,259 @@ function emailWrapper(content: string): string {
 </body>
 </html>
 `
+}
+
+// ---------------------------------------------------------------------------
+
+export interface BetaWaitlistEmailData {
+  name: string
+}
+
+export function betaWaitlistEmail(data: BetaWaitlistEmailData): {
+  subject: string
+  html: string
+} {
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#1e40af;">
+      Particles in motion.
+    </h2>
+    <p>Hi ${data.name},</p>
+    <p>
+      Thanks for applying to the <strong>Atomic Rig</strong> beta. Your application is in
+      the accelerator — we admit users in controlled batches to keep the reactor stable,
+      and we'll reach out the moment a slot opens up for you.
+    </p>
+    <p style="color:#64748b;font-size:14px;">
+      Questions? Reach us at
+      <a href="mailto:support@atomicrig.com" style="color:#3b82f6;">support@atomicrig.com</a>.
+    </p>
+  `)
+
+  return {
+    subject: `You're in the accelerator — Atomic Rig beta`,
+    html,
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+export interface BetaApprovedEmailData {
+  name: string
+}
+
+// ---------------------------------------------------------------------------
+
+export interface WelcomeEmailData {
+  name: string
+}
+
+export function welcomeEmail(data: WelcomeEmailData): {
+  subject: string
+  html: string
+} {
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#1e40af;">
+      The nucleus is yours.
+    </h2>
+    <p>Hi ${data.name},</p>
+    <p>
+      Welcome to <strong>Atomic Rig</strong>. Your build station is set up and ready to go.
+      Start assembling your avatar from bits, or explore what other builders have contributed
+      to the marketplace.
+    </p>
+    <div style="margin:20px 0;display:flex;gap:12px;">
+      <a href="${APP_URL}/editor" style="display:inline-block;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
+        Open the editor →
+      </a>
+    </div>
+    <p style="color:#64748b;font-size:14px;">
+      Questions? Reach us at
+      <a href="mailto:support@atomicrig.com" style="color:#3b82f6;">support@atomicrig.com</a>.
+    </p>
+  `)
+
+  return {
+    subject: `Your build station is ready — Atomic Rig`,
+    html,
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+export interface ListingSubmittedEmailData {
+  creatorName: string
+  listingTitle: string
+  listingId: string
+}
+
+export function listingSubmittedEmail(data: ListingSubmittedEmailData): {
+  subject: string
+  html: string
+} {
+  const dashboardUrl = `${APP_URL}/creator/dashboard`
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#1e40af;">
+      Submission received.
+    </h2>
+    <p>Hi ${data.creatorName},</p>
+    <p>
+      Your listing <strong>"${data.listingTitle}"</strong> has entered the review queue.
+      We evaluate all submissions within 1–2 business days and will notify you once a
+      decision is made.
+    </p>
+    <p style="color:#64748b;font-size:14px;">
+      Until then, you can manage your submission from your
+      <a href="${dashboardUrl}" style="color:#3b82f6;">Creator Dashboard</a>.
+    </p>
+  `)
+
+  return {
+    subject: `Submission received — "${data.listingTitle}" is in the queue`,
+    html,
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+export interface PurchaseBuyerEmailData {
+  buyerName: string
+  listingTitle: string
+  listingId: string
+  priceUsd: number
+}
+
+export function purchaseBuyerEmail(data: PurchaseBuyerEmailData): {
+  subject: string
+  html: string
+} {
+  const listingUrl = `${APP_URL}/marketplace/${data.listingId}`
+  const formattedPrice = `$${data.priceUsd.toFixed(2)}`
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#166534;">
+      Element acquired.
+    </h2>
+    <p>Hi ${data.buyerName},</p>
+    <p>
+      You've successfully purchased <strong>"${data.listingTitle}"</strong>
+      for <strong>${formattedPrice}</strong>. It's now in your library and ready
+      to use in your builds.
+    </p>
+    <a href="${APP_URL}/editor" style="display:inline-block;margin:16px 0;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
+      Open the editor →
+    </a>
+    <p style="color:#64748b;font-size:14px;">
+      You can view the original listing at
+      <a href="${listingUrl}" style="color:#3b82f6;">atomicrig.com/marketplace</a>.
+      Questions? <a href="mailto:support@atomicrig.com" style="color:#3b82f6;">support@atomicrig.com</a>
+    </p>
+  `)
+
+  return {
+    subject: `Element acquired — "${data.listingTitle}"`,
+    html,
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+export interface PurchaseCreatorEmailData {
+  creatorName: string
+  listingTitle: string
+  priceUsd: number
+  payoutUsd: number
+}
+
+export function purchaseCreatorEmail(data: PurchaseCreatorEmailData): {
+  subject: string
+  html: string
+} {
+  const dashboardUrl = `${APP_URL}/creator/dashboard`
+  const formattedPrice = `$${data.priceUsd.toFixed(2)}`
+  const formattedPayout = `$${data.payoutUsd.toFixed(2)}`
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#166534;">
+      Reaction triggered.
+    </h2>
+    <p>Hi ${data.creatorName},</p>
+    <p>
+      Your listing <strong>"${data.listingTitle}"</strong> just sold for
+      <strong>${formattedPrice}</strong>. Your payout of
+      <strong>${formattedPayout}</strong> will be reflected in your Creator Dashboard.
+    </p>
+    <a href="${dashboardUrl}" style="display:inline-block;margin:16px 0;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
+      View Creator Dashboard →
+    </a>
+  `)
+
+  return {
+    subject: `Reaction triggered — "${data.listingTitle}" just sold`,
+    html,
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+export function betaApprovedEmail(data: BetaApprovedEmailData): {
+  subject: string
+  html: string
+} {
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#166534;">
+      Critical mass achieved.
+    </h2>
+    <p>Hi ${data.name},</p>
+    <p>
+      Your beta application has been accepted. Sign in (or create your account) using
+      this email address and your access activates automatically — no codes, no
+      reconfiguration. You're fully charged.
+    </p>
+    <a href="${APP_URL}" style="display:inline-block;margin:16px 0;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
+      Start building →
+    </a>
+    <p style="color:#64748b;font-size:14px;">
+      As a beta user you have access to all Pro features. We'd love your feedback —
+      send it to <a href="mailto:feedback@atomicrig.com" style="color:#3b82f6;">feedback@atomicrig.com</a>
+      or use the in-app feedback button.
+    </p>
+  `)
+
+  return {
+    subject: `Critical mass — welcome to the Atomic Rig beta`,
+    html,
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+export interface BetaDeniedEmailData {
+  name: string
+}
+
+export function betaDeniedEmail(data: BetaDeniedEmailData): {
+  subject: string
+  html: string
+} {
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#475569;">
+      Not this cycle.
+    </h2>
+    <p>Hi ${data.name},</p>
+    <p>
+      Your application didn't make it into this cohort. We're admitting users in small,
+      controlled batches — you'll remain in the queue and we'll re-evaluate as capacity
+      opens up in future cycles.
+    </p>
+    <p>No action needed on your end.</p>
+    <p style="color:#64748b;font-size:14px;">
+      Questions? Reach us at
+      <a href="mailto:support@atomicrig.com" style="color:#3b82f6;">support@atomicrig.com</a>.
+    </p>
+  `)
+
+  return {
+    subject: `Your Atomic Rig beta application`,
+    html,
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -71,25 +324,25 @@ export function listingApprovedEmail(data: ListingApprovedEmailData): {
   const listingUrl = `${APP_URL}/marketplace/${data.listingId}`
   const html = emailWrapper(`
     <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#166534;">
-      🎉 Your listing is live!
+      New element confirmed.
     </h2>
     <p>Hi ${data.creatorName},</p>
     <p>
-      Great news — your listing <strong>"${data.listingTitle}"</strong> has been
-      approved and is now live on the Atomic Rig marketplace.
+      Your listing <strong>"${data.listingTitle}"</strong> has been verified and is now
+      live on the Atomic Rig marketplace. Builders can discover, preview, and purchase
+      your work.
     </p>
-    <p>Buyers can now discover, preview, and purchase your work.</p>
     <a href="${listingUrl}" style="display:inline-block;margin:16px 0;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
       View your listing →
     </a>
     <p style="color:#64748b;font-size:14px;">
-      You can manage your listings any time from your
+      Manage your listings any time from your
       <a href="${APP_URL}/creator/dashboard" style="color:#3b82f6;">Creator Dashboard</a>.
     </p>
   `)
 
   return {
-    subject: `Your listing "${data.listingTitle}" is approved and live`,
+    subject: `New element confirmed — "${data.listingTitle}" is live`,
     html,
   }
 }
@@ -110,99 +363,32 @@ export function listingRejectedEmail(data: ListingRejectedEmailData): {
   const dashboardUrl = `${APP_URL}/creator/dashboard`
   const html = emailWrapper(`
     <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#991b1b;">
-      Listing not approved
+      Unstable configuration.
     </h2>
     <p>Hi ${data.creatorName},</p>
     <p>
-      Unfortunately, your listing <strong>"${data.listingTitle}"</strong> was not
-      approved at this time.
+      Your listing <strong>"${data.listingTitle}"</strong> didn't pass review in its
+      current state. See the lab notes below, address the feedback, and resubmit from
+      your Creator Dashboard.
     </p>
     <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:16px;margin:16px 0;">
-      <p style="margin:0;font-size:14px;font-weight:600;color:#991b1b;">Reason:</p>
+      <p style="margin:0;font-size:14px;font-weight:600;color:#991b1b;">Lab notes:</p>
       <p style="margin:8px 0 0;font-size:14px;color:#7f1d1d;">${data.rejectionReason}</p>
     </div>
     <p>
-      Please address the feedback above and re-submit your listing from your
-      Creator Dashboard. We review all listings within 1–2 business days.
+      We review all resubmissions within 1–2 business days.
     </p>
     <a href="${dashboardUrl}" style="display:inline-block;margin:16px 0;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
       Go to Creator Dashboard →
     </a>
     <p style="color:#64748b;font-size:14px;">
-      If you believe this decision was made in error, please contact us at
+      If you believe this decision was made in error, contact us at
       <a href="mailto:support@atomicrig.com" style="color:#3b82f6;">support@atomicrig.com</a>.
     </p>
   `)
 
   return {
-    subject: `Action needed: Your listing "${data.listingTitle}" was not approved`,
-    html,
-  }
-}
-
-// ---------------------------------------------------------------------------
-
-export interface BetaWaitlistEmailData {
-  name: string
-}
-
-export function betaWaitlistEmail(data: BetaWaitlistEmailData): {
-  subject: string
-  html: string
-} {
-  const html = emailWrapper(`
-    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#1e40af;">
-      You're on the list!
-    </h2>
-    <p>Hi ${data.name},</p>
-    <p>
-      Thanks for signing up for the <strong>Atomic Rig</strong> beta. You're officially on the
-      waitlist — we're reviewing applications and will be in touch as soon as a spot opens up for you.
-    </p>
-    <p style="color:#64748b;font-size:14px;">
-      Questions? Reach us at
-      <a href="mailto:support@atomicrig.com" style="color:#3b82f6;">support@atomicrig.com</a>.
-    </p>
-  `)
-
-  return {
-    subject: `You're on the Atomic Rig beta waitlist`,
-    html,
-  }
-}
-
-// ---------------------------------------------------------------------------
-
-export interface BetaApprovedEmailData {
-  name: string
-}
-
-export function betaApprovedEmail(data: BetaApprovedEmailData): {
-  subject: string
-  html: string
-} {
-  const html = emailWrapper(`
-    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#166534;">
-      You're in! Welcome to the Atomic Rig beta 🎉
-    </h2>
-    <p>Hi ${data.name},</p>
-    <p>
-      Great news — your application has been accepted. You now have full access to
-      <strong>Atomic Rig</strong>. Sign in (or create your account) using the same email address
-      you used to apply and your access will be activated automatically.
-    </p>
-    <a href="${APP_URL}" style="display:inline-block;margin:16px 0;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
-      Start building →
-    </a>
-    <p style="color:#64748b;font-size:14px;">
-      As a beta user you have access to all features of Atomic Rig. We'd love your feedback —
-      send it to <a href="mailto:feedback@atomicrig.com" style="color:#3b82f6;">feedback@atomicrig.com</a>
-      or use the in-app feedback button.
-    </p>
-  `)
-
-  return {
-    subject: `You're in — welcome to the Atomic Rig beta!`,
+    subject: `Unstable configuration — "${data.listingTitle}" needs changes`,
     html,
   }
 }

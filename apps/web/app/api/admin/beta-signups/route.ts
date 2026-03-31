@@ -3,7 +3,7 @@ import { requireAdminAuth } from '@/lib/adminAuth'
 import { getSupabaseAdminAny as getSupabaseAdmin } from '@/lib/supabase'
 import { clerkClient } from '@clerk/nextjs/server'
 import { sendEmail } from '@/lib/emailClient'
-import { betaApprovedEmail } from '@/lib/emailTemplates'
+import { betaApprovedEmail, betaDeniedEmail } from '@/lib/emailTemplates'
 
 // GET /api/admin/beta-signups — paginated list
 export async function GET(req: NextRequest) {
@@ -85,6 +85,25 @@ export async function PATCH(req: NextRequest) {
           } catch (err) {
             console.error(`[admin/beta-signups] Failed to set pro tier for ${email}:`, err)
           }
+        }),
+      )
+    }
+  }
+
+  // When denying: send rejection notification
+  if (status === 'denied') {
+    const { data: signups } = await supabase
+      .from('beta_signups')
+      .select('name, email')
+      .in('id', ids)
+
+    if (signups && signups.length > 0) {
+      await Promise.allSettled(
+        signups.map(async ({ name, email }: { name: string; email: string }) => {
+          const { subject, html } = betaDeniedEmail({ name })
+          await sendEmail({ to: email, subject, html }).catch((err) =>
+            console.error(`[admin/beta-signups] Failed to send denial email to ${email}:`, err),
+          )
         }),
       )
     }

@@ -29,7 +29,19 @@ const ADMIN_PAGES = [
     href: '/admin/starter-bits',
     emoji: '🔩',
     title: 'Starter Bits',
-    description: 'Manage the public starter bit set available to all users.',
+    description: 'Manage the starter bits included in the free starter kit for new users.',
+  },
+  {
+    href: '/admin/starter-collections',
+    emoji: '📦',
+    title: 'Starter Bit Collections',
+    description: 'Manage the starter Bit Collections seeded into new user accounts during onboarding.',
+  },
+  {
+    href: '/admin/starter-avatars',
+    emoji: '🤖',
+    title: 'Starter Avatars',
+    description: 'Manage the starter avatars seeded into new user accounts during onboarding.',
   },
   {
     href: '/admin/thumbnail-updater',
@@ -42,6 +54,12 @@ const ADMIN_PAGES = [
     emoji: '💬',
     title: 'User Feedback',
     description: 'Browse in-app feedback submitted by beta testers.',
+  },
+  {
+    href: '/admin/email-tester',
+    emoji: '✉️',
+    title: 'Email Tester',
+    description: 'Send any transactional email to yourself to preview it in a real inbox.',
   },
 ]
 

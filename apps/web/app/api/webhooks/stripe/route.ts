@@ -12,6 +12,8 @@ import Stripe from 'stripe'
 import { clerkClient } from '@clerk/nextjs/server'
 import { getSupabaseAdmin, getSupabaseAdminAny } from '@/lib/supabase'
 import { getTierFromPriceId } from '@/lib/subscriptionManager'
+import { sendEmail } from '@/lib/emailClient'
+import { purchaseBuyerEmail, purchaseCreatorEmail } from '@/lib/emailTemplates'
 
 function getStripe() {
   if (!process.env.STRIPE_SECRET_KEY) {
@@ -103,7 +105,7 @@ export async function POST(request: NextRequest) {
           const price = parseFloat(priceUsd)
           const { data: itemData } = await supabaseAdmin
             .from('marketplace_items')
-            .select('purchase_count, total_revenue')
+            .select('purchase_count, total_revenue, title')
             .eq('id', listingId)
             .maybeSingle()
 
@@ -134,6 +136,47 @@ export async function POST(request: NextRequest) {
                 pending_payout: Number(creatorData.pending_payout) + payout,
               })
               .eq('user_id', creatorId)
+          }
+
+          // Send purchase confirmation emails (fire-and-forget)
+          try {
+            const clerk = await clerkClient()
+            const listingTitle = (itemData as any)?.title ?? 'a listing'
+            const price = parseFloat(priceUsd)
+            const payout = parseFloat(creatorPayout)
+
+            const [buyerResult, creatorResult] = await Promise.allSettled([
+              clerk.users.getUser(buyerId),
+              clerk.users.getUser(creatorId),
+            ])
+
+            if (buyerResult.status === 'fulfilled') {
+              const buyer = buyerResult.value
+              const buyerEmail = buyer.emailAddresses.find((e) => e.id === buyer.primaryEmailAddressId)
+                ?.emailAddress
+              const buyerName = buyer.firstName || buyerEmail?.split('@')[0] || 'there'
+              if (buyerEmail) {
+                const { subject, html } = purchaseBuyerEmail({ buyerName, listingTitle, listingId, priceUsd: price })
+                sendEmail({ to: buyerEmail, subject, html }).catch((err) =>
+                  console.error('[stripe-webhook] Failed to send buyer email:', err),
+                )
+              }
+            }
+
+            if (creatorResult.status === 'fulfilled') {
+              const creator = creatorResult.value
+              const creatorEmail = creator.emailAddresses.find((e) => e.id === creator.primaryEmailAddressId)
+                ?.emailAddress
+              const creatorName = creator.firstName || creatorEmail?.split('@')[0] || 'there'
+              if (creatorEmail) {
+                const { subject, html } = purchaseCreatorEmail({ creatorName, listingTitle, priceUsd: price, payoutUsd: payout })
+                sendEmail({ to: creatorEmail, subject, html }).catch((err) =>
+                  console.error('[stripe-webhook] Failed to send creator sale email:', err),
+                )
+              }
+            }
+          } catch (err) {
+            console.error('[stripe-webhook] Failed to send purchase emails:', err)
           }
 
           console.log(

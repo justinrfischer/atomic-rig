@@ -28,6 +28,12 @@ export default function EditorContent() {
   const startTourRef = useRef<(() => void) | null>(null)
 
   const [isDragging, setIsDragging] = useState(false)
+
+  // Lock body scroll for the full-screen canvas; restore on unmount
+  useEffect(() => {
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = '' }
+  }, [])
   const [showDropConfirm, setShowDropConfirm] = useState(false)
   const [pendingDropFile, setPendingDropFile] = useState<File | null>(null)
   const [showBitUploadModal, setShowBitUploadModal] = useState(false)
