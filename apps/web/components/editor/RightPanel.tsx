@@ -52,20 +52,20 @@ export default function RightPanel({
     return () => window.removeEventListener('openUpgradePanel', handler)
   }, [setShowGeneratePanel])
 
-  // Cmd+F / Ctrl+F: open outliner tab and focus search
+  // "f" while mouse is inside the panel: reveal selected bit in outliner
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'f') {
-        e.preventDefault()
-        setCollapsed(false)
-        setShowGeneratePanel(false)
-        setActiveTab('outliner')
-        // Focus the search input after state update
-        requestAnimationFrame(() => {
-          searchInputRef.current?.focus()
-          searchInputRef.current?.select()
-        })
-      }
+      if (!isMouseInsideRef.current) return
+      if (e.key !== 'f') return
+      // Don't steal "f" while typing in an input or textarea
+      const tag = (e.target as HTMLElement)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable) return
+      e.preventDefault()
+      setCollapsed(false)
+      setShowGeneratePanel(false)
+      setActiveTab('outliner')
+      setSearchQuery('')
+      window.dispatchEvent(new CustomEvent('revealInOutliner'))
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
@@ -142,7 +142,11 @@ export default function RightPanel({
 
   /* ── Expanded panel ── */
   return (
-    <aside className="fixed right-0 sm:right-6 top-2 sm:top-6 bottom-0 sm:bottom-6 w-full sm:w-80 md:w-96 z-40 flex flex-col glass-panel sm:rounded-[2.5rem] overflow-hidden">
+    <aside
+      className="fixed right-0 sm:right-6 top-2 sm:top-6 bottom-0 sm:bottom-6 w-full sm:w-80 md:w-96 z-40 flex flex-col glass-panel sm:rounded-[2.5rem] overflow-hidden"
+      onMouseEnter={() => { isMouseInsideRef.current = true }}
+      onMouseLeave={() => { isMouseInsideRef.current = false }}
+    >
 
       {/* ── Tab bar ── */}
       {/* pt-12/sm:pt-14 clears the floating navbar; panel and navbar share the same top-2/top-6 offset */}

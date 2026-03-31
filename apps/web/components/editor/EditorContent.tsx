@@ -15,7 +15,7 @@ import FeedbackWidget from '@/components/editor/FeedbackWidget'
 import { useAutoSave } from '@/lib/hooks/useAutoSave'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { hydrateStoreAsync, serializeCurrentAvatar, loadAvatarFromJSON } from '@/lib/avatarSerializer'
-import { hasBone, isBoneObjectReady } from '@/lib/skeleton'
+import { hasBone, isBoneObjectReady, isSkeletonReady } from '@/lib/skeleton'
 import { getSkeletonGLTFScene } from '@/lib/glbExport'
 import { importAvatarJSON, validateImportedAvatar, isLikelyAvatarFile } from '@/lib/avatarImport'
 import { loadAvatarFromCollection, saveAvatarToCollection, deleteAvatarFromCollection } from '@/lib/avatarCollection'
@@ -242,9 +242,7 @@ export default function EditorContent() {
         const startTime = Date.now()
         return new Promise((resolve, reject) => {
           const checkInterval = setInterval(() => {
-            // Must match the same condition as waitForSkeleton() in avatarSerializer.ts:
-            // both the skeleton metadata map AND the Three.js bone-object map must be ready.
-            if (hasBone('Head') && isBoneObjectReady('Head')) {
+            if (isSkeletonReady()) {
               clearInterval(checkInterval)
               resolve(true)
             } else if (Date.now() - startTime > timeout) {

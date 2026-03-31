@@ -149,6 +149,17 @@ export function isBoneObjectReady(boneName: string): boolean {
 }
 
 /**
+ * True when both the skeleton metadata AND the Three.js bone-object map are
+ * populated with at least one bone. Does not depend on any specific bone name
+ * (avoids breakage when the GLB uses a mixamorig prefix or other naming scheme).
+ */
+export function isSkeletonReady(): boolean {
+  return activeSkeleton !== null &&
+    activeSkeleton.boneNames.length > 0 &&
+    boneObjects.size > 0
+}
+
+/**
  * Reset all skeleton state (activeSkeleton + boneObjects).
  * Call this when the Skeleton component unmounts so that subsequent
  * waitForSkeleton() calls correctly wait for the new instance.

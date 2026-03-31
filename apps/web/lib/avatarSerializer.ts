@@ -17,7 +17,7 @@ import { type BitInstance } from './avatarStore'
 import { useAvatarStore } from './avatarStore'
 import { type MaterialChannels, type LegacyMaterial, isLegacyMaterial, defaultChannels } from './materialTypes'
 import { presetToChannels } from './materials'
-import { getBone, isBoneObjectReady } from './skeleton'
+import { getBone, isBoneObjectReady, isSkeletonReady } from './skeleton'
 import { getBit } from './bitCatalog'
 
 /**
@@ -286,7 +286,7 @@ export function serializeCurrentAvatar(prettyPrint: boolean = true): string {
  */
 async function waitForSkeleton(timeout: number = 30000): Promise<void> {
   // Fast-path: already ready before we even start waiting.
-  if (getBone('Head') && isBoneObjectReady('Head')) return
+  if (isSkeletonReady()) return
 
   return new Promise((resolve, reject) => {
     const startTime = Date.now()
@@ -317,7 +317,7 @@ async function waitForSkeleton(timeout: number = 30000): Promise<void> {
     // having to wait for the next 100 ms polling tick.
     function onEvent() {
       try {
-        if (getBone('Head') && isBoneObjectReady('Head')) succeed()
+        if (isSkeletonReady()) succeed()
       } catch {
         // Skeleton not fully initialised yet despite the event — keep polling.
       }
@@ -337,7 +337,7 @@ async function waitForSkeleton(timeout: number = 30000): Promise<void> {
         // remounted which resets both via resetSkeleton(); without checking
         // boneObjects here we would resolve immediately with stale references and
         // TransformableBit would parent to orphaned Three.js objects.
-        if (getBone('Head') && isBoneObjectReady('Head')) {
+        if (isSkeletonReady()) {
           succeed()
         } else if (Date.now() - startTime > timeout) {
           fail()

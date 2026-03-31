@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useAvatarStore, type SceneObjectType, type OutlinerViewMode } from '@/lib/avatarStore'
 import { getBit } from '@/lib/bitCatalog'
 import { getActiveSkeleton, getAllBoneNames } from '@/lib/skeleton'
@@ -253,6 +253,7 @@ function TreeNode({
   return (
     <div>
       <div
+        data-node-id={id}
         className={`tree-row flex items-center gap-1 px-2 py-1.5 cursor-pointer group ${
           isSelected ? 'selected' : ''
         } ${
@@ -383,6 +384,45 @@ export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProp
   }>({ open: false })
   const [sellBitInstanceId, setSellBitInstanceId] = useState<string | null>(null)
   
+  // Reveal selected bit in hierarchy when "f" is pressed in the panel
+  useEffect(() => {
+    const handleReveal = () => {
+      const store = useAvatarStore.getState()
+      if (store.selectedObjectType !== 'bit' || !store.selectedObjectId) return
+
+      const bit = store.placedBits.find(b => b.id === store.selectedObjectId)
+      if (!bit) return
+
+      const skeleton = getActiveSkeleton()
+
+      // Switch to hierarchy view so the bone tree is visible
+      store.setOutlinerViewMode('hierarchy')
+
+      // Walk up the skeleton to collect ancestors of the bit's bone
+      const toExpand = new Set<string>(['scene', 'avatar'])
+      let boneName: string | null = bit.jointId
+      while (boneName) {
+        toExpand.add(boneName)
+        boneName = skeleton?.bones[boneName]?.parent ?? null
+      }
+
+      setExpandedNodes(prev => {
+        const next = new Set(prev)
+        toExpand.forEach(n => next.add(n))
+        return next
+      })
+
+      // Scroll to the bit row after React has re-rendered
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>(`[data-node-id="${store.selectedObjectId}"]`)
+        el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      }))
+    }
+
+    window.addEventListener('revealInOutliner', handleReveal)
+    return () => window.removeEventListener('revealInOutliner', handleReveal)
+  }, [])
+
   const toggleExpand = (nodeId: string) => {
     setExpandedNodes((prev) => {
       const next = new Set(prev)
