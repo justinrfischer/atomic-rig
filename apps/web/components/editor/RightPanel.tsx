@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   LayoutGrid,
   SlidersHorizontal,
@@ -36,6 +36,8 @@ export default function RightPanel({
   const [collapsed, setCollapsed] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [isStoreTab, setIsStoreTab] = useLibraryViewState(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const isMouseInsideRef = useRef(false)
 
   const placedBits = useAvatarStore((s) => s.placedBits)
 
@@ -48,6 +50,25 @@ export default function RightPanel({
     }
     window.addEventListener('openUpgradePanel', handler)
     return () => window.removeEventListener('openUpgradePanel', handler)
+  }, [setShowGeneratePanel])
+
+  // Cmd+F / Ctrl+F: open outliner tab and focus search
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'f') {
+        e.preventDefault()
+        setCollapsed(false)
+        setShowGeneratePanel(false)
+        setActiveTab('outliner')
+        // Focus the search input after state update
+        requestAnimationFrame(() => {
+          searchInputRef.current?.focus()
+          searchInputRef.current?.select()
+        })
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
   }, [setShowGeneratePanel])
 
   const tabs: { id: PanelTab; label: string; Icon: typeof LayoutGrid }[] = [
@@ -173,6 +194,7 @@ export default function RightPanel({
           <div className="relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
             <input
+              ref={searchInputRef}
               type="text"
               placeholder={activeTab === 'library' ? 'Search library…' : 'Search outliner…'}
               value={searchQuery}

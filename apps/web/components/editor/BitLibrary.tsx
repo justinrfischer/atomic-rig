@@ -333,7 +333,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
               libraryView === 'collections' ? 'tab-active' : 'text-slate-500 hover:text-slate-700'
             }`}
           >
-            Sets
+            Bit Collections
           </button>
         </div>
 
@@ -622,10 +622,10 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
             searchQuery={searchQuery}
           />
 
-          {/* Purchased Sets — from marketplace purchases */}
+          {/* Purchased Bit Collections — from marketplace purchases */}
           {purchasedCollections.length > 0 && (
             <div className="mt-4">
-              <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mb-2">Purchased Sets</p>
+              <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mb-2">Purchased Bit Collections</p>
               <BitCollectionGrid
                 collections={purchasedCollections}
                 loading={false}

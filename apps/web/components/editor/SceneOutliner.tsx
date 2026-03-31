@@ -606,7 +606,7 @@ export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProp
       
       {/* Tree */}
       <div className="flex-1 overflow-y-auto">
-        {outlinerViewMode === 'flat' ? (
+        {(outlinerViewMode === 'flat' || searchQuery) ? (
           // FLAT VIEW: Scene → Avatar → All Bits
           <div>
             <TreeNode

@@ -7,6 +7,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import Skeleton from './Skeleton'
 import TransformableBit from './TransformableBit'
 import SplatMesh from './SplatMesh'
+import { VertexCountTracker } from './VertexCountTracker'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { WebGLErrorBoundary } from './WebGLErrorBoundary'
 import MirrorDialog from '../ui/MirrorDialog'
@@ -779,6 +780,9 @@ export default function Viewport() {
 
         {/* Cinematic camera orbit for avatar sharing */}
         <CaptureChoreographer orbitControlsRef={orbitControlsRef} />
+
+        {/* Tracks total vertex count for Statistics panel */}
+        <VertexCountTracker />
       </Canvas>
       </div>
       

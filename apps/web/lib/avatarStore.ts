@@ -243,6 +243,11 @@ interface AvatarStore {
   deleteCustomMaterial: (id: string) => void
   /** Apply a saved material to a bit instance */
   applyCustomMaterial: (instanceId: string, savedId: string) => void
+
+  // ── Live Scene Stats ──────────────────────────────────────────────────────
+  /** Total vertex count across all loaded bit meshes (updated by VertexCountTracker inside Canvas) */
+  vertexCount: number
+  setVertexCount: (count: number) => void
 }
 
 /**
@@ -320,7 +325,11 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
 
   // Initial Saved Materials State
   savedMaterials: [],
-  
+
+  // Initial Live Scene Stats
+  vertexCount: 0,
+  setVertexCount: (count) => set({ vertexCount: count }),
+
   // Placement Mode Actions
   selectBitForPlacement: (bitId) => {
     set({ selectedBitId: bitId, selectedInstanceId: null, pendingMarketplaceContext: null })

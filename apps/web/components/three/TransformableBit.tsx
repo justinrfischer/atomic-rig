@@ -214,10 +214,13 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   }, [boneObject, bone, instance.id, instance.jointId, updateBitPosition, updateBitRotation, updateBitScale])
   
   // Listen for external transform updates (undo/redo, property panel)
-  // This is an imperative update mechanism that avoids reactive dependency issues
+  // This is an imperative update mechanism that avoids reactive dependency issues.
+  // NOTE: Do NOT add an early-return guard on groupRef.current here. When the component
+  // first mounts, modelPath is null so the group isn't rendered yet (groupRef.current=null).
+  // The effect deps [instance.id, instance.bitId] don't include modelPath, so if we return
+  // early here the effect won't re-run when the model loads and the listener is never
+  // registered. The handler itself guards if (!groupRef.current) return, so it's safe.
   useEffect(() => {
-    if (!groupRef.current) return
-    
     const handleTransformUpdate = (event: CustomEvent<{ instanceId?: string }>) => {
       // Only update if this instance is affected (or if no instanceId specified, update all)
       if (event.detail?.instanceId && event.detail.instanceId !== instance.id) {

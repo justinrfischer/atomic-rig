@@ -420,6 +420,7 @@ function AvatarProperties() {
     setSplatScale,
     setSplatVisible,
     resetSplat,
+    vertexCount,
   } = useAvatarStore()
   
   return (
@@ -544,10 +545,15 @@ function AvatarProperties() {
       
       <PropertySection title="Statistics" defaultOpen={false}>
         <div className="space-y-2 text-xs">
-          {[['Total Bits', placedBits.length], ['Unique Bit Types', new Set(placedBits.map(b => b.bitId)).size], ['Bones Used', new Set(placedBits.map(b => b.jointId)).size]].map(([k, v]) => (
-            <div key={k as string} className="flex justify-between">
-              <span className="text-slate-400">{k as string}</span>
-              <span className="font-semibold text-slate-700">{v as number}</span>
+          {([
+            ['Total Bits', placedBits.length],
+            ['Unique Bit Types', new Set(placedBits.map(b => b.bitId)).size],
+            ['Bones Used', new Set(placedBits.map(b => b.jointId)).size],
+            ['Vertices', vertexCount > 0 ? vertexCount.toLocaleString() : '—'],
+          ] as [string, string | number][]).map(([k, v]) => (
+            <div key={k} className="flex justify-between">
+              <span className="text-slate-400">{k}</span>
+              <span className="font-semibold text-slate-700">{v}</span>
             </div>
           ))}
         </div>

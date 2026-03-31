@@ -1,0 +1,70 @@
+/**
+ * Admin API: Update a single avatar's settings
+ *
+ * PATCH /api/admin/starter-avatars/[id]
+ *   Body (all fields optional):
+ *     name          string
+ *     description   string | null
+ *     is_public     boolean
+ *     is_starter    boolean
+ *     display_order number
+ *
+ * Access: admin role only. The avatar must be owned by the admin user.
+ */
+
+import { NextRequest, NextResponse } from 'next/server'
+import { requireAdminAuth } from '@/lib/adminAuth'
+import { getSupabaseAdmin } from '@/lib/supabase'
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const authResult = await requireAdminAuth()
+  if (authResult instanceof NextResponse) return authResult
+  const { userId } = authResult
+
+  const { id } = await params
+
+  let body: Record<string, unknown>
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+  }
+
+  const allowed = ['name', 'description', 'is_public', 'is_starter', 'display_order']
+  const updates: Record<string, unknown> = {}
+  for (const key of allowed) {
+    if (key in body) updates[key] = body[key]
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 })
+  }
+
+  if ('name' in updates && (typeof updates.name !== 'string' || !(updates.name as string).trim())) {
+    return NextResponse.json({ error: 'Name must be a non-empty string' }, { status: 400 })
+  }
+
+  const supabase = getSupabaseAdmin()
+
+  const { data, error } = await (supabase as any)
+    .from('avatars')
+    .update(updates)
+    .eq('id', id)
+    .eq('user_id', userId) // ownership guard
+    .select('id, name, description, is_public, is_starter, display_order')
+    .single()
+
+  if (error) {
+    console.error('[admin/starter-avatars/[id]] DB error:', error)
+    return NextResponse.json({ error: 'Failed to update avatar' }, { status: 500 })
+  }
+
+  if (!data) {
+    return NextResponse.json({ error: 'Avatar not found or not owned by you' }, { status: 404 })
+  }
+
+  return NextResponse.json({ avatar: data })
+}

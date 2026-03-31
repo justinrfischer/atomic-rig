@@ -17,6 +17,11 @@ const TOUR_STEPS: TourStep[] = [
     body: "Everything here is made of Bits — the smallest unit of your character. Snap enough of them together and you've got a rig. Let's take a quick tour of the workshop.",
   },
   {
+    target: null,
+    title: 'Your Free Starter Kit is Ready! 🎁',
+    body: "We've loaded you up with free starter Bits, a curated Bit Collection, and a ready-to-use avatar — all yours to keep. Find your Bit Collection and avatar in the Library. Swap parts, add more, make it yours.",
+  },
+  {
     target: 'viewport',
     title: 'The Nucleus 🔬',
     body: 'This is your 3D canvas — the center of everything. Right-click and drag to orbit your character, scroll to zoom, middle-click to pan.',
