@@ -101,7 +101,13 @@ export default function StarterAvatarsClient({
   }
 
   async function toggleStarter(avatar: AdminAvatar) {
-    await patchAvatar(avatar.id, { is_starter: !avatar.is_starter })
+    const enabling = !avatar.is_starter
+    // Seeding requires both is_starter=true AND is_public=true.
+    // Coerce is_public when enabling so the avatar is always seedable.
+    await patchAvatar(avatar.id, enabling
+      ? { is_starter: true, is_public: true }
+      : { is_starter: false }
+    )
   }
 
   async function togglePublic(avatar: AdminAvatar) {
@@ -338,6 +344,12 @@ function AvatarViewMode({
             {avatar.is_public && (
               <span className="shrink-0 text-xs bg-blue-50 text-blue-600 border border-blue-200 px-2 py-0.5 rounded-full">
                 Public
+              </span>
+            )}
+            {avatar.is_starter && !avatar.is_public && (
+              <span className="shrink-0 text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-300 px-2 py-0.5 rounded-full"
+                title="This avatar is marked as a starter but is not public — it will not be seeded to new users. Toggle Starter off and back on to fix.">
+                ⚠ Not seeding
               </span>
             )}
           </div>
