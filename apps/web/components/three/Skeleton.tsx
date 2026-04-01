@@ -81,18 +81,23 @@ export default function Skeleton({
     setActiveSkeleton(data)  // module singleton — makes getBone() work for all callers
     setSkeletonData(data)    // React state — enables render in this component
 
-    // Build bone object map
+    // Build bone object map directly from SkinnedMesh.skeleton.bones — the same
+    // source extractSkeletonFromGLTF uses — so we're guaranteed the objects exist
+    // regardless of whether Three.js places them in the traversable scene graph.
     const boneObjectMap = new Map()
     gltf.scene.traverse((object: any) => {
-      if (data.bones[object.name]) {
-        boneObjectMap.set(object.name, object)
-      }
-      if (object.name?.startsWith('mixamorig')) {
-        const stripped = object.name.replace(/^mixamorig/, '')
-        if (data.bones[stripped]) {
-          boneObjectMap.set(object.name, object)
-          boneObjectMap.set(stripped, object)
-        }
+      if (object.isSkinnedMesh && object.skeleton) {
+        object.skeleton.bones.forEach((bone: any) => {
+          boneObjectMap.set(bone.name, bone)
+          // Also register under the stripped name (mixamorig: / mixamorig_) so
+          // TransformableBit can look up bones by either naming convention.
+          if (bone.name.startsWith('mixamorig')) {
+            const stripped = bone.name.replace(/^mixamorig[_:]/, '')
+            if (stripped && !boneObjectMap.has(stripped)) {
+              boneObjectMap.set(stripped, bone)
+            }
+          }
+        })
       }
     })
 
