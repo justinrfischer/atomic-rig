@@ -4,6 +4,7 @@ import { getSupabaseAdminAny as getSupabaseAdmin } from '@/lib/supabase'
 import { clerkClient } from '@clerk/nextjs/server'
 import { sendEmail } from '@/lib/emailClient'
 import { betaApprovedEmail, betaDeniedEmail } from '@/lib/emailTemplates'
+import { seedStarterContent, getSupabaseAdmin as getSeedSupabaseAdmin } from '@/lib/seedStarterContent'
 
 // GET /api/admin/beta-signups — paginated list
 export async function GET(req: NextRequest) {
@@ -73,7 +74,7 @@ export async function PATCH(req: NextRequest) {
             console.error(`[admin/beta-signups] Failed to send approval email to ${email}:`, err),
           )
 
-          // 2. Grant pro tier if a Clerk account exists for this email
+          // 2. Grant beta tier and seed starter content if a Clerk account exists for this email
           try {
             const result = await clerk.users.getUserList({ emailAddress: [email] })
             const user = result.data[0]
@@ -81,9 +82,14 @@ export async function PATCH(req: NextRequest) {
               await clerk.users.updateUserMetadata(user.id, {
                 publicMetadata: { ...user.publicMetadata, tier: 'beta' },
               })
+              // Seed starter avatars + collections — the user.created webhook ran before approval,
+              // so this is the first chance to give them their starter content.
+              seedStarterContent(user.id, getSeedSupabaseAdmin()).catch((err) =>
+                console.error(`[admin/beta-signups] Failed to seed starter content for ${user.id}:`, err),
+              )
             }
           } catch (err) {
-            console.error(`[admin/beta-signups] Failed to set pro tier for ${email}:`, err)
+            console.error(`[admin/beta-signups] Failed to set beta tier for ${email}:`, err)
           }
         }),
       )

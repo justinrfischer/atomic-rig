@@ -23,12 +23,13 @@ export async function GET(request: NextRequest) {
     // Get admin client
     const supabaseAdmin = getSupabaseAdmin()
     
-    // Query user's bits
+    // Query user's bits — exclude starter bits (they belong in the Starter Set section, not My Uploads)
     const { data, error } = await (supabaseAdmin as any)
       .from('bits')
       .select('*')
       .eq('user_id', userId)
       .eq('is_approved', true)
+      .eq('is_starter', false)
       .order('upload_date', { ascending: false })
     
     console.log('[user-bits API] Query result - rows:', data?.length, 'error:', error)
