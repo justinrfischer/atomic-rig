@@ -40,6 +40,11 @@ export async function PATCH(
     if (key in body) updates[key] = body[key]
   }
 
+  // Marking a collection as a starter implicitly approves it
+  if (updates.is_starter === true) {
+    updates.is_approved = true
+  }
+
   if (Object.keys(updates).length === 0) {
     return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 })
   }

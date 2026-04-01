@@ -17,10 +17,9 @@ export async function GET() {
     .from('bit_collections')
     .select(
       `id, name, description, tags, thumbnail_url, root_bone,
-       bit_count, data, display_order, created_at`
+       bit_count, data, display_order, created_at, updated_at`
     )
     .eq('is_starter', true)
-    .eq('is_approved', true)
     .order('display_order', { ascending: true })
     .order('created_at', { ascending: false })
 
@@ -29,5 +28,20 @@ export async function GET() {
     return NextResponse.json({ error: 'Failed to fetch starter collections' }, { status: 500 })
   }
 
-  return NextResponse.json({ collections: data ?? [] })
+  // Map to BitCollectionSummary shape (same as /api/bit-collections)
+  const collections = (data ?? []).map((row: any) => ({
+    id: row.id,
+    collectionId: row.data?.collectionId || row.id,
+    name: row.name,
+    description: row.description || '',
+    rootBone: row.root_bone || '',
+    bitCount: row.bit_count || 0,
+    tags: row.tags ?? [],
+    thumbnail: row.thumbnail_url || row.data?.thumbnail || null,
+    bitThumbnails: [],
+    createdDate: row.created_at,
+    lastModified: row.updated_at || row.created_at,
+  }))
+
+  return NextResponse.json({ collections })
 }

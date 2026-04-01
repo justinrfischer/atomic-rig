@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useUser } from '@clerk/nextjs'
-import { getAllBits, loadUserBitsClient, loadPurchasedBitsClient, type BitDefinition } from '@/lib/bitCatalog'
+import { loadStarterBitsClient, loadUserBitsClient, loadPurchasedBitsClient, type BitDefinition } from '@/lib/bitCatalog'
 import { useAvatarStore } from '@/lib/avatarStore'
 import BitUploadModal from './BitUploadModal'
 import BitCollectionGrid from '../bits/BitCollectionGrid'
@@ -40,6 +40,12 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
   const searchQuery = externalSearchQuery ?? internalSearchQuery
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [showSaveCollectionModal, setShowSaveCollectionModal] = useState(false)
+  // Starter bits: admin-selected from /api/bits/catalog
+  const [starterBits, setStarterBits] = useState<BitDefinition[]>([])
+  const [starterBitsLoading, setStarterBitsLoading] = useState(true)
+  // Starter collections: admin-selected from /api/bit-collections/catalog
+  const [starterCollections, setStarterCollections] = useState<BitCollectionSummary[]>([])
+  const [starterCollectionsLoading, setStarterCollectionsLoading] = useState(true)
   // Custom bits: user-uploaded + trial marketplace bits registered this session
   const [customBits, setCustomBits] = useState<BitDefinition[]>([])
   const [highlightedBitId, setHighlightedBitId] = useState<string | null>(null)
@@ -63,8 +69,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
   } | null>(null)
   const [sellCollection, setSellCollection] = useState<BitCollectionSummary | null>(null)
   
-  // Starter bits (built-in catalog) and uploaded bits (user's custom bits, excluding trial marketplace)
-  const starterBits = getAllBits().filter(b => !b.isCustom)
+  // Uploaded bits (user's custom bits, excluding trial marketplace)
   const uploadedBits = customBits.filter(b => b.source !== 'marketplace')
 
   const { selectBitForPlacement, selectedBitId, startDraggingBit, stopDraggingBit, selectedInstanceIds, collectionConflictPreference, setCollectionConflictPreference, placedBits } = useAvatarStore()
@@ -72,8 +77,16 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
   // Cart badge: unpurchased marketplace bits currently on the avatar
   const unpurchasedCount = placedBits.filter(b => b.marketplaceItemId && !b.isPurchased).length
   
-  // Load user bits and purchased bits on mount
+  // Load starter bits, starter collections, user bits, and purchased bits on mount
   useEffect(() => {
+    loadStarterBitsClient().then(bits => { setStarterBits(bits); setStarterBitsLoading(false) })
+    fetch('/api/bit-collections/catalog')
+      .then(r => r.ok ? r.json() : { collections: [] })
+      .then(({ collections }) => {
+        setStarterCollections(Array.isArray(collections) ? collections : [])
+        setStarterCollectionsLoading(false)
+      })
+      .catch(() => setStarterCollectionsLoading(false))
     loadUserBitsClient().then(bits => setCustomBits(bits))
     if (isSignedIn) {
       loadPurchasedBitsClient().then(bits => setPurchasedBits(bits))
@@ -400,10 +413,20 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
 
           {/* Content */}
           <div className="flex-1 overflow-y-auto px-5 py-3 space-y-5">
-            {/* Starter section */}
-            {filteredStarter.length > 0 && (
-              <div>
-                <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mb-2">Starter</p>
+            {/* Starter Set section */}
+            <div>
+              <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mb-2">Starter Set</p>
+              {starterBitsLoading ? (
+                <div className="grid grid-cols-2 gap-3">
+                  {[0, 1, 2, 3].map(i => (
+                    <div key={i} className="aspect-square rounded-[28px] bg-slate-100 animate-pulse" />
+                  ))}
+                </div>
+              ) : filteredStarter.length === 0 ? (
+                <p className="text-[10px] text-slate-400 py-2">
+                  {selectedRegion === 'All' ? 'No starter bits yet' : `No starter bits for ${selectedRegion}`}
+                </p>
+              ) : (
                 <div className="grid grid-cols-2 gap-3">
                   {filteredStarter.map(bit => (
                     <div
@@ -442,8 +465,8 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* My Uploads section */}
             <div>
@@ -583,8 +606,8 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
               )}
             </div>
 
-            {/* Empty state */}
-            {filteredStarter.length === 0 && filteredUploaded.length === 0 && (
+            {/* Empty state — only show when not loading and nothing at all is visible */}
+            {!starterBitsLoading && filteredStarter.length === 0 && filteredUploaded.length === 0 && filteredPurchased.length === 0 && (
               <div className="text-center py-8">
                 <p className="text-xs text-slate-400">No bits found</p>
               </div>
@@ -608,19 +631,49 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
 
       {/* ── COLLECTIONS TAB ───────────────────────────────────────────────── */}
       {libraryView === 'collections' && (
-        <div className="flex-1 overflow-y-auto px-5 py-3">
-          <BitCollectionGrid
-            collections={collections}
-            loading={collectionsLoading}
-            onApply={(c) => handleApplyCollection(c)}
-            onMirrorApply={(c) => {
-              const dir = c.rootBone.startsWith('Left') ? 'leftToRight' : 'rightToLeft'
-              handleApplyCollection(c, dir)
-            }}
-            onDelete={handleDeleteCollection}
-            onSell={isSignedIn ? setSellCollection : undefined}
-            searchQuery={searchQuery}
-          />
+        <div className="flex-1 overflow-y-auto px-5 py-3 space-y-5">
+
+          {/* Starter Set collections */}
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mb-2">Starter Set</p>
+            {starterCollectionsLoading ? (
+              <div className="space-y-2">
+                {[0, 1].map(i => (
+                  <div key={i} className="h-16 rounded-2xl bg-slate-100 animate-pulse" />
+                ))}
+              </div>
+            ) : starterCollections.length === 0 ? (
+              <p className="text-[10px] text-slate-400 py-2">No starter collections yet</p>
+            ) : (
+              <BitCollectionGrid
+                collections={starterCollections}
+                loading={false}
+                onApply={(c) => handleApplyCollection(c)}
+                onMirrorApply={(c) => {
+                  const dir = c.rootBone.startsWith('Left') ? 'leftToRight' : 'rightToLeft'
+                  handleApplyCollection(c, dir)
+                }}
+                searchQuery={searchQuery}
+              />
+            )}
+          </div>
+
+          {/* My Collections */}
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400 mb-2">My Collections</p>
+            <BitCollectionGrid
+              collections={collections}
+              loading={collectionsLoading}
+              onApply={(c) => handleApplyCollection(c)}
+              onMirrorApply={(c) => {
+                const dir = c.rootBone.startsWith('Left') ? 'leftToRight' : 'rightToLeft'
+                handleApplyCollection(c, dir)
+              }}
+              onDelete={handleDeleteCollection}
+              onSell={isSignedIn ? setSellCollection : undefined}
+              searchQuery={searchQuery}
+            />
+          </div>
 
           {/* Purchased Bit Collections — from marketplace purchases */}
           {purchasedCollections.length > 0 && (

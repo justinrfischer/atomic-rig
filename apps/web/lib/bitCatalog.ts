@@ -339,6 +339,46 @@ export async function loadUserBitsClient(): Promise<BitDefinition[]> {
 }
 
 /**
+ * Load admin-selected starter bits for client-side use.
+ * Fetches via /api/bits/catalog (public, no auth) and registers the bits in
+ * customBitsCache so getBit() can resolve their model paths for placement.
+ */
+export async function loadStarterBitsClient(): Promise<BitDefinition[]> {
+  try {
+    const res = await fetch('/api/bits/catalog')
+    if (!res.ok) return []
+    const { bits } = await res.json()
+    if (!Array.isArray(bits)) return []
+
+    const defs: BitDefinition[] = bits.map((b: any) => {
+      const category: string = b.category || 'details'
+      return {
+        id: b.id,
+        name: b.name,
+        modelPath: b.model_path ?? '',
+        category,
+        attachmentType: 'any' as AttachmentType,
+        description: b.description || '',
+        thumbnailPath: b.thumbnail_path ?? undefined,
+        tags: b.tags ?? [],
+        isCustom: false,
+        source: 'uploaded' as const,
+        defaultMaterial: getCategoryDefaultMaterial(category),
+      }
+    })
+
+    // Register in cache so getBit() can resolve them for placement
+    defs.forEach(b => {
+      if (!customBitsCache.find(c => c.id === b.id)) customBitsCache.push(b)
+    })
+
+    return defs
+  } catch {
+    return []
+  }
+}
+
+/**
  * Load purchased marketplace bits for client-side use.
  * Calls /api/marketplace/purchases (auth required) and resolves model URLs
  * for each purchased listing so they can be placed in the editor like normal bits.

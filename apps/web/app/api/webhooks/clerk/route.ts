@@ -18,17 +18,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Webhook } from 'svix'
 import { clerkClient } from '@clerk/nextjs/server'
-import { createClient } from '@supabase/supabase-js'
 import { sendEmail } from '@/lib/emailClient'
 import { welcomeEmail } from '@/lib/emailTemplates'
-
-function getSupabaseAdmin() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } },
-  )
-}
+import { seedStarterContent, getSupabaseAdmin } from '@/lib/seedStarterContent'
 
 interface ClerkEmailAddress {
   email_address: string
@@ -112,6 +104,11 @@ export async function POST(request: NextRequest) {
       console.error(`[clerk-webhook] Failed to grant tier for ${email}:`, err)
     }
   }
+
+  // Seed starter avatar + collections for every new user (fire-and-forget)
+  seedStarterContent(userId, supabase).catch((err) =>
+    console.error(`[clerk-webhook] Failed to seed starter content for ${userId}:`, err),
+  )
 
   // Send welcome email (fire-and-forget)
   const name = first_name || email.split('@')[0]

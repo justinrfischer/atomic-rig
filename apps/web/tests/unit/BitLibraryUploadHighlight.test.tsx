@@ -19,8 +19,10 @@ vi.mock('@clerk/nextjs', () => ({
 
 const mockLoadUserBitsClient = vi.fn()
 const mockLoadPurchasedBitsClient = vi.fn()
+const mockLoadStarterBitsClient = vi.fn().mockResolvedValue([])
 vi.mock('@/lib/bitCatalog', () => ({
   getAllBits: () => [],
+  loadStarterBitsClient: (...args: unknown[]) => mockLoadStarterBitsClient(...args),
   loadUserBitsClient: (...args: unknown[]) => mockLoadUserBitsClient(...args),
   loadPurchasedBitsClient: (...args: unknown[]) => mockLoadPurchasedBitsClient(...args),
 }))
