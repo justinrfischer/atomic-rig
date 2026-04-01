@@ -18,11 +18,11 @@ import { blendToPlacementPose, blendBackFromPlacementPose } from '@/lib/animatio
 import { captureChoreoState, applyCameraChoreography } from '@/lib/cameraChoreography'
 
 // Sets the WebGL clear color to match the light page background
-function SceneClearColor() {
+function SceneClearColor({ color }: { color: string }) {
   const { gl } = useThree()
   useEffect(() => {
-    gl.setClearColor('#e8eef8', 1)
-  }, [gl])
+    gl.setClearColor(color, 1)
+  }, [gl, color])
   return null
 }
 
@@ -431,14 +431,15 @@ function ClearSelectionOnEmpty() {
 
 export default function Viewport() {
   // Get viewport settings from global store
-  const { 
-    placedBits, 
-    transformMode, 
-    setTransformMode, 
+  const {
+    placedBits,
+    transformMode,
+    setTransformMode,
     selectedInstanceId,
     showSkeletonHelpers,
     showEnvironment,
     showJointHandles,
+    backgroundColor,
     splatPosition,
     splatRotation,
     splatScale,
@@ -691,7 +692,7 @@ export default function Viewport() {
 
       <div ref={canvasRef} className="w-full h-full" style={{ touchAction: 'none' }}>
         <Canvas key={canvasKeyRef.current} {...canvasProps}>
-        <SceneClearColor />
+        <SceneClearColor color={backgroundColor} />
         {/* Lighting */}
         <ambientLight intensity={0.5} />
         <directionalLight 
