@@ -399,11 +399,11 @@ function BitActions({ instance }: { instance: BitInstance }) {
  * Avatar Properties Component
  */
 function AvatarProperties() {
-  const { 
-    avatarName, 
-    setAvatarName, 
-    avatarMetadata, 
-    setAvatarMetadata, 
+  const {
+    avatarName,
+    setAvatarName,
+    avatarMetadata,
+    setAvatarMetadata,
     placedBits,
     showSkeletonHelpers,
     showEnvironment,
@@ -411,6 +411,8 @@ function AvatarProperties() {
     toggleSkeletonHelpers,
     toggleEnvironment,
     toggleJointHandles,
+    backgroundColor,
+    setBackgroundColor,
     splatPosition,
     splatRotation,
     splatScale,
@@ -423,6 +425,15 @@ function AvatarProperties() {
     vertexCount,
   } = useAvatarStore()
   
+  const BG_PRESETS = [
+    '#e8eef8',
+    '#ffffff',
+    '#f0f0f0',
+    '#808080',
+    '#1a1a2e',
+    '#000000',
+  ]
+
   return (
     <div className="space-y-0">
       <PropertySection title="Avatar Info" defaultOpen={true}>
@@ -461,6 +472,36 @@ function AvatarProperties() {
                 className="w-4 h-4 rounded border-blue-200 text-blue-600 accent-blue-500 cursor-pointer" />
             </label>
           ))}
+        </div>
+      </PropertySection>
+
+      <PropertySection title="Background" defaultOpen={true}>
+        <div className="flex items-center gap-2 flex-wrap">
+          {BG_PRESETS.map((preset) => (
+            <button
+              key={preset}
+              title={preset}
+              onClick={() => setBackgroundColor(preset)}
+              className={`w-6 h-6 rounded border-2 transition-all ${
+                backgroundColor === preset
+                  ? 'border-blue-500 scale-110'
+                  : 'border-transparent hover:border-blue-300'
+              }`}
+              style={{ backgroundColor: preset }}
+            />
+          ))}
+          <label title="Custom color" className="relative w-6 h-6">
+            <span
+              className="block w-6 h-6 rounded border-2 border-dashed border-blue-200 cursor-pointer"
+              style={{ backgroundColor }}
+            />
+            <input
+              type="color"
+              value={backgroundColor}
+              onChange={(e) => setBackgroundColor(e.target.value)}
+              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+            />
+          </label>
         </div>
       </PropertySection>
 
