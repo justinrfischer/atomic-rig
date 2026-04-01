@@ -114,6 +114,7 @@ interface AvatarStore {
   showSkeletonHelpers: boolean         // Show/hide skeleton helper meshes (bone cylinders + joint spheres)
   showEnvironment: boolean            // Show/hide environment (splat) in viewport
   showJointHandles: boolean           // Show/hide joint selection handles
+  backgroundColor: string              // Viewport clear color, persisted to localStorage
 
   // Splat Transform Settings
   splatPosition: [number, number, number]
@@ -189,6 +190,7 @@ interface AvatarStore {
   toggleSkeletonHelpers: () => void
   toggleEnvironment: () => void
   toggleJointHandles: () => void
+  setBackgroundColor: (color: string) => void
   
   // Actions - Drag-and-Drop
   startDraggingBit: (bitId: string) => void
@@ -286,6 +288,9 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     ? localStorage.getItem('showEnvironment') !== 'false'
     : true,
   showJointHandles: true,
+  backgroundColor: typeof window !== 'undefined' && localStorage.getItem('backgroundColor')
+    ? localStorage.getItem('backgroundColor')!
+    : '#e8eef8',
 
   // Initial Splat Transform Settings (persisted to localStorage)
   splatPosition: typeof window !== 'undefined' && localStorage.getItem('splatPosition')
@@ -877,6 +882,11 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   
   toggleJointHandles: () => {
     set((state) => ({ showJointHandles: !state.showJointHandles }))
+  },
+
+  setBackgroundColor: (color) => {
+    if (typeof window !== 'undefined') localStorage.setItem('backgroundColor', color)
+    set({ backgroundColor: color })
   },
 
   // Splat Transform Actions
