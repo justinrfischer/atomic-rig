@@ -420,9 +420,11 @@ function AvatarProperties() {
     showSkeletonHelpers,
     showEnvironment,
     showJointHandles,
+    showGrid,
     toggleSkeletonHelpers,
     toggleEnvironment,
     toggleJointHandles,
+    toggleGrid,
     backgroundColor,
     setBackgroundColor,
     splatPosition,
@@ -468,7 +470,7 @@ function AvatarProperties() {
       
       <PropertySection title="Viewport Settings" defaultOpen={true}>
         <div className="space-y-3">
-          {([['Show Skeleton Helpers', showSkeletonHelpers, toggleSkeletonHelpers], ['Show Environment', showEnvironment, toggleEnvironment], ['Show Joint Handles', showJointHandles, toggleJointHandles]] as [string, boolean, () => void][]).map(([label, checked, toggle]) => (
+          {([['Show Skeleton Helpers', showSkeletonHelpers, toggleSkeletonHelpers], ['Show Environment', showEnvironment, toggleEnvironment], ['Show Joint Handles', showJointHandles, toggleJointHandles], ['Show Grid', showGrid, toggleGrid]] as [string, boolean, () => void][]).map(([label, checked, toggle]) => (
             <label key={label} className="flex items-center justify-between cursor-pointer">
               <span className="text-xs text-slate-500">{label}</span>
               <input type="checkbox" checked={checked} onChange={toggle}

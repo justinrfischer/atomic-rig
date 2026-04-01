@@ -439,6 +439,7 @@ export default function Viewport() {
     showSkeletonHelpers,
     showEnvironment,
     showJointHandles,
+    showGrid,
     backgroundColor,
     splatPosition,
     splatRotation,
@@ -744,18 +745,20 @@ export default function Viewport() {
           </Suspense>
         ))}
         
-        <Grid
-          args={[100, 100]}
-          cellSize={1}
-          cellThickness={0.8}
-          cellColor="#93c5fd"
-          sectionSize={5}
-          sectionThickness={1.5}
-          sectionColor="#60a5fa"
-          fadeDistance={40}
-          fadeStrength={1}
-          infiniteGrid
-        />
+        {showGrid && (
+          <Grid
+            args={[100, 100]}
+            cellSize={1}
+            cellThickness={0.8}
+            cellColor="#93c5fd"
+            sectionSize={5}
+            sectionThickness={1.5}
+            sectionColor="#60a5fa"
+            fadeDistance={40}
+            fadeStrength={1}
+            infiniteGrid
+          />
+        )}
         
         {/* Controls — one-finger: rotate, two-finger: dolly+pan */}
         <OrbitControls
