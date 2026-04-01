@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { requireAdminAuth } from '@/lib/adminAuth'
-import { getSupabaseAdmin } from '@/lib/supabase'
+import { getSupabaseAdminAny } from '@/lib/supabase'
 import { buildDailySeries, type DayEntry } from '@/lib/adminUsageData'
 import UsageClient from './UsageClient'
 
@@ -15,24 +15,24 @@ export interface UsageData {
 }
 
 async function fetchUsageData(): Promise<UsageData> {
-  const supabase = getSupabaseAdmin()
+  const supabase = getSupabaseAdminAny()
   const since = new Date()
   since.setDate(since.getDate() - (DAYS - 1))
   since.setHours(0, 0, 0, 0)
   const sinceIso = since.toISOString()
 
   const [avatarsRes, collectionsRes, bitsRes] = await Promise.all([
-    (supabase as any)
+    supabase
       .from('avatars')
       .select('created_at')
       .eq('is_starter', false)
       .gte('created_at', sinceIso),
-    (supabase as any)
+    supabase
       .from('bit_collections')
       .select('created_at')
       .not('user_id', 'is', null)
       .gte('created_at', sinceIso),
-    (supabase as any)
+    supabase
       .from('bits')
       .select('upload_date')
       .not('user_id', 'is', null)
