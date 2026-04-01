@@ -39,6 +39,10 @@ async function fetchUsageData(): Promise<UsageData> {
       .gte('upload_date', sinceIso),
   ])
 
+  if (avatarsRes.error) console.error('[admin/usage] avatars query failed:', avatarsRes.error)
+  if (collectionsRes.error) console.error('[admin/usage] collections query failed:', collectionsRes.error)
+  if (bitsRes.error) console.error('[admin/usage] bits query failed:', bitsRes.error)
+
   const avatarDates: string[] = (avatarsRes.data ?? []).map((r: any) => r.created_at)
   const collectionDates: string[] = (collectionsRes.data ?? []).map((r: any) => r.created_at)
   const bitDates: string[] = (bitsRes.data ?? []).map((r: any) => r.upload_date)
