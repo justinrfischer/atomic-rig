@@ -17,7 +17,7 @@ import { type BitInstance } from './avatarStore'
 import { useAvatarStore } from './avatarStore'
 import { type MaterialChannels, type LegacyMaterial, isLegacyMaterial, defaultChannels } from './materialTypes'
 import { presetToChannels } from './materials'
-import { getBone, isBoneObjectReady, isSkeletonReady } from './skeleton'
+import { getBone, isBoneObjectReady, isSkeletonReady, getActiveSkeleton, getBoneObjects } from './skeleton'
 import { getBit } from './bitCatalog'
 
 /**
@@ -309,7 +309,11 @@ async function waitForSkeleton(timeout: number = 30000): Promise<void> {
       if (typeof window !== 'undefined') {
         window.removeEventListener('skeletonBoneObjectsReady', onEvent)
       }
-      reject(new Error('Timeout waiting for skeleton to initialize'))
+      reject(new Error(
+        `Timeout waiting for skeleton to initialize ` +
+        `(activeSkeleton=${getActiveSkeleton() !== null}, boneObjects=${getBoneObjects().size}). ` +
+        `Check the browser console for [Skeleton] errors about the GLB file.`
+      ))
     }
 
     // Listen for the event that skeleton.ts fires from setBoneObjects().

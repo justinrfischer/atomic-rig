@@ -81,25 +81,54 @@ export default function Skeleton({
     setActiveSkeleton(data)  // module singleton — makes getBone() work for all callers
     setSkeletonData(data)    // React state — enables render in this component
 
-    // Build bone object map directly from SkinnedMesh.skeleton.bones — the same
-    // source extractSkeletonFromGLTF uses — so we're guaranteed the objects exist
-    // regardless of whether Three.js places them in the traversable scene graph.
+    // Build bone object map. Primary path: read skeleton.bones from a SkinnedMesh —
+    // more reliable than scene traversal because Three.js may not place all Bone
+    // objects as traversable scene children when a SkinnedMesh is present.
     const boneObjectMap = new Map()
+
+    function registerBone(bone: any) {
+      if (!bone.name) return
+      boneObjectMap.set(bone.name, bone)
+      // Also register under the stripped name (mixamorig: / mixamorig_) so
+      // TransformableBit can look up bones by either naming convention.
+      if (bone.name.startsWith('mixamorig')) {
+        const stripped = bone.name.replace(/^mixamorig[_:]/, '')
+        if (stripped && !boneObjectMap.has(stripped)) {
+          boneObjectMap.set(stripped, bone)
+        }
+      }
+    }
+
     gltf.scene.traverse((object: any) => {
       if (object.isSkinnedMesh && object.skeleton) {
-        object.skeleton.bones.forEach((bone: any) => {
-          boneObjectMap.set(bone.name, bone)
-          // Also register under the stripped name (mixamorig: / mixamorig_) so
-          // TransformableBit can look up bones by either naming convention.
-          if (bone.name.startsWith('mixamorig')) {
-            const stripped = bone.name.replace(/^mixamorig[_:]/, '')
-            if (stripped && !boneObjectMap.has(stripped)) {
-              boneObjectMap.set(stripped, bone)
-            }
-          }
-        })
+        object.skeleton.bones.forEach(registerBone)
       }
     })
+
+    // Fallback 1: bones flagged as Bone in the scene graph
+    if (boneObjectMap.size === 0) {
+      gltf.scene.traverse((object: any) => {
+        if (object.isBone) registerBone(object)
+      })
+    }
+
+    // Fallback 2: Armature children (Object3D-typed bones, mirrors extractSkeletonFromGLTF)
+    if (boneObjectMap.size === 0) {
+      gltf.scene.traverse((object: any) => {
+        if (object.name === 'Armature' || object.type === 'Object3D') {
+          object.traverse((child: any) => {
+            if (child === object || child.type === 'Group' || child.type === 'Scene') return
+            if (child.name && child.name !== 'Armature' && child.name !== 'Scene') {
+              registerBone(child)
+            }
+          })
+        }
+      })
+    }
+
+    if (boneObjectMap.size === 0) {
+      console.error('[Skeleton] No bones found in skeleton GLB — waitForSkeleton() will time out. Check that mixamo_skel.glb contains a SkinnedMesh or Bone objects.')
+    }
 
     setBoneObjects(boneObjectMap)       // sets module map + dispatches skeletonBoneObjectsReady
     setSkeletonGLTFScene(gltf.scene)
