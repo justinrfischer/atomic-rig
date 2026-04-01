@@ -4,6 +4,9 @@ export type DayEntry = { date: string; count: number }
  * Aggregates an array of ISO timestamp strings into a daily count series
  * covering the last `days` calendar days (inclusive of today), zero-filling
  * days with no events. Returns entries sorted ascending by date.
+ *
+ * Note: all dates are UTC calendar dates (YYYY-MM-DD). "Today" is today in UTC,
+ * not in the server's local timezone.
  */
 export function buildDailySeries(timestamps: string[], days: number): DayEntry[] {
   // Build a count map keyed by YYYY-MM-DD
