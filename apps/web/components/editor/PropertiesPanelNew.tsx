@@ -396,6 +396,18 @@ function BitActions({ instance }: { instance: BitInstance }) {
 }
 
 /**
+ * Background color presets
+ */
+const BG_PRESETS = [
+  '#e8eef8',
+  '#ffffff',
+  '#f0f0f0',
+  '#808080',
+  '#1a1a2e',
+  '#000000',
+]
+
+/**
  * Avatar Properties Component
  */
 function AvatarProperties() {
@@ -424,15 +436,6 @@ function AvatarProperties() {
     resetSplat,
     vertexCount,
   } = useAvatarStore()
-  
-  const BG_PRESETS = [
-    '#e8eef8',
-    '#ffffff',
-    '#f0f0f0',
-    '#808080',
-    '#1a1a2e',
-    '#000000',
-  ]
 
   return (
     <div className="space-y-0">
@@ -480,6 +483,7 @@ function AvatarProperties() {
           {BG_PRESETS.map((preset) => (
             <button
               key={preset}
+              type="button"
               title={preset}
               onClick={() => setBackgroundColor(preset)}
               className={`w-6 h-6 rounded border-2 transition-all ${
@@ -490,9 +494,9 @@ function AvatarProperties() {
               style={{ backgroundColor: preset }}
             />
           ))}
-          <label title="Custom color" className="relative w-6 h-6">
-            <span
-              className="block w-6 h-6 rounded border-2 border-dashed border-blue-200 cursor-pointer"
+          <div title="Custom color" className="relative w-6 h-6">
+            <div
+              className="block w-6 h-6 rounded border-2 border-dashed border-blue-200 cursor-pointer focus-within:border-blue-500"
               style={{ backgroundColor }}
             />
             <input
@@ -501,7 +505,7 @@ function AvatarProperties() {
               onChange={(e) => setBackgroundColor(e.target.value)}
               className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
             />
-          </label>
+          </div>
         </div>
       </PropertySection>
 
