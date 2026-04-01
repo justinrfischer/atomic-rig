@@ -8,6 +8,12 @@ export const metadata = {
 
 const ADMIN_PAGES = [
   {
+    href: '/admin/usage',
+    emoji: '📈',
+    title: 'Usage',
+    description: 'Daily activity: avatars built, collections created, bits uploaded.',
+  },
+  {
     href: '/admin/beta-signups',
     emoji: '🧪',
     title: 'Beta Signups',
