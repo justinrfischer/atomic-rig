@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const { sessionClaims } = await auth()
   const tier = getSessionTier(sessionClaims as Record<string, unknown> | null)
-  const isBetaTester = tier === 'pro' || tier === 'dev'
+  const isBetaTester = tier === 'beta' || tier === 'pro' || tier === 'dev'
 
   return (
     <div className="h-screen overflow-y-auto flex flex-col bg-gradient-to-br from-slate-50 to-blue-50">

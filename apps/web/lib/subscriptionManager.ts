@@ -91,6 +91,6 @@ export function getAllSubscriptionPlans() {
  * Order: dev >= pro >= free
  */
 export function tierAtLeast(tierA: SubscriptionTier, tierB: SubscriptionTier): boolean {
-  const rank: Record<SubscriptionTier, number> = { free: 0, pro: 1, dev: 2 }
+  const rank: Record<SubscriptionTier, number> = { free: 0, beta: 1, pro: 2, dev: 3 }
   return rank[tierA] >= rank[tierB]
 }

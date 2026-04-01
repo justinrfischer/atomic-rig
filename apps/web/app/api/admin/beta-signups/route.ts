@@ -79,7 +79,7 @@ export async function PATCH(req: NextRequest) {
             const user = result.data[0]
             if (user) {
               await clerk.users.updateUserMetadata(user.id, {
-                publicMetadata: { ...user.publicMetadata, tier: 'pro' },
+                publicMetadata: { ...user.publicMetadata, tier: 'beta' },
               })
             }
           } catch (err) {

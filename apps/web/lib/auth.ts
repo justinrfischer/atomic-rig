@@ -34,6 +34,7 @@ export function getSessionTier(
   if (!sessionClaims) return 'free'
   const tier = sessionClaims.tier
   if (tier === 'dev') return 'dev'
+  if (tier === 'beta') return 'beta'
   if (tier === 'pro') {
     // Check if this is a time-limited VIP trial that has expired
     const expires = sessionClaims.pro_trial_expires_at
@@ -55,7 +56,7 @@ export function hasRequiredTier(
   sessionClaims: Record<string, unknown> | null | undefined,
   required: SubscriptionTier
 ): boolean {
-  const rank: Record<SubscriptionTier, number> = { free: 0, pro: 1, dev: 2 }
+  const rank: Record<SubscriptionTier, number> = { free: 0, beta: 1, pro: 2, dev: 3 }
   const actual = getSessionTier(sessionClaims)
   return rank[actual] >= rank[required]
 }

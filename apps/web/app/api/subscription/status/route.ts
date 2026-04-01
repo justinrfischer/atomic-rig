@@ -28,7 +28,7 @@ export async function GET() {
   const claims = sessionClaims as Record<string, unknown>
   const tier = getSessionTier(claims)
 
-  // Lazy downgrade: if JWT still says 'pro' but the trial has expired,
+  // Lazy downgrade: if JWT still says 'pro' but the VIP trial has expired,
   // clear the Clerk metadata so the next JWT refresh will reflect 'free'.
   if (claims?.tier === 'pro' && tier === 'free') {
     const client = await clerkClient()

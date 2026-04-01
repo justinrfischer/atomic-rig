@@ -11,7 +11,7 @@
 // Tier identifiers are kept as internal strings; display names are defined
 // in lib/subscriptionManager.ts and can be changed without touching these types.
 
-export type SubscriptionTier = 'free' | 'pro' | 'dev'
+export type SubscriptionTier = 'free' | 'beta' | 'pro' | 'dev'
 
 // ---------------------------------------------------------------------------
 // Platform / validation types
