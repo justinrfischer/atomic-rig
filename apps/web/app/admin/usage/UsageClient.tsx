@@ -60,7 +60,10 @@ function MetricChart({ title, series, color, period }: MetricChartProps) {
           />
           <Tooltip
             contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 }}
-            labelFormatter={(label: any) => fmtDate(label)}
+            // Recharts v3 Tooltip types use complex intersection types; `any` is required here
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            labelFormatter={(label: any) => fmtDate(String(label))}
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             formatter={(value: any) => [value, 'count']}
           />
           <Line
