@@ -18,7 +18,7 @@ import { useAvatarStore } from './avatarStore'
 import { type MaterialChannels, type LegacyMaterial, isLegacyMaterial, defaultChannels } from './materialTypes'
 import { presetToChannels } from './materials'
 import { getBone, isBoneObjectReady, isSkeletonReady, getActiveSkeleton, getBoneObjects } from './skeleton'
-import { getBit } from './bitCatalog'
+import { getBit, loadStarterBitsClient } from './bitCatalog'
 
 /**
  * Migrate a legacy material shape to MaterialChannels.
@@ -367,10 +367,10 @@ export async function hydrateStoreAsync(avatar: Avatar): Promise<{
   missingBits: string[]
   invalidJoints: string[]
 }> {
-  // Wait for skeleton to be ready
-  await waitForSkeleton()
-  
-  // Now safe to hydrate
+  // Wait for skeleton and ensure starter catalog is warm before resolving bitIds.
+  // loadStarterBitsClient is idempotent and fast after the first call.
+  await Promise.all([waitForSkeleton(), loadStarterBitsClient()])
+
   return hydrateStore(avatar)
 }
 

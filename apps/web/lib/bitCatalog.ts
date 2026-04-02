@@ -322,15 +322,22 @@ export async function loadUserBitsClient(): Promise<BitDefinition[]> {
     }
     
     const { bits } = await response.json()
-    
-    // Inject category-driven default materials and update the cache
-    // so getBit() can find custom bits with the correct defaultMaterial.
-    customBitsCache = (bits || []).map((bit: BitDefinition) => ({
+
+    // Inject category-driven default materials
+    const userBits: BitDefinition[] = (bits || []).map((bit: BitDefinition) => ({
       ...bit,
       defaultMaterial: bit.defaultMaterial ?? getCategoryDefaultMaterial(bit.category),
     }))
-    
-    return customBitsCache
+
+    // Merge: replace/add user-owned entries without wiping starter or purchased
+    // bits that loadStarterBitsClient / loadPurchasedBitsClient already registered.
+    const userIds = new Set(userBits.map(b => b.id))
+    customBitsCache = [
+      ...customBitsCache.filter(b => !userIds.has(b.id)),
+      ...userBits,
+    ]
+
+    return userBits
     
   } catch (error) {
     console.error('Failed to load user bits:', error)
