@@ -66,40 +66,41 @@ export async function PATCH(req: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  // When approving: send acceptance emails and grant beta tier in Clerk
+  // When approving: grant beta tier + seed content for ALL approved rows (idempotent),
+  // but only send acceptance emails to newly-approved rows.
   if (status === 'approved') {
     const signups = before ?? []
-    // Only act on rows that weren't already approved — avoids duplicate emails on re-save
     const newlyApproved = signups.filter((s: { id: string }) => previousStatusById[s.id] !== 'approved')
+    const clerk = await clerkClient()
 
+    // Always update Clerk tier + seed starter content — safe to re-run
+    await Promise.allSettled(
+      signups.map(async ({ email }: { email: string }) => {
+        try {
+          const result = await clerk.users.getUserList({ emailAddress: [email] })
+          const user = result.data[0]
+          if (user) {
+            await clerk.users.updateUserMetadata(user.id, {
+              publicMetadata: { ...user.publicMetadata, tier: 'beta' },
+            })
+            seedStarterContent(user.id, getSeedSupabaseAdmin()).catch((err) =>
+              console.error(`[admin/beta-signups] Failed to seed starter content for ${user.id}:`, err),
+            )
+          }
+        } catch (err) {
+          console.error(`[admin/beta-signups] Failed to set beta tier for ${email}:`, err)
+        }
+      }),
+    )
+
+    // Only email newly-approved users — avoids duplicate emails on re-approval
     if (newlyApproved.length > 0) {
-      const clerk = await clerkClient()
-
       await Promise.allSettled(
         newlyApproved.map(async ({ name, email }: { name: string; email: string }) => {
-          // 1. Send acceptance email
           const { subject, html } = betaApprovedEmail({ name })
           await sendEmail({ to: email, subject, html }).catch((err) =>
             console.error(`[admin/beta-signups] Failed to send approval email to ${email}:`, err),
           )
-
-          // 2. Grant beta tier and seed starter content if a Clerk account exists for this email
-          try {
-            const result = await clerk.users.getUserList({ emailAddress: [email] })
-            const user = result.data[0]
-            if (user) {
-              await clerk.users.updateUserMetadata(user.id, {
-                publicMetadata: { ...user.publicMetadata, tier: 'beta' },
-              })
-              // Seed starter avatars + collections — the user.created webhook ran before approval,
-              // so this is the first chance to give them their starter content.
-              seedStarterContent(user.id, getSeedSupabaseAdmin()).catch((err) =>
-                console.error(`[admin/beta-signups] Failed to seed starter content for ${user.id}:`, err),
-              )
-            }
-          } catch (err) {
-            console.error(`[admin/beta-signups] Failed to set beta tier for ${email}:`, err)
-          }
         }),
       )
     }

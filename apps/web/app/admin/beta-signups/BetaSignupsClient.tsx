@@ -309,6 +309,16 @@ export default function BetaSignupsClient({
                             Approve
                           </button>
                         )}
+                        {row.status === 'approved' && (
+                          <button
+                            onClick={() => applyStatus('approved', [row.id])}
+                            disabled={loading}
+                            className="text-xs font-semibold text-violet-500 hover:text-violet-600 hover:bg-violet-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
+                            title="Re-seed starter content"
+                          >
+                            Seed
+                          </button>
+                        )}
                         {row.status !== 'denied' && (
                           <button
                             onClick={() => applyStatus('denied', [row.id])}
