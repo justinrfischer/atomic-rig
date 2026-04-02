@@ -49,6 +49,16 @@ export async function PATCH(req: NextRequest) {
   }
 
   const supabase = getSupabaseAdmin()
+
+  // Fetch current statuses BEFORE updating so we can tell which were already approved/denied
+  const { data: before } = await supabase
+    .from('beta_signups')
+    .select('id, name, email, status')
+    .in('id', ids)
+  const previousStatusById = Object.fromEntries(
+    (before ?? []).map((s: { id: string; status: string }) => [s.id, s.status])
+  )
+
   const { error } = await supabase
     .from('beta_signups')
     .update({ status })
@@ -56,18 +66,17 @@ export async function PATCH(req: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  // When approving: send acceptance emails and grant pro tier in Clerk
+  // When approving: send acceptance emails and grant beta tier in Clerk
   if (status === 'approved') {
-    const { data: signups } = await supabase
-      .from('beta_signups')
-      .select('name, email')
-      .in('id', ids)
+    const signups = before ?? []
+    // Only act on rows that weren't already approved — avoids duplicate emails on re-save
+    const newlyApproved = signups.filter((s: { id: string }) => previousStatusById[s.id] !== 'approved')
 
-    if (signups && signups.length > 0) {
+    if (newlyApproved.length > 0) {
       const clerk = await clerkClient()
 
       await Promise.allSettled(
-        signups.map(async ({ name, email }: { name: string; email: string }) => {
+        newlyApproved.map(async ({ name, email }: { name: string; email: string }) => {
           // 1. Send acceptance email
           const { subject, html } = betaApprovedEmail({ name })
           await sendEmail({ to: email, subject, html }).catch((err) =>
@@ -96,16 +105,13 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
-  // When denying: send rejection notification
+  // When denying: send rejection notification (only to newly denied rows)
   if (status === 'denied') {
-    const { data: signups } = await supabase
-      .from('beta_signups')
-      .select('name, email')
-      .in('id', ids)
+    const newlyDenied = (before ?? []).filter((s: { id: string }) => previousStatusById[s.id] !== 'denied')
 
-    if (signups && signups.length > 0) {
+    if (newlyDenied.length > 0) {
       await Promise.allSettled(
-        signups.map(async ({ name, email }: { name: string; email: string }) => {
+        newlyDenied.map(async ({ name, email }: { name: string; email: string }) => {
           const { subject, html } = betaDeniedEmail({ name })
           await sendEmail({ to: email, subject, html }).catch((err) =>
             console.error(`[admin/beta-signups] Failed to send denial email to ${email}:`, err),
