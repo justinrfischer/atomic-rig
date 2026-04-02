@@ -1,5 +1,23 @@
 # Atomic Rig — Testing
 
+## Git Hooks
+
+A `pre-push` hook runs all unit tests before every `git push`. The push is aborted if any test fails.
+
+The hook script lives in `.githooks/pre-push` (tracked in git). Each new clone needs one-time setup:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+To bypass in an emergency:
+
+```bash
+git push --no-verify
+```
+
+---
+
 ## How to Run
 
 ```bash
@@ -51,14 +69,15 @@ npx playwright test tests/avatar-save-load-comprehensive.spec.ts
 | `bitCollectionSchema.test.ts` | Schema validation for collection data | Bit collections |
 | `bitCollectionsIntegration.test.ts` | Collection save/load round-trips | Bit collections |
 | `bitCollectionsSaveLoad.test.ts` | Serialization edge cases | Bit collections |
+| `catalogLoading.test.ts` | Bit catalog loading, cache merge, `hydrateStore` missing-bit warnings, `/api/bits/catalog` signed URLs, `/api/user-bits` + `/api/avatars` for free/beta/pro users | Avatar editor · Catalog |
 | `marketplaceValidator.test.ts` | Listing validation logic | Marketplace |
 | `mirrorUtils.test.ts` | Mirror/flip transform math | Avatar editor |
 | `NavMenu.test.tsx` | Navigation menu rendering | UI |
 | `proceduralTextures.test.ts` | Procedural texture generation | Materials |
+| `seedStarterContent.test.ts` | Starter avatar/collection seeding idempotency | Onboarding |
 | `textureAtlas.test.ts` | Texture atlas packing | GLB export |
 
 **Known gaps (no unit tests):**
-- Avatar serializer (`avatarSerializer.ts`) — complex but critical
 - History manager (`historyManager.ts`) — undo/redo logic
 - GLB export pipeline (`glbExport.ts`, `meshCombiner.ts`, `meshDecimator.ts`)
 - Credit deduction logic (covered by Supabase RPC, hard to unit test)
