@@ -12,8 +12,8 @@ exit_code=$?
 echo "$output"
 
 if [ $exit_code -eq 0 ]; then
-  # Extract "N passed" from vitest summary line
-  passed=$(echo "$output" | grep -E "Tests +[0-9]+ passed" | grep -oE "[0-9]+ passed" | tail -1)
+  # Strip ANSI escape codes, then extract "N passed" from the Tests summary line
+  passed=$(echo "$output" | sed 's/\x1b\[[0-9;]*m//g' | grep -E "Tests +[0-9]+ passed" | grep -oE "[0-9]+ passed" | tail -1)
   echo "✓ All tests passed ($passed)"
 else
   echo "✗ Tests failed — push aborted. Fix failing tests or use git push --no-verify to bypass."
