@@ -361,9 +361,11 @@ describe('hydrateStoreAsync', () => {
 
   it('calls loadStarterBitsClient before hydrating bits', async () => {
     const loadStarterBitsClient = vi.fn().mockResolvedValue([])
+    const loadUserBitsClient = vi.fn().mockResolvedValue([])
     vi.doMock('@/lib/bitCatalog', () => ({
       getBit: () => undefined,
       loadStarterBitsClient,
+      loadUserBitsClient,
     }))
     vi.doMock('@/lib/skeleton', () => ({
       getBone: () => null,
