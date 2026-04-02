@@ -401,6 +401,16 @@ describe('GET /api/bits/catalog', () => {
     vi.resetModules()
   })
 
+  // Storage mock that returns a signed URL by adding ?token=signed to the path
+  const storageMock = {
+    from: (bucket: string) => ({
+      createSignedUrl: async (path: string) => ({
+        data: { signedUrl: `https://signed.example.com/${bucket}/${path}?token=signed` },
+        error: null,
+      }),
+    }),
+  }
+
   function makeSupabaseMock(bits: unknown[]) {
     const builder: Record<string, unknown> = {}
     const chain = () => builder
@@ -409,7 +419,7 @@ describe('GET /api/bits/catalog', () => {
     builder.order = vi.fn(chain)
     builder.overlaps = vi.fn(chain)
     builder.then = (resolve: (v: unknown) => void) => resolve({ data: bits, error: null })
-    return { from: vi.fn(() => builder) }
+    return { from: vi.fn(() => builder), storage: storageMock }
   }
 
   it('returns bits without requiring auth headers', async () => {
@@ -423,6 +433,21 @@ describe('GET /api/bits/catalog', () => {
     const body = await res.json()
     expect(body.bits).toHaveLength(1)
     expect(body.bits[0].id).toBe('pub-bit')
+  })
+
+  it('returns signed URLs for model_path so private bucket bits load correctly', async () => {
+    const bits = [makeBitRow({
+      id: 'private-bit',
+      model_path: 'https://proj.supabase.co/storage/v1/object/public/user-uploads/user_abc/model.glb',
+      thumbnail_path: 'https://proj.supabase.co/storage/v1/object/public/thumbnails/thumb.png',
+    })]
+    vi.doMock('@/lib/supabase', () => ({ getSupabaseAdmin: () => makeSupabaseMock(bits) }))
+
+    const { GET } = await import('@/app/api/bits/catalog/route')
+    const res = await GET(new Request('http://localhost/api/bits/catalog') as any)
+    const body = await res.json()
+    expect(body.bits[0].model_path).toContain('token=signed')
+    expect(body.bits[0].thumbnail_path).toContain('token=signed')
   })
 
   it('returns empty array when no starter bits exist', async () => {
@@ -440,7 +465,7 @@ describe('GET /api/bits/catalog', () => {
     builder.order = vi.fn(chain)
     builder.overlaps = vi.fn(chain)
     builder.then = (resolve: (v: unknown) => void) => resolve({ data: null, error: { message: 'DB down' } })
-    vi.doMock('@/lib/supabase', () => ({ getSupabaseAdmin: () => ({ from: () => builder }) }))
+    vi.doMock('@/lib/supabase', () => ({ getSupabaseAdmin: () => ({ from: () => builder, storage: storageMock }) }))
 
     const { GET } = await import('@/app/api/bits/catalog/route')
     const res = await GET(new Request('http://localhost/api/bits/catalog') as any)

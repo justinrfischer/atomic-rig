@@ -1,6 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase'
 
+// Shared with /api/user-bits — extracts bucket + relative path from any stored path format.
+function resolveStoragePath(raw: string, defaultBucket: string): { bucket: string; path: string } {
+  // Full Supabase public URL
+  const publicMatch = raw.match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)/)
+  if (publicMatch) return { bucket: publicMatch[1], path: publicMatch[2] }
+
+  // "bucket:relative/path" format
+  if (raw.includes(':') && !raw.startsWith('http')) {
+    const [bucket, ...rest] = raw.split(':')
+    return { bucket, path: rest.join(':') }
+  }
+
+  // Legacy split approach
+  for (const bucket of [defaultBucket, 'user-uploads', 'generated-models', 'thumbnails']) {
+    const marker = `/${bucket}/`
+    const idx = raw.indexOf(marker)
+    if (idx >= 0) return { bucket, path: raw.substring(idx + marker.length) }
+  }
+
+  return { bucket: defaultBucket, path: raw }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
@@ -34,7 +56,34 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch catalog' }, { status: 500 })
     }
 
-    return NextResponse.json({ bits: dbBits ?? [] })
+    if (!dbBits?.length) {
+      return NextResponse.json({ bits: [] })
+    }
+
+    // Generate signed URLs so bits in private buckets load correctly.
+    // Signed URLs expire in 7 days — consistent with /api/user-bits.
+    const bits = await Promise.all(
+      dbBits.map(async (bit: any) => {
+        let model_path = bit.model_path
+        let thumbnail_path = bit.thumbnail_path
+
+        if (model_path) {
+          const { bucket, path } = resolveStoragePath(model_path, 'user-uploads')
+          const { data } = await supabase.storage.from(bucket).createSignedUrl(path, 604800)
+          if (data?.signedUrl) model_path = data.signedUrl
+        }
+
+        if (thumbnail_path) {
+          const { bucket, path } = resolveStoragePath(thumbnail_path, 'thumbnails')
+          const { data } = await supabase.storage.from(bucket).createSignedUrl(path, 604800)
+          if (data?.signedUrl) thumbnail_path = data.signedUrl
+        }
+
+        return { ...bit, model_path, thumbnail_path }
+      })
+    )
+
+    return NextResponse.json({ bits })
   } catch (error) {
     console.error('[bits/catalog] Error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
