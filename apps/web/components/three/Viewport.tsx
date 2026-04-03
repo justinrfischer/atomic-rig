@@ -709,7 +709,7 @@ export default function Viewport() {
           <Environment
             preset="city"
             background={false}
-            blur={0.5}
+            blur={0}
           />
         )}
         

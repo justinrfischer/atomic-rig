@@ -1,9 +1,10 @@
 'use client'
 
 import { useGLTF } from '@react-three/drei'
-import { useEffect, useRef } from 'react'
-import { 
-  Mesh, MeshPhysicalMaterial, MeshBasicMaterial, Material, 
+import { useEffect, useMemo, useRef } from 'react'
+import { useThree } from '@react-three/fiber'
+import {
+  Mesh, MeshPhysicalMaterial, MeshBasicMaterial, Material,
   BackSide, BufferGeometry, Vector3, Color, Vector2, CanvasTexture,
   EqualStencilFunc, NotEqualStencilFunc, AlwaysStencilFunc,
   ReplaceStencilOp, KeepStencilOp,
@@ -38,10 +39,13 @@ export default function BitModel({
 }: BitModelProps) {
   // Load the glTF model
   const { scene } = useGLTF(bit.modelPath)
-  
-  // Clone the scene for this instance
-  const clonedScene = scene.clone()
-  
+  const { scene: threeScene } = useThree()
+
+  // Clone the scene once per loaded model — stable reference prevents effects from
+  // re-running on every React render and eliminates one-frame flashes of original
+  // GLB materials (which are often MeshBasicMaterial).
+  const clonedScene = useMemo(() => scene.clone(), [scene])
+
   // Store original materials for restoration
   const originalMaterials = useRef<Map<Mesh, Material | Material[]>>(new Map())
   
@@ -98,6 +102,13 @@ export default function BitModel({
       clonedScene.traverse((child) => {
         if (child instanceof Mesh) {
           const mat = new MeshPhysicalMaterial({
+            // Explicitly bind the HDRI environment map so PBR lighting is
+            // correct from the first frame and at every camera distance.
+            // Relying on scene.environment fallback can miss updates when
+            // materials are created before the Environment component mounts.
+            envMap: threeScene.environment,
+            envMapIntensity: 1.0,
+
             // Albedo — colour data → sRGB
             color: new Color(...(ch.albedo?.color ?? [1, 1, 1])),
             map: ch.albedo?.map ? getTexture(ch.albedo.map, SRGBColorSpace) : null,
@@ -166,7 +177,7 @@ export default function BitModel({
         }
       })
     }
-  }, [materialOverride, clonedScene, bit])
+  }, [materialOverride, clonedScene, bit, threeScene.environment])
   
   // Apply outline effect using stencil buffer for clean edge-only outline
   useEffect(() => {
@@ -312,7 +323,7 @@ export default function BitModel({
         }
       })
     }
-  }, [selectionType, clonedScene])
+  }, [selectionType, clonedScene, materialOverride])
   
   return (
     <primitive 

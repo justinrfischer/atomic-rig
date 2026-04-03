@@ -21,6 +21,12 @@ const loadThree = async () => {
   return { THREE, GLTFLoader }
 }
 
+const loadThreeWithExporter = async () => {
+  const base = await loadThree()
+  const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
+  return { ...base, GLTFExporter }
+}
+
 // ============================================
 // Type Definitions
 // ============================================
@@ -32,6 +38,15 @@ export interface ModelAnalysis {
     z: number
   }
   vertexCount: number
+}
+
+export interface NormalsCheckResult {
+  /** 'ok' — all meshes have valid normals
+   *  'missing' — one or more meshes have no NORMAL attribute
+   *  'corrupt' — NORMAL attribute present but contains NaN values */
+  status: 'ok' | 'missing' | 'corrupt'
+  meshesAffected: number
+  totalMeshes: number
 }
 
 export interface BitMetadata {
@@ -73,6 +88,101 @@ export function validateFile(file: File): { valid: boolean; error?: string } {
   }
   
   return { valid: true }
+}
+
+// ============================================
+// Normals Check & Repair
+// ============================================
+
+/**
+ * Checks all meshes in a GLB for missing or corrupt vertex normals.
+ * Missing = no NORMAL attribute. Corrupt = NORMAL attribute contains NaN values.
+ * Does not modify the file.
+ */
+export async function checkNormals(fileBuffer: ArrayBuffer): Promise<NormalsCheckResult> {
+  const { THREE, GLTFLoader } = await loadThree()
+
+  return new Promise((resolve, reject) => {
+    const loader = new GLTFLoader()
+    loader.parse(
+      fileBuffer,
+      '',
+      (gltf) => {
+        let totalMeshes = 0
+        let missingCount = 0
+        let corruptCount = 0
+
+        gltf.scene.traverse((child) => {
+          if (child instanceof THREE.Mesh) {
+            totalMeshes++
+            const normals = child.geometry.attributes.normal
+
+            if (!normals) {
+              missingCount++
+              return
+            }
+
+            // Check for NaN values in the normal data
+            const arr = normals.array as Float32Array
+            for (let i = 0; i < arr.length; i++) {
+              if (isNaN(arr[i])) {
+                corruptCount++
+                break
+              }
+            }
+          }
+        })
+
+        if (missingCount > 0) {
+          resolve({ status: 'missing', meshesAffected: missingCount, totalMeshes })
+        } else if (corruptCount > 0) {
+          resolve({ status: 'corrupt', meshesAffected: corruptCount, totalMeshes })
+        } else {
+          resolve({ status: 'ok', meshesAffected: 0, totalMeshes })
+        }
+      },
+      (error) => reject(new Error(`Failed to parse GLB for normals check: ${error instanceof Error ? error.message : 'Parse error'}`))
+    )
+  })
+}
+
+/**
+ * Computes smooth vertex normals for any mesh missing a NORMAL attribute,
+ * then re-exports the scene as a GLB binary. Returns the new ArrayBuffer.
+ * Meshes that already have normals are untouched.
+ */
+export async function computeNormals(fileBuffer: ArrayBuffer): Promise<ArrayBuffer> {
+  const { THREE, GLTFLoader, GLTFExporter } = await loadThreeWithExporter()
+
+  return new Promise((resolve, reject) => {
+    const loader = new GLTFLoader()
+    loader.parse(
+      fileBuffer,
+      '',
+      (gltf) => {
+        gltf.scene.traverse((child) => {
+          if (child instanceof THREE.Mesh && !child.geometry.attributes.normal) {
+            child.geometry.computeVertexNormals()
+          }
+        })
+
+        const exporter = new GLTFExporter()
+        exporter.parse(
+          gltf.scene,
+          (result) => {
+            if (result instanceof ArrayBuffer) {
+              resolve(result)
+            } else {
+              reject(new Error('GLTFExporter returned JSON instead of binary'))
+            }
+          },
+          (error) => reject(new Error(`GLTFExporter failed: ${error instanceof Error ? error.message : String(error)}`)),
+          { binary: true }
+        )
+      },
+      (error) => reject(new Error(`Failed to parse GLB for normal computation: ${error instanceof Error ? error.message : 'Parse error'}`))
+    )
+  })
 }
 
 // ============================================

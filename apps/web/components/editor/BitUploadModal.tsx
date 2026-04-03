@@ -10,6 +10,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { toast } from 'sonner'
 import { BODY_REGIONS } from '@/lib/constants/bodyRegions'
+import type { NormalsCheckResult } from '@/lib/bitUpload'
 
 // ============================================
 // Types
@@ -82,6 +83,10 @@ export default function BitUploadModal({
   const [progress, setProgress] = useState(0)
   const [statusMessage, setStatusMessage] = useState('')
   const [isDragging, setIsDragging] = useState(false)
+  const [normalsStatus, setNormalsStatus] = useState<NormalsCheckResult | null>(null)
+  const [normalsChecking, setNormalsChecking] = useState(false)
+  const [normalsFixing, setNormalsFixing] = useState(false)
+  const [fixedFile, setFixedFile] = useState<File | null>(null)
   
   const [formData, setFormData] = useState<FormData>({
     name: '',
@@ -120,6 +125,10 @@ export default function BitUploadModal({
       setUploading(false)
       setProgress(0)
       setStatusMessage('')
+      setNormalsStatus(null)
+      setNormalsChecking(false)
+      setNormalsFixing(false)
+      setFixedFile(null)
       setFormData({
         name: '',
         description: '',
@@ -136,11 +145,26 @@ export default function BitUploadModal({
   }, [open])
   
   // Handle file selection
-  const handleFileSelect = (selectedFile: File) => {
+  const handleFileSelect = async (selectedFile: File) => {
     if (selectedFile.name.toLowerCase().endsWith('.glb')) {
       setFile(selectedFile)
+      setFixedFile(null)
+      setNormalsStatus(null)
       const nameWithoutExtension = selectedFile.name.replace(/\.glb$/i, '')
       setFormData(prev => ({ ...prev, name: nameWithoutExtension }))
+
+      // Run normals check in the background — non-blocking
+      setNormalsChecking(true)
+      try {
+        const { checkNormals } = await import('@/lib/bitUpload')
+        const buffer = await selectedFile.arrayBuffer()
+        const result = await checkNormals(buffer)
+        setNormalsStatus(result)
+      } catch {
+        // Don't block the upload if check fails
+      } finally {
+        setNormalsChecking(false)
+      }
     } else {
       toast.error('Invalid file type', {
         description: 'Only .glb files are supported'
@@ -148,6 +172,26 @@ export default function BitUploadModal({
     }
   }
   
+  // Compute vertex normals on meshes missing them, replace the in-memory file
+  const handleFixNormals = async () => {
+    if (!file) return
+    setNormalsFixing(true)
+    try {
+      const { computeNormals } = await import('@/lib/bitUpload')
+      const buffer = await file.arrayBuffer()
+      const fixedBuffer = await computeNormals(buffer)
+      const blob = new Blob([fixedBuffer], { type: 'model/gltf-binary' })
+      setFixedFile(new File([blob], file.name, { type: 'model/gltf-binary' }))
+      setNormalsStatus(prev => prev ? { ...prev, status: 'ok' } : null)
+    } catch (e) {
+      toast.error('Failed to compute normals', {
+        description: e instanceof Error ? e.message : 'Unknown error'
+      })
+    } finally {
+      setNormalsFixing(false)
+    }
+  }
+
   // Handle drag-drop
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault()
@@ -195,6 +239,7 @@ export default function BitUploadModal({
   // Handle upload
   const handleUpload = async () => {
     if (!file) return
+    const uploadFile = fixedFile ?? file
     
     // Validate required fields
     if (!formData.name.trim()) {
@@ -228,7 +273,7 @@ export default function BitUploadModal({
       const { analyzeModel, generateThumbnail } = await import('@/lib/bitUpload')
       
       // Read file as ArrayBuffer
-      const fileBuffer = await file.arrayBuffer()
+      const fileBuffer = await uploadFile.arrayBuffer()
       
       // Analyze model (client-side using Three.js)
       setProgress(10)
@@ -241,7 +286,7 @@ export default function BitUploadModal({
       // Create FormData with all data
       setProgress(50)
       const data = new FormData()
-      data.append('file', file)
+      data.append('file', uploadFile)
       data.append('thumbnail', thumbnailBlob, 'thumbnail.jpg')
       data.append('name', formData.name.trim())
       data.append('description', formData.description.trim())
@@ -385,6 +430,69 @@ export default function BitUploadModal({
             </div>
           )}
           
+          {/* Normals status — shown after file is selected */}
+          {file && !uploading && normalsChecking && (
+            <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-blue-50/60 border border-blue-100 text-sm text-slate-500">
+              <svg className="w-4 h-4 animate-spin shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582M20 20v-5h-.581M4.582 9A8 8 0 0120 15M19.418 15A8 8 0 014 9" />
+              </svg>
+              Checking mesh normals...
+            </div>
+          )}
+
+          {file && !uploading && !normalsChecking && normalsStatus && normalsStatus.status !== 'ok' && fixedFile === null && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+              <div className="flex items-start gap-3">
+                <svg className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                </svg>
+                <div>
+                  <p className="text-sm font-medium text-amber-800">
+                    {normalsStatus.status === 'missing'
+                      ? `${normalsStatus.meshesAffected} of ${normalsStatus.totalMeshes} mesh${normalsStatus.totalMeshes !== 1 ? 'es' : ''} missing vertex normals`
+                      : `${normalsStatus.meshesAffected} of ${normalsStatus.totalMeshes} mesh${normalsStatus.totalMeshes !== 1 ? 'es' : ''} have corrupt normals`}
+                  </p>
+                  <p className="text-xs text-amber-700 mt-1">
+                    PBR material presets (steel, chrome, etc.) will appear flat without vertex normals.
+                    You can let us compute smooth normals now, or upload as-is if your workflow handles this separately.
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={handleFixNormals}
+                  disabled={normalsFixing}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-500 text-white hover:bg-amber-600 transition-colors disabled:opacity-50"
+                >
+                  {normalsFixing ? (
+                    <>
+                      <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582M20 20v-5h-.581M4.582 9A8 8 0 0120 15M19.418 15A8 8 0 014 9" />
+                      </svg>
+                      Computing...
+                    </>
+                  ) : 'Fix Normals (Recommended)'}
+                </button>
+                <button
+                  onClick={() => setNormalsStatus(prev => prev ? { ...prev, status: 'ok' } : null)}
+                  disabled={normalsFixing}
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-100 transition-colors disabled:opacity-50"
+                >
+                  Upload As-Is
+                </button>
+              </div>
+            </div>
+          )}
+
+          {file && !uploading && fixedFile !== null && (
+            <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-green-50/70 border border-green-200 text-sm text-green-700">
+              <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              Normals computed — PBR materials will shade correctly
+            </div>
+          )}
+
           {/* Form Fields */}
           {file && !uploading && (
             <div className="space-y-4">
