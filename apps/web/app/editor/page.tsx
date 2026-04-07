@@ -11,11 +11,13 @@ export const metadata: Metadata = {
     url: 'https://atomicrig.com/editor',
     siteName: 'Atomic Rig',
     type: 'website',
+    images: [{ url: '/og-image.png', width: 410, height: 372, alt: 'Atomic Rig' }],
   },
   twitter: {
-    card: 'summary',
+    card: 'summary_large_image',
     title: 'Atomic Rig — Avatar Editor',
     description: 'Build modular 3D avatars from bits on a Mixamo-compatible humanoid skeleton.',
+    images: ['/og-image.png'],
   },
 }
 

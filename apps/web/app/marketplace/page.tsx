@@ -9,6 +9,20 @@ import MarketplaceCreatorCTA from '@/components/marketplace/MarketplaceCreatorCT
 export const metadata: Metadata = {
   title: 'Marketplace — Atomic Rig',
   description: 'Browse and buy VRChat-ready avatar bits, collections, and full avatars.',
+  openGraph: {
+    title: 'Marketplace — Atomic Rig',
+    description: 'Browse and buy VRChat-ready avatar bits, collections, and full avatars.',
+    url: 'https://atomicrig.com/marketplace',
+    siteName: 'Atomic Rig',
+    type: 'website',
+    images: [{ url: '/og-image.png', width: 410, height: 372, alt: 'Atomic Rig' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Marketplace — Atomic Rig',
+    description: 'Browse and buy VRChat-ready avatar bits, collections, and full avatars.',
+    images: ['/og-image.png'],
+  },
 }
 
 interface SearchParams {
