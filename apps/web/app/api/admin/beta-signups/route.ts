@@ -68,30 +68,39 @@ export async function PATCH(req: NextRequest) {
 
   // When approving: grant beta tier + seed content for ALL approved rows (idempotent),
   // but only send acceptance emails to newly-approved rows.
+  let clerkResults: { email: string; found: boolean; tierSet: boolean; error?: string }[] = []
   if (status === 'approved') {
     const signups = before ?? []
     const newlyApproved = signups.filter((s: { id: string }) => previousStatusById[s.id] !== 'approved')
     const clerk = await clerkClient()
 
     // Always update Clerk tier + seed starter content — safe to re-run
-    await Promise.allSettled(
+    const settled = await Promise.allSettled(
       signups.map(async ({ email }: { email: string }) => {
-        try {
-          const result = await clerk.users.getUserList({ emailAddress: [email] })
-          const user = result.data[0]
-          if (user) {
-            await clerk.users.updateUserMetadata(user.id, {
-              publicMetadata: { ...user.publicMetadata, tier: 'beta' },
-            })
-            seedStarterContent(user.id, getSeedSupabaseAdmin()).catch((err) =>
-              console.error(`[admin/beta-signups] Failed to seed starter content for ${user.id}:`, err),
-            )
-          }
-        } catch (err) {
-          console.error(`[admin/beta-signups] Failed to set beta tier for ${email}:`, err)
+        const normalizedEmail = email.trim().toLowerCase()
+        const result = await clerk.users.getUserList({ emailAddress: [normalizedEmail] })
+        const user = result.data[0]
+        if (!user) {
+          console.warn(`[admin/beta-signups] No Clerk user found for email: ${email}`)
+          return { email, found: false, tierSet: false }
         }
+        await clerk.users.updateUserMetadata(user.id, {
+          publicMetadata: { ...user.publicMetadata, tier: 'beta' },
+        })
+        seedStarterContent(user.id, getSeedSupabaseAdmin()).catch((err) =>
+          console.error(`[admin/beta-signups] Failed to seed starter content for ${user.id}:`, err),
+        )
+        return { email, found: true, tierSet: true }
       }),
     )
+
+    clerkResults = settled.map((r, i) => {
+      const email = (signups[i] as { email: string }).email
+      if (r.status === 'fulfilled') return r.value
+      const errMsg = r.reason instanceof Error ? r.reason.message : String(r.reason)
+      console.error(`[admin/beta-signups] Failed to set beta tier for ${email}:`, r.reason)
+      return { email, found: false, tierSet: false, error: errMsg }
+    })
 
     // Only email newly-approved users — avoids duplicate emails on re-approval
     if (newlyApproved.length > 0) {
@@ -122,5 +131,5 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ success: true, updated: ids.length })
+  return NextResponse.json({ success: true, updated: ids.length, clerkResults })
 }

@@ -27,7 +27,11 @@ export default function BetaSignupsClient({
   const [loading, setLoading] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
+  const [clerkWarnings, setClerkWarnings] = useState<{ email: string; error?: string }[]>([])
   const [search, setSearch] = useState('')
+  const [grantingEmail, setGrantingEmail] = useState<string | null>(null)
+  const [clerkIdInput, setClerkIdInput] = useState('')
+  const [grantLoading, setGrantLoading] = useState(false)
 
   const filtered = useMemo(() => {
     let rows = filter === 'all' ? signups : signups.filter((r) => r.status === filter)
@@ -115,10 +119,42 @@ export default function BetaSignupsClient({
       setSuccessMsg(
         `${ids.length} signup${ids.length > 1 ? 's' : ''} marked as ${status}.`,
       )
+
+      // Surface any Clerk grant failures
+      if (status === 'approved' && data.clerkResults) {
+        const failed = (data.clerkResults as { email: string; tierSet: boolean; error?: string }[])
+          .filter((r) => !r.tierSet)
+        setClerkWarnings(failed)
+      } else {
+        setClerkWarnings([])
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Something went wrong')
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function grantTierById(email: string) {
+    const clerkUserId = clerkIdInput.trim()
+    if (!clerkUserId) return
+    setGrantLoading(true)
+    try {
+      const res = await fetch('/api/admin/grant-beta-tier', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clerkUserId }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Failed')
+      setClerkWarnings((prev) => prev.filter((w) => w.email !== email))
+      setGrantingEmail(null)
+      setClerkIdInput('')
+      setSuccessMsg(`Tier granted to Clerk user ${data.clerkUserId}${data.email ? ` (${data.email})` : ''}.`)
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Grant failed')
+    } finally {
+      setGrantLoading(false)
     }
   }
 
@@ -240,6 +276,20 @@ export default function BetaSignupsClient({
             </div>
           )}
 
+          {clerkWarnings.length > 0 && (
+            <div className="mx-5 mt-4 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 space-y-2">
+              <p className="font-semibold">⚠ Clerk tier not set for {clerkWarnings.length} user{clerkWarnings.length !== 1 ? 's' : ''} — no Clerk account matched their signup email. Use &ldquo;Grant Tier&rdquo; to set it by Clerk user ID.</p>
+              <ul className="list-disc list-inside space-y-0.5">
+                {clerkWarnings.map((w) => (
+                  <li key={w.email}>
+                    <span className="font-mono">{w.email}</span>
+                    {w.error && <span className="text-amber-600 ml-2">— {w.error}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* ── Table ── */}
           {filtered.length === 0 ? (
             <div className="py-20 text-center text-slate-400 text-sm">
@@ -299,43 +349,76 @@ export default function BetaSignupsClient({
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-right">
-                      <div className="inline-flex gap-1">
-                        {row.status !== 'approved' && (
+                      <div className="inline-flex flex-col items-end gap-1">
+                        <div className="inline-flex gap-1">
+                          {row.status !== 'approved' && (
+                            <button
+                              onClick={() => applyStatus('approved', [row.id])}
+                              disabled={loading}
+                              className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
+                            >
+                              Approve
+                            </button>
+                          )}
+                          {row.status === 'approved' && (
+                            <>
+                              <button
+                                onClick={() => applyStatus('approved', [row.id])}
+                                disabled={loading}
+                                className="text-xs font-semibold text-violet-500 hover:text-violet-600 hover:bg-violet-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
+                                title="Re-seed starter content"
+                              >
+                                Seed
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setGrantingEmail(grantingEmail === row.email ? null : row.email)
+                                  setClerkIdInput('')
+                                }}
+                                disabled={loading}
+                                className="text-xs font-semibold text-amber-600 hover:text-amber-700 hover:bg-amber-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
+                                title="Manually grant Clerk tier by user ID"
+                              >
+                                Grant Tier
+                              </button>
+                            </>
+                          )}
+                          {row.status !== 'denied' && (
+                            <button
+                              onClick={() => applyStatus('denied', [row.id])}
+                              disabled={loading}
+                              className="text-xs font-semibold text-red-500 hover:text-red-600 hover:bg-red-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
+                            >
+                              Deny
+                            </button>
+                          )}
                           <button
-                            onClick={() => applyStatus('approved', [row.id])}
+                            onClick={() => resendEmail([row.id])}
                             disabled={loading}
-                            className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
+                            className="text-xs font-semibold text-blue-500 hover:text-blue-600 hover:bg-blue-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
+                            title="Resend intro email"
                           >
-                            Approve
+                            ✉
                           </button>
+                        </div>
+                        {grantingEmail === row.email && (
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <input
+                              type="text"
+                              value={clerkIdInput}
+                              onChange={(e) => setClerkIdInput(e.target.value)}
+                              placeholder="Clerk user ID (user_…)"
+                              className="text-xs border border-amber-300 rounded-lg px-2.5 py-1 w-52 focus:outline-none focus:ring-2 focus:ring-amber-200"
+                            />
+                            <button
+                              onClick={() => grantTierById(row.email)}
+                              disabled={grantLoading || !clerkIdInput.trim()}
+                              className="text-xs font-bold bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-white px-3 py-1 rounded-lg transition"
+                            >
+                              {grantLoading ? '…' : 'Grant'}
+                            </button>
+                          </div>
                         )}
-                        {row.status === 'approved' && (
-                          <button
-                            onClick={() => applyStatus('approved', [row.id])}
-                            disabled={loading}
-                            className="text-xs font-semibold text-violet-500 hover:text-violet-600 hover:bg-violet-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
-                            title="Re-seed starter content"
-                          >
-                            Seed
-                          </button>
-                        )}
-                        {row.status !== 'denied' && (
-                          <button
-                            onClick={() => applyStatus('denied', [row.id])}
-                            disabled={loading}
-                            className="text-xs font-semibold text-red-500 hover:text-red-600 hover:bg-red-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
-                          >
-                            Deny
-                          </button>
-                        )}
-                        <button
-                          onClick={() => resendEmail([row.id])}
-                          disabled={loading}
-                          className="text-xs font-semibold text-blue-500 hover:text-blue-600 hover:bg-blue-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
-                          title="Resend intro email"
-                        >
-                          ✉
-                        </button>
                       </div>
                     </td>
                   </tr>
