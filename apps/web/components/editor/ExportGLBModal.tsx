@@ -89,13 +89,20 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
   )
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [meshoptLoading, setMeshoptLoading] = useState(false)
+  // Export format — auto-set from target.defaultFormat, user can override
+  const [format, setFormat] = useState<'glb' | 'fbx'>(
+    EXPORT_TARGETS.find((t) => t.id === 'vrchat-pc')?.defaultFormat ?? 'fbx'
+  )
 
   const selectedTarget = EXPORT_TARGETS.find((t) => t.id === selectedTargetId) ?? EXPORT_TARGETS[0]
 
-  // Reset processing options to the new target's defaults when target changes
+  // Reset processing options and format to the new target's defaults when target changes
   useEffect(() => {
     const t = EXPORT_TARGETS.find((t) => t.id === selectedTargetId)
-    if (t) setProcessingOptions(t.defaultProcessing)
+    if (t) {
+      setProcessingOptions(t.defaultProcessing)
+      setFormat(t.defaultFormat ?? 'glb')
+    }
   }, [selectedTargetId])
 
   // Preload meshoptimizer wasm when decimation is enabled (avoids blocking mid-export)
@@ -193,10 +200,11 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
         avatarName: avatarNameRef.current,
         poseId,
         processing: processingOptions,
+        format,
       })
 
       if (result.success && result.blob) {
-        downloadGLB(result.blob, avatarName)
+        downloadGLB(result.blob, result.filename ?? `${avatarName}.${format}`)
         onClose()
       } else {
         setExportError(result.errors.map((e) => e.message).join('\n') || 'Export failed for an unknown reason.')
@@ -220,7 +228,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
             <svg className="w-5 h-5 neon-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
-            Download GLB
+            Download Avatar
           </h2>
           <button
             onClick={onClose}
@@ -258,6 +266,33 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
               ))}
             </select>
             <p className="mt-1.5 text-xs text-slate-400">{selectedTarget.description}</p>
+          </div>
+
+          {/* Format selector */}
+          <div>
+            <label className="block text-sm font-medium text-slate-600 mb-1.5">
+              Export Format
+            </label>
+            <div className="flex gap-2">
+              {(['glb', 'fbx'] as const).map((fmt) => (
+                <button
+                  key={fmt}
+                  onClick={() => setFormat(fmt)}
+                  className={`flex-1 rounded-xl border px-3 py-2 text-left transition-colors ${
+                    format === fmt
+                      ? 'border-blue-400 bg-blue-50 text-slate-800'
+                      : 'border-blue-100 bg-white/60 text-slate-500 hover:border-blue-300 hover:text-slate-700'
+                  }`}
+                >
+                  <div className="text-xs font-semibold uppercase">{fmt}</div>
+                  <p className="mt-0.5 text-[10px] leading-snug text-slate-400">
+                    {fmt === 'glb'
+                      ? 'Web, Blender, Unity (with GLTFast)'
+                      : 'Unity native — required for VRChat SDK'}
+                  </p>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Bind pose selector */}
@@ -509,7 +544,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
             <div className="bg-amber-50 border border-amber-200 rounded-2xl px-3 py-3">
               <p className="text-sm font-medium text-amber-700">PRO Feature</p>
               <p className="mt-0.5 text-xs text-amber-600">
-                GLB export requires a paid plan. Upgrade to download your avatar as a .glb file compatible with VRChat, Unity, and more.
+                Avatar export requires a paid plan. Upgrade to download your avatar as GLB or FBX — compatible with VRChat, Unity, Blender, and more.
               </p>
               <button
                 onClick={() => {
@@ -550,7 +585,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                 </svg>
-                Download .glb
+                Download .{format}
               </>
             )}
           </button>

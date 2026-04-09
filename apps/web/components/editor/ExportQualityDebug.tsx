@@ -25,6 +25,8 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { exportAvatarGLB, downloadGLB, getSkeletonGLTFScene, type PipelineStepResult } from '@/lib/glbExport'
+import { computeSkeletonQualityMetrics, type SkeletonDebugCapture, type SkeletonQualityMetrics } from '@/lib/skeletonDebug'
+import SkeletonDebugTab from '@/components/editor/SkeletonDebugTab'
 import { EXPORT_TARGETS } from '@/lib/exportTargets/index'
 import { mergeProcessingOptions } from '@/lib/exportProcessingOptions'
 import { initMeshopt } from '@/lib/formatters/meshDecimator'
@@ -897,6 +899,17 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
   // Auto-run similarity comparisons (live vs each step + final GLB) populated after runAnalysis
   const [stepComparisons, setStepComparisons] = useState<StepComparison[]>([])
   const [log, setLog] = useState<string[]>([])
+  const [activeTab, setActiveTab] = useState<'quality' | 'skeleton'>('quality')
+  const [debugFormat, setDebugFormat] = useState<'glb' | 'fbx'>('glb')
+  const [skeletonDebugGlb, setSkeletonDebugGlb] = useState<SkeletonDebugCapture | null>(null)
+  const [skeletonDebugFbx, setSkeletonDebugFbx] = useState<SkeletonDebugCapture | null>(null)
+  const [skeletonMetricsGlb, setSkeletonMetricsGlb] = useState<SkeletonQualityMetrics | null>(null)
+  const [skeletonMetricsFbx, setSkeletonMetricsFbx] = useState<SkeletonQualityMetrics | null>(null)
+
+  // Active skeleton data — follows the format toggle
+  const activeSkeletonDebug = debugFormat === 'glb' ? skeletonDebugGlb : skeletonDebugFbx
+  const activeSkeletonMetrics = debugFormat === 'glb' ? skeletonMetricsGlb : skeletonMetricsFbx
+  const hasSkeletonData = !!(skeletonDebugGlb || skeletonDebugFbx)
 
   const addLog = useCallback((msg: string) => {
     setLog((prev) => [...prev.slice(-79), `[${new Date().toTimeString().slice(0, 8)}] ${msg}`])
@@ -929,7 +942,8 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
     setAtlasRes(t.defaultProcessing.atlasing.resolution)
   }, [targetId])
 
-  const runAnalysis = useCallback(async () => {
+  const runAnalysis = useCallback(async (poseOverride?: PoseId) => {
+    const effectivePoseId = poseOverride ?? poseId
     setIsRunning(true)
     setLiveScene(null)
     setExportedScene(null)
@@ -940,6 +954,10 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
     setPipelineSteps([])
     setSelectedStepIdx(-1)
     setStepComparisons([])
+    setSkeletonDebugGlb(null)
+    setSkeletonDebugFbx(null)
+    setSkeletonMetricsGlb(null)
+    setSkeletonMetricsFbx(null)
     addLog('--- Starting quality analysis ---')
 
     try {
@@ -965,9 +983,10 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
       const result = await exportAvatarGLB(placedBitsRef.current, {
         targetId,
         avatarName: avatarNameRef.current,
-        poseId,
+        poseId: effectivePoseId,
         processing: processingOverride,
         captureSteps: true,
+        debugSkeletonCapture: true,
       })
 
       if (!result.success || !result.blob) {
@@ -988,6 +1007,43 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
       if (result.steps?.length) {
         setPipelineSteps(result.steps)
         addLog(`Step previews ready: ${result.steps.map((s) => s.label).join(', ')}`)
+      }
+
+      // Process GLB skeleton debug capture
+      if (result.skeletonDebug) {
+        setSkeletonDebugGlb(result.skeletonDebug)
+        const metrics = computeSkeletonQualityMetrics(result.skeletonDebug)
+        setSkeletonMetricsGlb(metrics)
+        ;(window as Window & { __atomicRigSkeletonMetrics?: SkeletonQualityMetrics }).__atomicRigSkeletonMetrics = metrics
+        console.log('[SkeletonDebug GLB]', JSON.stringify(metrics, null, 2))
+        addLog(
+          `Skeleton GLB: ref ${metrics.referencePassRate.toFixed(1)}% pass, ` +
+          `pose ${metrics.posePassRate.toFixed(1)}% pass`
+        )
+      }
+
+      // Run FBX export for skeleton debug (no GLTFLoader parse needed)
+      addLog('Running FBX skeleton capture…')
+      try {
+        const fbxResult = await exportAvatarGLB(placedBitsRef.current, {
+          targetId,
+          avatarName: avatarNameRef.current,
+          poseId: effectivePoseId,
+          processing: processingOverride,
+          format: 'fbx',
+          debugSkeletonCapture: true,
+        })
+        if (fbxResult.skeletonDebug) {
+          setSkeletonDebugFbx(fbxResult.skeletonDebug)
+          const fbxMetrics = computeSkeletonQualityMetrics(fbxResult.skeletonDebug)
+          setSkeletonMetricsFbx(fbxMetrics)
+          addLog(
+            `Skeleton FBX: ref ${fbxMetrics.referencePassRate.toFixed(1)}% pass, ` +
+            `pose ${fbxMetrics.posePassRate.toFixed(1)}% pass`
+          )
+        }
+      } catch (fbxErr) {
+        addLog(`FBX skeleton capture failed: ${fbxErr instanceof Error ? fbxErr.message : String(fbxErr)}`)
       }
 
       const arrayBuf = await result.blob.arrayBuffer()
@@ -1136,6 +1192,31 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
         </div>
       </div>
 
+      {/* ─── Tab switcher ────────────────────────────────────────────────── */}
+      <div className="flex items-center gap-0 px-5 border-b border-gray-800 shrink-0">
+        {(['quality', 'skeleton'] as const).map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            disabled={tab === 'skeleton' && !hasSkeletonData}
+            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
+              activeTab === tab
+                ? 'border-blue-500 text-white'
+                : 'border-transparent text-gray-500 hover:text-gray-300 disabled:opacity-30 disabled:cursor-not-allowed'
+            }`}
+          >
+            {tab === 'quality' ? 'Quality' : 'Skeleton'}
+            {tab === 'skeleton' && activeSkeletonMetrics && (
+              <span className={`ml-2 text-[10px] font-mono px-1 rounded ${
+                activeSkeletonMetrics.referencePassRate >= 99 ? 'bg-green-900 text-green-300' : 'bg-red-900 text-red-300'
+              }`}>
+                {activeSkeletonMetrics.referencePassRate.toFixed(0)}%
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
       {/* ─── Scrollable body ─────────────────────────────────────────────── */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
         {/* Settings + Run row */}
@@ -1214,13 +1295,68 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
 
           {/* Run button */}
           <button
-            onClick={runAnalysis}
+            onClick={() => runAnalysis()}
             disabled={isRunning}
             className="ml-auto px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-gray-700 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors"
           >
             {isRunning ? 'Running…' : 'Run Analysis'}
           </button>
         </div>
+
+        {/* ─── Skeleton tab content ─────────────────────────────────────── */}
+        {activeTab === 'skeleton' && hasSkeletonData && (
+          <>
+            {/* Format toggle + pose compute shortcuts */}
+            <div className="flex items-center gap-4 flex-wrap">
+              <span className="text-xs text-gray-500">File format:</span>
+              <div className="flex rounded-lg overflow-hidden border border-gray-700 text-xs">
+                {(['glb', 'fbx'] as const).map((fmt) => {
+                  const metrics = fmt === 'glb' ? skeletonMetricsGlb : skeletonMetricsFbx
+                  const available = !!(fmt === 'glb' ? skeletonDebugGlb : skeletonDebugFbx)
+                  return (
+                    <button
+                      key={fmt}
+                      onClick={() => setDebugFormat(fmt)}
+                      disabled={!available}
+                      className={`px-3 py-1.5 transition-colors uppercase font-semibold disabled:opacity-40 disabled:cursor-not-allowed ${
+                        debugFormat === fmt
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-gray-800 text-gray-400 hover:text-gray-200'
+                      }`}
+                    >
+                      {fmt}
+                      {metrics && (
+                        <span className={`ml-1.5 text-[9px] font-mono px-0.5 rounded ${
+                          metrics.referencePassRate >= 99 ? 'text-green-400' : 'text-red-400'
+                        }`}>
+                          {metrics.referencePassRate.toFixed(0)}%
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+              <span className="text-xs text-gray-500 ml-2">Re-run with pose:</span>
+              {(['t-pose', 'a-pose'] as const).map((p) => (
+                <button
+                  key={p}
+                  disabled={isRunning}
+                  onClick={() => { setPoseId(p); runAnalysis(p) }}
+                  className="px-2.5 py-1 rounded text-xs bg-gray-800 border border-gray-700 text-gray-300 hover:text-white hover:border-gray-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors uppercase font-mono"
+                >
+                  {p === 't-pose' ? 'T-Pose' : 'A-Pose'}
+                </button>
+              ))}
+            </div>
+            {activeSkeletonDebug && activeSkeletonMetrics && (
+              <SkeletonDebugTab capture={activeSkeletonDebug} initialMetrics={activeSkeletonMetrics} />
+            )}
+          </>
+        )}
+
+        {/* ─── Quality tab content ──────────────────────────────────────── */}
+        {activeTab === 'quality' && (
+        <>
 
         {/* 2-panel viewports */}
         <div className="grid grid-cols-2 gap-4">
@@ -1288,7 +1424,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
                 : exportedStats}
               loading={isRunning && !exportedScene && !exportError && pipelineSteps.length === 0}
               error={selectedStepIdx === -1 ? exportError : undefined}
-              onDownload={selectedStepIdx === -1 && exportBlob ? () => downloadGLB(exportBlob, avatarNameRef.current) : undefined}
+              onDownload={selectedStepIdx === -1 && exportBlob ? () => downloadGLB(exportBlob, `${avatarNameRef.current}.glb`) : undefined}
               displayMode={displayMode}
               uvChecker={uvChecker}
               syncRef={rightControlsRef}
@@ -1397,6 +1533,9 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
               (<code className="text-gray-300">textureAtlas.ts</code>). If wrong on both, the issue is in the live scene UV data.
             </p>
           </div>
+        )}
+
+        </> /* end quality tab */
         )}
       </div>
     </div>

@@ -306,9 +306,6 @@ export const rigidSkinParentedMeshes: ComponentFormatter = {
     // Pass skeleton component through unchanged
     if (component.id === 'skeleton') return component
 
-    // Already a SkinnedMesh — skip
-    if ((component.mesh as THREE.SkinnedMesh).isSkinnedMesh) return component
-
     // Locate the skeleton component to get the shared THREE.Skeleton
     const skeletonComp = context.allComponents.find((c) => c.id === 'skeleton')
     if (!skeletonComp) return component
@@ -317,6 +314,11 @@ export const rigidSkinParentedMeshes: ComponentFormatter = {
     if (!sharedSkinnedMesh.isSkinnedMesh || !sharedSkinnedMesh.skeleton) return component
 
     const skeleton = sharedSkinnedMesh.skeleton
+
+    // SkinnedMesh already bound to the shared avatar skeleton — nothing to do.
+    // (This catches the skeleton carrier itself if it somehow reaches this path.)
+    const asSkinned = component.mesh as THREE.SkinnedMesh
+    if (asSkinned.isSkinnedMesh && asSkinned.skeleton === skeleton) return component
 
     // Meshes pre-processed by meshCombiner already have skinIndex/skinWeight embedded.
     // Just wrap in SkinnedMesh and bind — bone assignments are already in the geometry.

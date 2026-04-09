@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { setActiveSkeleton, setBoneObjects, getBoneObject, resetSkeleton, type SkeletonData } from '@/lib/skeleton'
 import { extractSkeletonFromGLTF } from '@/lib/skeletonLoader'
-import { setSkeletonGLTFScene } from '@/lib/glbExport'
+import { setSkeletonGLTFScene, setSkeletonArmatureOriginalQuat } from '@/lib/glbExport'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { Vector3, Quaternion, SkinnedMesh, Object3D, Matrix4 } from 'three'
 import { ThreeEvent, useLoader, useFrame } from '@react-three/fiber'
@@ -57,6 +57,7 @@ export default function Skeleton({
     return () => {
       AnimationManager.dispose()
       setSkeletonGLTFScene(null)
+      setSkeletonArmatureOriginalQuat(null)
       resetSkeleton()
     }
   }, [])
@@ -69,9 +70,12 @@ export default function Skeleton({
   useEffect(() => {
     if (!gltf) return
 
-    // Fix Armature orientation
+    // Fix Armature orientation for runtime animation compatibility.
+    // Store the original quaternion BEFORE resetting so the FBX export
+    // pipeline can bake it back into root bone positions (Z-up → Y-up fix).
     gltf.scene.traverse((child: any) => {
       if (child.name === 'Armature' && child.rotation?.set) {
+        setSkeletonArmatureOriginalQuat(child.quaternion.clone())
         child.rotation.set(0, 0, 0)
       }
     })

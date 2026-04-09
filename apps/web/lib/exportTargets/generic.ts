@@ -38,4 +38,5 @@ export const genericTarget: ExportTarget = {
     decimation: { enabled: false, targetTriangles: -1 },
     atlasing: { enabled: false, resolution: 1024 },
   },
+  defaultFormat: 'glb',
 }

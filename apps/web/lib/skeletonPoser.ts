@@ -12,8 +12,11 @@
  *
  * A-Pose strategy:
  *   1. Apply the T-Pose as above (full skeleton).
- *   2. Use world-space shortest-arc rotation to angle ONLY the upper-arm bones
- *      45° downward from horizontal.  All other bones remain in T-pose.
+ *   2. Rotate LeftArm −45° and RightArm +45° around the world Z axis,
+ *      using the T-pose world orientation as the starting point.
+ *      This keeps the rotation purely in the XY plane (no forward tilt),
+ *      and is immune to twist-bone or IK-helper children that would
+ *      break a shortest-arc geometry-based approach.
  *
  * Restoring the live skeleton:
  *   `applyPose` returns a BoneSnapshot.  Pass it to `restoreSnapshot` after
@@ -70,11 +73,13 @@ export const POSE_DEFINITIONS: Record<PoseId, PoseDefinition> = {
 // Path to the authoritative T-Pose FBX animation (inside /public)
 const T_POSE_FBX_PATH = '/models/animations/T-Pose.fbx'
 
-// Upper-arm world-space target directions for A-pose (character faces +Z)
-// Left arm points toward +X, right arm toward -X; both drop 45° below horizontal.
-const A_POSE_ARM_TARGETS: Record<string, THREE.Vector3> = {
-  LeftArm:  new THREE.Vector3( 1, -1, 0).normalize(),
-  RightArm: new THREE.Vector3(-1, -1, 0).normalize(),
+// World-Z rotation angles for A-pose upper arms (character faces ±Z, arms horizontal in T-pose).
+// LeftArm  T-pose → +X.  R_Z(-45°) * (+X) = (+0.707, -0.707, 0).  Arm swings down in XY plane.
+// RightArm T-pose → -X.  R_Z(+45°) * (-X) = (-0.707, -0.707, 0).  Same symmetry, opposite sign.
+// Using a fixed axis-angle (not shortest-arc from child position) avoids twist-bone interference.
+const A_POSE_ARM_Z_ANGLES: Record<string, number> = {
+  LeftArm:  -Math.PI / 4,
+  RightArm: +Math.PI / 4,
 }
 
 // ---------------------------------------------------------------------------
@@ -113,50 +118,39 @@ async function loadTPoseQuaternions(): Promise<Map<string, THREE.Quaternion>> {
 }
 
 // ---------------------------------------------------------------------------
-// Internal: world-space shortest-arc bone rotation (used for A-pose arms)
+// Internal: world-Z-axis arm rotation for A-pose
 // ---------------------------------------------------------------------------
 
 /**
- * Rotate a single bone so that its "pointing direction" (world-space vector
- * toward its first bone-like child) aligns with `targetWorldDir`.
+ * Rotate an arm bone around the world Z axis by `zAngle` radians, applied on
+ * top of the bone's current world orientation (the T-pose state).
+ *
+ * Using explicit world-Z rotation (not shortest-arc to a target direction)
+ * avoids picking up twist bones or IK helpers as a reference child, which
+ * would produce an incorrect "arm rotated forward" result.
  */
-function poseBone(
+function poseArmAroundWorldZ(
   bone: THREE.Object3D,
-  targetWorldDir: THREE.Vector3,
+  zAngle: number,
 ): void {
-  bone.updateWorldMatrix(true, true)
+  // Update this bone's world matrix chain without touching children yet.
+  bone.updateWorldMatrix(true, false)
 
-  const firstBoneChild = bone.children.find(
-    (c) => c.type === 'Bone' || (c.type === 'Object3D' && c.name.length > 0),
+  const tPoseWorldQuat = new THREE.Quaternion()
+  bone.getWorldQuaternion(tPoseWorldQuat)
+
+  // Pre-multiply: rotate around world Z on top of the T-pose orientation.
+  // newWorldQuat = R_Z(zAngle) * tPoseWorldQuat
+  const zRotation = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 0, 1), zAngle,
   )
-  if (!firstBoneChild) return
+  const newWorldQuat = zRotation.multiply(tPoseWorldQuat)
 
-  const boneWorldPos = new THREE.Vector3()
-  bone.getWorldPosition(boneWorldPos)
-
-  const childWorldPos = new THREE.Vector3()
-  firstBoneChild.getWorldPosition(childWorldPos)
-
-  const currentDir = childWorldPos.clone().sub(boneWorldPos)
-  if (currentDir.lengthSq() < 1e-10) return
-  currentDir.normalize()
-
-  const target = targetWorldDir.clone().normalize()
-  if (currentDir.dot(target) > 0.9999) return
-
-  const rotQuat = new THREE.Quaternion().setFromUnitVectors(currentDir, target)
-
-  const currentWorldQuat = new THREE.Quaternion()
-  bone.getWorldQuaternion(currentWorldQuat)
-
-  const newWorldQuat = rotQuat.clone().multiply(currentWorldQuat)
-
+  // Convert new world quaternion to parent-local space.
   const parentWorldQuat = new THREE.Quaternion()
-  if (bone.parent) {
-    bone.parent.getWorldQuaternion(parentWorldQuat)
-  }
-  const parentWorldQuatInv = parentWorldQuat.clone().invert()
-  bone.quaternion.copy(parentWorldQuatInv.multiply(newWorldQuat))
+  if (bone.parent) bone.parent.getWorldQuaternion(parentWorldQuat)
+  bone.quaternion.copy(parentWorldQuat.clone().invert().multiply(newWorldQuat))
+
   bone.updateMatrixWorld(true)
 }
 
@@ -170,8 +164,9 @@ function poseBone(
  * Steps:
  *   1. Load T-Pose.fbx and apply every bone's first-frame quaternion directly
  *      (this is used for both T-pose and A-pose as the base).
- *   2. For A-pose only: additionally rotate LeftArm and RightArm 45° downward
- *      from horizontal using a world-space shortest-arc rotation.
+ *   2. For A-pose only: rotate LeftArm -45° and RightArm +45° around the
+ *      world Z axis, applied on top of the T-pose world orientation so the
+ *      arm swings purely within the XY ground plane (no forward tilt).
  *
  * Returns a snapshot of all modified bone quaternions so the pose can be
  * reversed with `restoreSnapshot` after the GLB has been serialised.
@@ -198,9 +193,9 @@ export async function applyPose(
 
   console.log(`[skeletonPoser] T-Pose applied to ${snapshot.size} bones from FBX.`)
 
-  // --- 2. A-pose: additionally angle upper arms 45° downward ---------------
+  // --- 2. A-pose: rotate upper arms 45° downward around world Z axis ---------
   if (poseId === 'a-pose') {
-    for (const [boneName, targetDir] of Object.entries(A_POSE_ARM_TARGETS)) {
+    for (const [boneName, zAngle] of Object.entries(A_POSE_ARM_Z_ANGLES)) {
       const bone = boneMap.get(boneName)
       if (!bone) {
         console.warn(`[skeletonPoser] A-pose arm bone "${boneName}" not found.`)
@@ -210,7 +205,7 @@ export async function applyPose(
       if (!snapshot.has(boneName)) {
         snapshot.set(boneName, bone.quaternion.clone())
       }
-      poseBone(bone, targetDir)
+      poseArmAroundWorldZ(bone, zAngle)
     }
     console.log('[skeletonPoser] A-pose arm rotation applied on top of T-Pose.')
   }

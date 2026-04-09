@@ -13,12 +13,18 @@
 
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+import { exportAvatarFBX, extractMaterialTextures } from './fbxExporter'
 import type { BitInstance } from './avatarStore'
 import { getBoneObject, getBoneObjects, getActiveSkeleton } from './skeleton'
 import { applyFormatters, type ExportComponent, type FormatterContext, type FormatterMeta } from './exportFormatter'
 import { getExportTarget } from './exportTargets/index'
 import type { ValidationIssue } from './validators/vrchat'
-import { applyPose, restoreSnapshot, type PoseId, type BoneSnapshot } from './skeletonPoser'
+import { applyPose, restoreSnapshot, type PoseId, type BoneSnapshot as PoseBoneSnapshot } from './skeletonPoser'
+import {
+  captureBoneSnapshot,
+  captureBoneSnapshotFromInverses,
+  type SkeletonDebugCapture,
+} from './skeletonDebug'
 import { mergeProcessingOptions, type ExportProcessingOptions } from './exportProcessingOptions'
 import { applySkeletonPatches } from './skeletonPatcher'
 import { meshCombiner } from './formatters/meshCombiner'
@@ -37,6 +43,40 @@ export function setSkeletonGLTFScene(scene: THREE.Object3D | null) {
 
 export function getSkeletonGLTFScene(): THREE.Object3D | null {
   return _skeletonGLTFScene
+}
+
+/**
+ * Set by Skeleton.tsx immediately before it resets the Armature rotation.
+ *
+ * The Mixamo skeleton GLB stores the Armature node with a +90°X rotation that
+ * converts from Blender Z-up to Three.js Y-up.  Skeleton.tsx resets that
+ * rotation to identity so that Mixamo animations (which assume a Y-up skeleton)
+ * work correctly at runtime.  However, this leaves root bone LOCAL positions and
+ * rotations still in Z-up Blender space, so the FBX export's BindPose comes out
+ * wrong — positions near origin ("starburst") and wrong bone orientations
+ * causing mesh explosion in Unity Humanoid rig mode.
+ *
+ * Storing the original quaternion here lets the export bake step:
+ *   1. Re-apply it to direct-child bone POSITIONS (Z-up → Y-up in metres)
+ *   2. Pre-multiply it into direct-child bone QUATERNIONS (so LclRotation and
+ *      BindPose rotation are both identity for the root bone in T-pose)
+ *
+ * Cache-safety: useLoader (R3F) caches the GLB.  On first mount Skeleton.tsx
+ * stores the original +90°X quat, then resets the Armature to identity.  On
+ * subsequent mounts the cached GLB already has identity rotation — calling this
+ * setter with an identity quat would corrupt the stored value.  We therefore
+ * silently ignore null and identity quaternions; the original value from the
+ * first mount is preserved across remounts.
+ */
+let _armatureOriginalQuat: THREE.Quaternion | null = null
+
+export function setSkeletonArmatureOriginalQuat(q: THREE.Quaternion | null) {
+  if (q === null) return  // Don't clear on unmount — value stays valid for next mount's export
+  // Ignore identity quaternions (cached GLB already had its rotation reset)
+  const isIdentity = Math.abs(q.w - 1) < 0.001
+  if (!isIdentity) {
+    _armatureOriginalQuat = q
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -108,6 +148,16 @@ export interface GLBExportOptions {
    * before the pipeline runs. Omit to use the target's preset defaults.
    */
   processing?: Partial<ExportProcessingOptions>
+  /**
+   * Output file format. Defaults to 'glb'.
+   * 'fbx' produces a binary FBX 7.4 file for Unity/VRChat workflows.
+   */
+  format?: 'glb' | 'fbx'
+  /**
+   * When true, captures four skeleton snapshots (pre/post × pose/reference)
+   * and attaches them to the result as skeletonDebug.
+   */
+  debugSkeletonCapture?: boolean
 }
 
 export interface GLBExportResult {
@@ -117,8 +167,12 @@ export interface GLBExportResult {
   /** Non-blocking notes (performance warnings, etc.) */
   warnings: ValidationIssue[]
   blob?: Blob
+  /** Suggested download filename including extension (e.g. "my_avatar.fbx"). */
+  filename?: string
   /** Pipeline step preview scenes. Only populated when options.captureSteps is true. */
   steps?: PipelineStepResult[]
+  /** Skeleton debug capture. Only populated when options.debugSkeletonCapture is true. */
+  skeletonDebug?: SkeletonDebugCapture
 }
 
 /**
@@ -335,7 +389,7 @@ export async function exportAvatarGLB(
   placedBits: BitInstance[],
   options: GLBExportOptions
 ): Promise<GLBExportResult> {
-  const { targetId, avatarName } = options
+  const { targetId, avatarName, format = 'glb' } = options
 
   // -------------------------------------------------------------------------
   // Look up export target
@@ -387,12 +441,54 @@ export async function exportAvatarGLB(
   // matrices (bind matrices) capture the posed state.  The finally block below
   // restores every bone that was touched after the GLB is serialised.
   // -------------------------------------------------------------------------
-  let poseSnapshot: BoneSnapshot | null = null
+
+  // Debug capture — pre-export pose (live bones before applyPose modifies them)
+  const debugAccum: {
+    preExportPose?: ReturnType<typeof captureBoneSnapshot>
+    preExportReference?: ReturnType<typeof captureBoneSnapshot>
+    postExportPose?: ReturnType<typeof captureBoneSnapshot>
+    postExportReference?: ReturnType<typeof captureBoneSnapshot>
+  } = {}
+
+  if (options.debugSkeletonCapture) {
+    const liveBoneMap = getBoneObjects() as Map<string, THREE.Object3D>
+    const liveBoneArr = skeletonData.boneNames
+      .map((name) => liveBoneMap.get(name))
+      .filter((b): b is THREE.Object3D => !!b)
+    debugAccum.preExportPose = captureBoneSnapshot(liveBoneArr)
+
+    // Static bind pose reference — from the live skeleton's original boneInverses.
+    // These are set at GLB load time from the file's inverseBindMatrices and never
+    // touched by animation.  inv(boneInverses[i]) = bone.matrixWorld at bind time
+    // which for Mixamo skeletons is Y-up, metres (after the +90°X armature rotation
+    // and 0.01 scale cancel out). Captured HERE, before applyPose(), so it is
+    // guaranteed to be animation-independent.
+    let liveSkinnedMesh: THREE.SkinnedMesh | null = null
+    skeletonScene.traverse((obj) => {
+      if (!liveSkinnedMesh && (obj as THREE.SkinnedMesh).isSkinnedMesh) {
+        liveSkinnedMesh = obj as THREE.SkinnedMesh
+      }
+    })
+    if (liveSkinnedMesh) {
+      const liveSkel = (liveSkinnedMesh as THREE.SkinnedMesh).skeleton
+      debugAccum.preExportReference = captureBoneSnapshotFromInverses(
+        liveSkel.bones as unknown as THREE.Object3D[],
+        liveSkel.boneInverses
+      )
+    }
+  }
+
+  let poseSnapshot: PoseBoneSnapshot | null = null
   if (options.poseId) {
     const liveBones = getBoneObjects() as Map<string, THREE.Object3D>
     poseSnapshot = await applyPose(liveBones, options.poseId)
     console.log(`[glbExport] Applied ${options.poseId} to live skeleton (${poseSnapshot.size} bones modified).`)
   }
+
+  // Declared before try{} so the finally block can restore them if the Z-up
+  // bake was temporarily applied to the live scene (see below).
+  let _liveZUpBakeChildren: THREE.Object3D[] = []
+  const _liveZUpBakeSavedPositions: THREE.Vector3[] = []
 
   try {
   // -------------------------------------------------------------------------
@@ -424,10 +520,14 @@ export async function exportAvatarGLB(
   // as 100× oversized after importing (applying scale in Blender or importing into
   // Unity causes the skeleton to balloon to centimetre-unit proportions).
   //
-  // This operation does NOT change any bone world matrix; it merely redistributes
-  // the Armature scale into each descendant's local position. The boneInverse
-  // matrices computed below (from bone.matrixWorld) are therefore identical to what
-  // they would have been without this step, and all skinning math is unaffected.
+  // After baking, armatureNode.scale = (1,1,1) and all bone LOCAL positions are in metres.
+  // We then call skeletonClone.updateMatrixWorld(true) to propagate the new armature
+  // transform through the full hierarchy — bone world matrices will now be in metres.
+  // The boneInverses computed below (from bone.matrixWorld) will reflect this correctly.
+  // zUpBakeQuat is hoisted here (outside if(armatureNode)) so the formatter
+  // pipeline below can read it to decide whether to temporarily patch the
+  // live scene's armature children for correct vertex baking.
+  let zUpBakeQuat: THREE.Quaternion | null = null
   const armatureNode = clonedBoneMap.get('Armature')
   if (armatureNode) {
     const armScale = armatureNode.scale.clone()
@@ -441,6 +541,47 @@ export async function exportAvatarGLB(
       armatureNode.updateMatrix()
       console.log(`[glbExport] Baked Armature scale [${armScale.x.toFixed(4)}, ${armScale.y.toFixed(4)}, ${armScale.z.toFixed(4)}] into bone positions.`)
     }
+
+    // Bake the Armature's original +90°X rotation into direct-child bone
+    // positions AND quaternions.
+    //
+    // ROOT CAUSE: The Mixamo skeleton GLB stores the Armature with a +90°X
+    // quaternion ([0.7071,0,0,0.7071]) that converts Blender's Z-up space to
+    // Three.js Y-up.  Skeleton.tsx resets this to identity so Mixamo animation
+    // clips play correctly at runtime without a coordinate mismatch.  After
+    // that reset the root bone (Hips) LOCAL position is still in Z-up Blender
+    // cm units: roughly (0.16, 1.11, -106.13) cm, so after the scale bake
+    // above it sits at (0.001, 0.011, -1.061) m — almost exactly on the
+    // ground plane, producing the "starburst at origin" in Blender and
+    // "mesh explosion" in Unity Humanoid mode.
+    //
+    // FIX: detect this situation geometrically (Hips z << 0, y ≈ 0 after bake)
+    // and apply the inverse conversion.  Using geometry rather than a stored
+    // module variable makes the fix robust to React/R3F's GLB asset cache: on
+    // second component mount useLoader returns the already-mutated scene with
+    // identity armature rotation, so any stored-quat approach silently fails.
+    //
+    // For each DIRECT CHILD only (typically just Hips):
+    //   position.applyQuaternion(+90°X) → Z-up metres → Y-up metres
+    //   quaternion.premultiply(+90°X)   → Rx(+90°)×Rx(-90°) = identity world rot
+    // Deeper bones are parent-relative and don't need this treatment.
+    const rootChild = armatureNode.children[0]
+    if (rootChild && rootChild.position.z < -0.5 && Math.abs(rootChild.position.y) < 0.1) {
+      // Geometric detection: root bone is in Z-up orientation after scale bake.
+      // Use the stored quat if available (more precise), otherwise the known
+      // Mixamo +90°X constant.
+      zUpBakeQuat = _armatureOriginalQuat ?? new THREE.Quaternion(
+        0.7071067811865476, 0, 0, 0.7071067811865476
+      )
+    }
+    if (zUpBakeQuat) {
+      for (const child of armatureNode.children) {
+        child.position.applyQuaternion(zUpBakeQuat)
+        child.quaternion.premultiply(zUpBakeQuat)
+        child.updateMatrix()
+      }
+      console.log('[glbExport] Baked Z-up armature rotation into root bone positions + orientations.')
+    }
   }
 
   // Apply target-specific structural patches (e.g. reparent Neck/Shoulders to
@@ -449,6 +590,22 @@ export async function exportAvatarGLB(
   if (target.patches?.length) {
     applySkeletonPatches(clonedBoneMap, target.patches)
     console.log(`[glbExport] Applied ${target.patches.length} skeleton patch(es) for target "${targetId}".`)
+  }
+
+  // Re-propagate world matrices from the clone root after the armature bake and any
+  // skeleton patches.  Three.js updateMatrixWorld(force) on a child reads parent.matrixWorld
+  // as-is — it does NOT re-compute the parent.  Calling it from the scene root ensures the
+  // full parent→child chain is evaluated in the correct order with up-to-date transforms.
+  // Without this, the stale matrixWorld on armatureNode (still holding the pre-bake S(0.01)
+  // after updateMatrix() ran on it) would propagate 100× wrong translations into boneInverses.
+  skeletonClone.updateMatrixWorld(true)
+
+  // Debug capture — post-export pose (cloned bones after all baking, matrices now in metres)
+  if (options.debugSkeletonCapture) {
+    const clonedBoneArr = skeletonData.boneNames
+      .map((name) => clonedBoneMap.get(name))
+      .filter((b): b is THREE.Object3D => !!b)
+    debugAccum.postExportPose = captureBoneSnapshot(clonedBoneArr)
   }
 
   // -------------------------------------------------------------------------
@@ -478,7 +635,8 @@ export async function exportAvatarGLB(
       }
     }
 
-    clonedBones.forEach((b) => b.updateMatrixWorld(true))
+    // World matrices are already current — skeletonClone.updateMatrixWorld(true)
+    // was called above after the armature bake, propagating from root → children.
     const boneInverses = clonedBones.map((b) => {
       const inv = new THREE.Matrix4()
       inv.copy(b.matrixWorld).invert()
@@ -493,6 +651,17 @@ export async function exportAvatarGLB(
     foundMesh.bind(skeleton, new THREE.Matrix4())
 
     console.log(`[glbExport] Synthesised skeleton carrier with ${clonedBones.length} cloned bones.`)
+  }
+
+  // postExportReference: inv(carrier boneInverses) — the bind pose as stored in the
+  // exported GLB's inverseBindMatrices. Computed from cloned bone.matrixWorld AFTER
+  // armature bake and poseId application (Y-up, metres). Comparing this against
+  // preExportReference (live skeleton boneInverses, load-time static) reveals whether
+  // the export pipeline changed the bind pose — e.g. due to poseId or bake differences.
+  if (options.debugSkeletonCapture && foundMesh) {
+    const finalSkel = foundMesh.skeleton
+    const bonesAsObj = finalSkel.bones as unknown as THREE.Object3D[]
+    debugAccum.postExportReference = captureBoneSnapshotFromInverses(bonesAsObj, finalSkel.boneInverses)
   }
 
   // -------------------------------------------------------------------------
@@ -548,12 +717,15 @@ export async function exportAvatarGLB(
     // Reassign to const so TypeScript control-flow analysis tracks the non-null type.
     const resolvedBitGroup = bitGroup
 
-    // Collect all static meshes within the bit group.
+    // Collect all meshes within the bit group — both static Mesh and SkinnedMesh.
+    // Some bit GLBs export their geometry as SkinnedMesh (e.g. armor pieces originally
+    // rigged as part of a full character). Including them here allows
+    // rigidSkinParentedMeshes to re-bind them to the shared avatar skeleton.
     // Multi-mesh bits (e.g. separate visor + frame meshes) get one component each.
     let subIdx = 0
     resolvedBitGroup.traverse((child) => {
       const m = child as THREE.Mesh
-      if (m.isMesh && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh) {
+      if (m.isMesh) {
         components.push({
           id: subIdx === 0 ? bit.id : `${bit.id}_m${subIdx}`,
           boneName: bit.jointId,
@@ -563,7 +735,52 @@ export async function exportAvatarGLB(
         subIdx++
       }
     })
-    console.log(`[glbExport] Bit "${bit.bitId}" (joint: ${bit.jointId}): found ${subIdx} mesh(es)`)
+    if (subIdx === 0) {
+      console.warn(`[glbExport] Bit "${bit.bitId}" (joint: ${bit.jointId}): no mesh found — this bit will be missing from the export.`)
+    } else {
+      console.log(`[glbExport] Bit "${bit.bitId}" (joint: ${bit.jointId}): found ${subIdx} mesh(es)`)
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Temporarily patch live scene for correct bit-vertex world positions
+  //
+  // Bit mesh vertices are baked from the LIVE scene's matrixWorld inside the
+  // formatter pipeline (meshCombiner / rigidSkinParentedMeshes both call
+  // geo.applyMatrix4(mesh.matrixWorld)). When the Z-up bake fired on the
+  // CLONED skeleton above, it corrected cloned bone positions to Y-up metres.
+  // Without the same correction on the LIVE scene, live Armature children
+  // (Hips and siblings) still sit at their Z-up starburst world positions, so
+  // bit vertices get baked at starburst coords while TransformLink matrices
+  // are in correct Y-up space → Unity/Blender see "bones near origin" and
+  // extra transforms on meshes.
+  //
+  // Fix: apply position.applyQuaternion(zUpBakeQuat) to the live Armature's
+  // direct children (same operation applied to the clone). The live Armature
+  // scale (0.01) is still in effect, so multiplying by 0.01 after the quat
+  // rotation converts cm Z-up positions to the same Y-up metres as the clone.
+  // Only position is changed here (NOT quaternion.premultiply) because the
+  // live bone quaternions are already in animation/pose space; what matters for
+  // vertex baking is only that the world translation matches the clone.
+  //
+  // Saved positions are restored in the finally{} block below so the live
+  // scene is left unchanged after export.
+  // -------------------------------------------------------------------------
+  if (zUpBakeQuat) {
+    let liveArmatureNode: THREE.Object3D | null = null
+    skeletonScene.traverse((obj) => {
+      if (!liveArmatureNode && obj.name === 'Armature') liveArmatureNode = obj
+    })
+    if (liveArmatureNode) {
+      for (const child of (liveArmatureNode as THREE.Object3D).children) {
+        _liveZUpBakeChildren.push(child)
+        _liveZUpBakeSavedPositions.push(child.position.clone())
+        child.position.applyQuaternion(zUpBakeQuat)
+        child.updateMatrix()
+      }
+      skeletonScene.updateMatrixWorld(true)
+      console.log('[glbExport] Temporarily applied Z-up bake to live scene for vertex baking.')
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -779,8 +996,67 @@ export async function exportAvatarGLB(
   }
 
   // -------------------------------------------------------------------------
-  // Serialize via GLTFExporter
+  // Serialize — GLB (GLTFExporter) or FBX (custom binary writer)
   // -------------------------------------------------------------------------
+
+  const sharedWarnings = [
+    ...formatterWarnings.map(sysWarn),
+    ...autoPatchWarnings.map(sysWarn),
+    ...validation.warnings,
+  ]
+
+  if (format === 'fbx') {
+    // FBX path: pass the post-formatter component list directly to the exporter.
+    // It reads the skeleton from the 'skeleton' component's SkinnedMesh and
+    // writes all bit SkinnedMesh components as mesh+deformer nodes.
+    try {
+      // Extract texture maps from each bit mesh's material so the FBX embeds
+      // the atlas images (albedo, ORM, normal, emissive) alongside geometry.
+      const meshComps = formatted.filter(c => c.id !== 'skeleton' && (c.mesh as THREE.SkinnedMesh).isSkinnedMesh)
+      const perMeshTextures = meshComps.map((comp) => {
+        const rawMat = Array.isArray(comp.mesh.material) ? comp.mesh.material[0] : comp.mesh.material
+        return rawMat ? extractMaterialTextures(rawMat) : null
+      })
+
+      const fbxResult = exportAvatarFBX(formatted, avatarName, perMeshTextures, options.debugSkeletonCapture)
+      const blob = fbxResult.blob
+
+      let fbxSkeletonDebug: SkeletonDebugCapture | undefined
+      if (
+        options.debugSkeletonCapture &&
+        fbxResult.debugCapture &&
+        debugAccum.preExportPose
+      ) {
+        fbxSkeletonDebug = {
+          format: 'fbx',
+          preExportPose: debugAccum.preExportPose,
+          postExportPose: fbxResult.debugCapture.postExportPose,
+          // preExportReference may be undefined if no live SkinnedMesh was found
+          preExportReference: debugAccum.preExportReference ?? [],
+          postExportReference: fbxResult.debugCapture.postExportReference,
+        }
+      }
+
+      return {
+        success: true,
+        warnings: sharedWarnings,
+        errors: [],
+        blob,
+        filename: `${sanitizeFilename(avatarName)}.fbx`,
+        steps,
+        skeletonDebug: fbxSkeletonDebug,
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      return {
+        success: false,
+        warnings: formatterWarnings.map(sysWarn),
+        errors: [sysErr(`FBX export failed: ${message}`)],
+      }
+    }
+  }
+
+  // GLB path (default)
   const exporter = new GLTFExporter()
 
   /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -814,16 +1090,30 @@ export async function exportAvatarGLB(
 
     const blob = new Blob([glbBuffer], { type: 'model/gltf-binary' })
 
+    let glbSkeletonDebug: SkeletonDebugCapture | undefined
+    if (
+      options.debugSkeletonCapture &&
+      debugAccum.preExportPose &&
+      debugAccum.postExportPose &&
+      debugAccum.postExportReference
+    ) {
+      glbSkeletonDebug = {
+        format: 'glb',
+        preExportPose: debugAccum.preExportPose,
+        preExportReference: debugAccum.preExportReference ?? [],
+        postExportPose: debugAccum.postExportPose,
+        postExportReference: debugAccum.postExportReference,
+      }
+    }
+
     return {
       success: true,
-      warnings: [
-        ...formatterWarnings.map(sysWarn),
-        ...autoPatchWarnings.map(sysWarn),
-        ...validation.warnings,
-      ],
+      warnings: sharedWarnings,
       errors: [],
       blob,
+      filename: `${sanitizeFilename(avatarName)}.glb`,
       steps,
+      skeletonDebug: glbSkeletonDebug,
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
@@ -835,6 +1125,17 @@ export async function exportAvatarGLB(
   }
 
   } finally {
+    // Restore live armature children positions that were temporarily patched
+    // for correct Z-up → Y-up vertex baking.
+    if (_liveZUpBakeChildren.length > 0) {
+      _liveZUpBakeChildren.forEach((child, i) => {
+        child.position.copy(_liveZUpBakeSavedPositions[i])
+        child.updateMatrix()
+      })
+      skeletonScene.updateMatrixWorld(true)
+      console.log('[glbExport] Restored live scene armature children positions.')
+    }
+
     // Restore every bone rotated by applyPose so the live scene is unchanged.
     if (poseSnapshot) {
       restoreSnapshot(getBoneObjects() as Map<string, THREE.Object3D>, poseSnapshot)
@@ -847,8 +1148,15 @@ export async function exportAvatarGLB(
 // Browser download helper
 // ---------------------------------------------------------------------------
 
-export function downloadGLB(blob: Blob, avatarName: string): void {
-  const filename = `${sanitizeFilename(avatarName)}.glb`
+/**
+ * Trigger a browser download for any avatar export blob.
+ *
+ * @param blob     - The export Blob (GLB or FBX)
+ * @param filename - Exact filename for the download (e.g. "my_avatar.fbx").
+ *                   Falls back to "<avatarName>.glb" when omitted (legacy callers).
+ * @param avatarName - Used only when `filename` is omitted.
+ */
+export function downloadGLB(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

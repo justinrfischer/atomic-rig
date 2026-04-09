@@ -40,6 +40,8 @@ All transforms and parenting must be correct in the live Three.js scene graph �
 | `lib/avatarSerializer.ts` | Save/load avatar JSON |
 | `lib/animationManager.ts` | Animation playback, speed, blending |
 | `lib/animationLoader.ts` | Load Mixamo FBX animations |
+| `lib/glbExport.ts` | GLB + FBX export pipeline (armature bake, formatter, calls fbxExporter) |
+| `lib/fbxExporter.ts` | Binary FBX 7.4 writer — see `docs/fbx-exporter-conventions.md` before editing |
 | `components/three/TransformableBit.tsx` | Bit mesh + TransformControls integration |
 | `components/three/Viewport.tsx` | Main Three.js canvas |
 | `components/three/Skeleton.tsx` | Skeleton rig rendering |
@@ -74,10 +76,11 @@ See `.claude/commands.md` for full reference. Quick summary:
 - `npx playwright test` — E2E tests
 
 ## Deeper Context
-- `ARCHITECTURE.md` — living system map: subsystems, data flows, marketplace deep-dive, decisions summary
+- `ARCHITECTURE.md` — living system map: subsystems, data flows, FBX export pipeline, marketplace deep-dive, decisions summary
 - `DATABASE.md` — consolidated schema for all Supabase tables, migration order, RLS summary
 - `API.md` — full route index: auth requirements, DB tables touched, request/response notes
 - `TESTING.md` — coverage map, how to run, CI status, known gaps
+- `RoboMill-app/docs/fbx-exporter-conventions.md` — **must-read before editing `fbxExporter.ts`**: matrix layout, Euler order, unit scale, BindPose vs Lcl hierarchy
 - `.claude/code-patterns.md` — canonical code examples (event-driven, history, NumberInput)
 - `.claude/file-structure.md` — full key file map with TypeScript interfaces
 - `.claude/decisions.md` — full ADR rationale for key architectural decisions

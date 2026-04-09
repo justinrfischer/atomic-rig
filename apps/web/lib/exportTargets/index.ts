@@ -66,6 +66,11 @@ export interface ExportTarget {
    * export modal and respected by the GLB export pipeline.
    */
   recommendedPose?: PoseId
+  /**
+   * The default export file format for this target.
+   * VRChat targets default to 'fbx' (Unity-native); all others default to 'glb'.
+   */
+  defaultFormat?: 'glb' | 'fbx'
 }
 
 // ---------------------------------------------------------------------------

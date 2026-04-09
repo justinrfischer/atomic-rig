@@ -56,6 +56,7 @@ export const vrchatPCTarget: ExportTarget = {
   },
   patches: buildVRChatPatches(),
   recommendedPose: 'a-pose',
+  defaultFormat: 'fbx',
 }
 
 // ---------------------------------------------------------------------------
@@ -97,6 +98,7 @@ export const vrchatQuestTarget: ExportTarget = {
   },
   patches: buildVRChatPatches(),
   recommendedPose: 'a-pose',
+  defaultFormat: 'fbx',
 }
 
 // ---------------------------------------------------------------------------
