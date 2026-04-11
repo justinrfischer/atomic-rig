@@ -1,16 +1,11 @@
 import { SignUp } from '@clerk/nextjs'
-import { auth } from '@clerk/nextjs/server'
-import { redirect } from 'next/navigation'
 
 export const metadata = {
   title: 'Create your account — Atomic Rig',
   robots: { index: false },
 }
 
-export default async function SignUpPage() {
-  const { userId } = await auth()
-  if (userId) redirect('/editor')
-
+export default function SignUpPage() {
   return (
     <div
       className="min-h-screen flex bg-white"
