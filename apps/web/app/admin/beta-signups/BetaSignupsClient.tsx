@@ -32,6 +32,13 @@ export default function BetaSignupsClient({
   const [grantingEmail, setGrantingEmail] = useState<string | null>(null)
   const [clerkIdInput, setClerkIdInput] = useState('')
   const [grantLoading, setGrantLoading] = useState(false)
+  const [lookupLoading, setLookupLoading] = useState(false)
+  const [lookupResult, setLookupResult] = useState<{
+    found: boolean
+    clerkUserId?: string
+    email?: string
+    tier?: string | null
+  } | null>(null)
 
   const filtered = useMemo(() => {
     let rows = filter === 'all' ? signups : signups.filter((r) => r.status === filter)
@@ -150,11 +157,35 @@ export default function BetaSignupsClient({
       setClerkWarnings((prev) => prev.filter((w) => w.email !== email))
       setGrantingEmail(null)
       setClerkIdInput('')
+      setLookupResult(null)
       setSuccessMsg(`Tier granted to Clerk user ${data.clerkUserId}${data.email ? ` (${data.email})` : ''}.`)
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Grant failed')
     } finally {
       setGrantLoading(false)
+    }
+  }
+
+  async function openGrantPanel(email: string) {
+    const isOpen = grantingEmail === email
+    setGrantingEmail(isOpen ? null : email)
+    setClerkIdInput('')
+    setLookupResult(null)
+    if (isOpen) return
+
+    // Auto-lookup Clerk user by email
+    setLookupLoading(true)
+    try {
+      const res = await fetch(`/api/admin/beta-signups/lookup-clerk?email=${encodeURIComponent(email)}`)
+      const data = await res.json()
+      setLookupResult(data)
+      if (data.found && data.clerkUserId) {
+        setClerkIdInput(data.clerkUserId)
+      }
+    } catch {
+      setLookupResult({ found: false })
+    } finally {
+      setLookupLoading(false)
     }
   }
 
@@ -278,7 +309,8 @@ export default function BetaSignupsClient({
 
           {clerkWarnings.length > 0 && (
             <div className="mx-5 mt-4 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 space-y-2">
-              <p className="font-semibold">⚠ Clerk tier not set for {clerkWarnings.length} user{clerkWarnings.length !== 1 ? 's' : ''} — no Clerk account matched their signup email. Use &ldquo;Grant Tier&rdquo; to set it by Clerk user ID.</p>
+              <p className="font-semibold">⚠ {clerkWarnings.length} user{clerkWarnings.length !== 1 ? 's haven\'t' : ' hasn\'t'} created a Clerk account yet — beta tier will be granted automatically when they sign up using the same email. No action needed.</p>
+              <p className="text-amber-600">If they sign up with a different email, use &ldquo;Grant Tier&rdquo; to set it manually by Clerk user ID.</p>
               <ul className="list-disc list-inside space-y-0.5">
                 {clerkWarnings.map((w) => (
                   <li key={w.email}>
@@ -371,10 +403,7 @@ export default function BetaSignupsClient({
                                 Seed
                               </button>
                               <button
-                                onClick={() => {
-                                  setGrantingEmail(grantingEmail === row.email ? null : row.email)
-                                  setClerkIdInput('')
-                                }}
+                                onClick={() => openGrantPanel(row.email)}
                                 disabled={loading}
                                 className="text-xs font-semibold text-amber-600 hover:text-amber-700 hover:bg-amber-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
                                 title="Manually grant Clerk tier by user ID"
@@ -402,21 +431,33 @@ export default function BetaSignupsClient({
                           </button>
                         </div>
                         {grantingEmail === row.email && (
-                          <div className="flex items-center gap-1.5 mt-1">
-                            <input
-                              type="text"
-                              value={clerkIdInput}
-                              onChange={(e) => setClerkIdInput(e.target.value)}
-                              placeholder="Clerk user ID (user_…)"
-                              className="text-xs border border-amber-300 rounded-lg px-2.5 py-1 w-52 focus:outline-none focus:ring-2 focus:ring-amber-200"
-                            />
-                            <button
-                              onClick={() => grantTierById(row.email)}
-                              disabled={grantLoading || !clerkIdInput.trim()}
-                              className="text-xs font-bold bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-white px-3 py-1 rounded-lg transition"
-                            >
-                              {grantLoading ? '…' : 'Grant'}
-                            </button>
+                          <div className="flex flex-col items-end gap-1.5 mt-1">
+                            {lookupLoading && (
+                              <p className="text-xs text-slate-400">Looking up Clerk account…</p>
+                            )}
+                            {!lookupLoading && lookupResult && (
+                              <p className={`text-xs ${lookupResult.found ? 'text-emerald-600' : 'text-slate-500'}`}>
+                                {lookupResult.found
+                                  ? `Found Clerk account${lookupResult.email && lookupResult.email !== row.email ? ` (${lookupResult.email})` : ''}${lookupResult.tier === 'beta' ? ' — already beta' : ''}`
+                                  : "No Clerk account yet — tier auto-granted when they sign up. Only enter an ID below if they used a different email."}
+                              </p>
+                            )}
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                value={clerkIdInput}
+                                onChange={(e) => setClerkIdInput(e.target.value)}
+                                placeholder="Clerk user ID (user_…)"
+                                className="text-xs border border-amber-300 rounded-lg px-2.5 py-1 w-52 focus:outline-none focus:ring-2 focus:ring-amber-200"
+                              />
+                              <button
+                                onClick={() => grantTierById(row.email)}
+                                disabled={grantLoading || !clerkIdInput.trim()}
+                                className="text-xs font-bold bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-white px-3 py-1 rounded-lg transition"
+                              >
+                                {grantLoading ? '…' : 'Grant'}
+                              </button>
+                            </div>
                           </div>
                         )}
                       </div>

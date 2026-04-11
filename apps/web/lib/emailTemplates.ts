@@ -92,6 +92,7 @@ export function betaWaitlistEmail(data: BetaWaitlistEmailData): {
 
 export interface BetaApprovedEmailData {
   name: string
+  signUpUrl?: string  // Clerk invitation URL for new users; omit if they already have an account
 }
 
 // ---------------------------------------------------------------------------
@@ -250,18 +251,21 @@ export function betaApprovedEmail(data: BetaApprovedEmailData): {
   subject: string
   html: string
 } {
+  const isNewUser = !!data.signUpUrl
+  const ctaUrl = data.signUpUrl ?? `${APP_URL}/editor`
+  const ctaLabel = isNewUser ? 'Create your account →' : 'Open Atomic Rig →'
+  const body = isNewUser
+    ? `Your beta application has been accepted. Click below to create your account — your access is activated automatically. No codes, no reconfiguration. You're fully charged.`
+    : `Your beta application has been accepted. Sign in to your existing account and you're in — access is already active. You're fully charged.`
+
   const html = emailWrapper(`
     <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#166534;">
       Critical mass achieved.
     </h2>
     <p>Hi ${data.name},</p>
-    <p>
-      Your beta application has been accepted. Sign in (or create your account) using
-      this email address and your access activates automatically — no codes, no
-      reconfiguration. You're fully charged.
-    </p>
-    <a href="${APP_URL}" style="display:inline-block;margin:16px 0;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
-      Start building →
+    <p>${body}</p>
+    <a href="${ctaUrl}" style="display:inline-block;margin:16px 0;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
+      ${ctaLabel}
     </a>
     <p style="color:#64748b;font-size:14px;">
       As a beta user you have access to all Pro features. We'd love your feedback —

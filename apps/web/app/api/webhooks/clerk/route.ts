@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
       await clerk.users.updateUserMetadata(userId, {
         publicMetadata: { ...public_metadata, tier: 'beta' },
       })
-      console.log(`[clerk-webhook] Granted pro tier to approved beta user ${email}`)
+      console.log(`[clerk-webhook] Granted beta tier to approved beta user ${email}`)
     } catch (err) {
       console.error(`[clerk-webhook] Failed to grant tier for ${email}:`, err)
     }

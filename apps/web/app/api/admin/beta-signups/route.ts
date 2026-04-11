@@ -6,6 +6,8 @@ import { sendEmail } from '@/lib/emailClient'
 import { betaApprovedEmail, betaDeniedEmail } from '@/lib/emailTemplates'
 import { seedStarterContent, getSupabaseAdmin as getSeedSupabaseAdmin } from '@/lib/seedStarterContent'
 
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://atomicrig.com'
+
 // GET /api/admin/beta-signups — paginated list
 export async function GET(req: NextRequest) {
   const auth = await requireAdminAuth()
@@ -72,25 +74,50 @@ export async function PATCH(req: NextRequest) {
   if (status === 'approved') {
     const signups = before ?? []
     const newlyApproved = signups.filter((s: { id: string }) => previousStatusById[s.id] !== 'approved')
+    const newlyApprovedEmails = new Set(
+      newlyApproved.map((s: { email: string }) => s.email.trim().toLowerCase())
+    )
     const clerk = await clerkClient()
 
-    // Always update Clerk tier + seed starter content — safe to re-run
+    // signUpUrl: invitation URL for new users, null for existing users
+    const signUpUrlByEmail = new Map<string, string | null>()
+
     const settled = await Promise.allSettled(
       signups.map(async ({ email }: { email: string }) => {
         const normalizedEmail = email.trim().toLowerCase()
         const result = await clerk.users.getUserList({ emailAddress: [normalizedEmail] })
         const user = result.data[0]
-        if (!user) {
-          console.warn(`[admin/beta-signups] No Clerk user found for email: ${email}`)
-          return { email, found: false, tierSet: false }
+
+        if (user) {
+          // Existing Clerk account — grant tier directly and seed content
+          await clerk.users.updateUserMetadata(user.id, {
+            publicMetadata: { ...user.publicMetadata, tier: 'beta' },
+          })
+          seedStarterContent(user.id, getSeedSupabaseAdmin()).catch((err) =>
+            console.error(`[admin/beta-signups] Failed to seed starter content for ${user.id}:`, err),
+          )
+          signUpUrlByEmail.set(normalizedEmail, null)
+          return { email, found: true, tierSet: true }
         }
-        await clerk.users.updateUserMetadata(user.id, {
-          publicMetadata: { ...user.publicMetadata, tier: 'beta' },
-        })
-        seedStarterContent(user.id, getSeedSupabaseAdmin()).catch((err) =>
-          console.error(`[admin/beta-signups] Failed to seed starter content for ${user.id}:`, err),
-        )
-        return { email, found: true, tierSet: true }
+
+        // No Clerk account yet — create an invitation for newly-approved users.
+        // The invitation carries publicMetadata: { tier: 'beta' } so the tier is set
+        // the moment they create their account, with no webhook matching needed.
+        if (newlyApprovedEmails.has(normalizedEmail)) {
+          const invitation = await clerk.invitations.createInvitation({
+            emailAddress: normalizedEmail,
+            publicMetadata: { tier: 'beta' },
+            redirectUrl: `${APP_URL}/editor`,
+            notify: false,
+          })
+          const inviteUrl = invitation.url ?? `${APP_URL}/sign-up`
+          signUpUrlByEmail.set(normalizedEmail, inviteUrl)
+          console.log(`[admin/beta-signups] Created Clerk invitation for ${email}`)
+        } else {
+          signUpUrlByEmail.set(normalizedEmail, null)
+        }
+
+        return { email, found: false, tierSet: true }
       }),
     )
 
@@ -106,7 +133,8 @@ export async function PATCH(req: NextRequest) {
     if (newlyApproved.length > 0) {
       await Promise.allSettled(
         newlyApproved.map(async ({ name, email }: { name: string; email: string }) => {
-          const { subject, html } = betaApprovedEmail({ name })
+          const signUpUrl = signUpUrlByEmail.get(email.trim().toLowerCase()) ?? undefined
+          const { subject, html } = betaApprovedEmail({ name, signUpUrl })
           await sendEmail({ to: email, subject, html }).catch((err) =>
             console.error(`[admin/beta-signups] Failed to send approval email to ${email}:`, err),
           )
