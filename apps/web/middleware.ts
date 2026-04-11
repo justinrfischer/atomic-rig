@@ -29,6 +29,8 @@ const isPublicRoute = createRouteMatcher([
   '/share/(.*)',                    // Avatar share pages — public
   '/beta(.*)',                       // Beta landing page — public
   '/api/beta-signups',              // Beta signup endpoint — no auth needed
+  '/sign-in(.*)',                   // Sign-in page — public (Clerk catch-all)
+  '/sign-up(.*)',                   // Sign-up page — public (Clerk catch-all)
   '/editor',                        // Editor page — public for crawlers/link previews (auth enforced client-side)
 ])
 
