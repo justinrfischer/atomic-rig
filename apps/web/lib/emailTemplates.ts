@@ -78,7 +78,7 @@ export function betaWaitlistEmail(data: BetaWaitlistEmailData): {
     </p>
     <p style="color:#64748b;font-size:14px;">
       Questions? Reach us at
-      <a href="mailto:support@atomicrig.com" style="color:#3b82f6;">support@atomicrig.com</a>.
+      <a href="mailto:justin@atomicrig.com" style="color:#3b82f6;">justin@atomicrig.com</a>.
     </p>
   `)
 
@@ -122,7 +122,7 @@ export function welcomeEmail(data: WelcomeEmailData): {
     </div>
     <p style="color:#64748b;font-size:14px;">
       Questions? Reach us at
-      <a href="mailto:support@atomicrig.com" style="color:#3b82f6;">support@atomicrig.com</a>.
+      <a href="mailto:justin@atomicrig.com" style="color:#3b82f6;">justin@atomicrig.com</a>.
     </p>
   `)
 
@@ -198,7 +198,7 @@ export function purchaseBuyerEmail(data: PurchaseBuyerEmailData): {
     <p style="color:#64748b;font-size:14px;">
       You can view the original listing at
       <a href="${listingUrl}" style="color:#3b82f6;">atomicrig.com/marketplace</a>.
-      Questions? <a href="mailto:support@atomicrig.com" style="color:#3b82f6;">support@atomicrig.com</a>
+      Questions? <a href="mailto:justin@atomicrig.com" style="color:#3b82f6;">justin@atomicrig.com</a>
     </p>
   `)
 
@@ -269,7 +269,7 @@ export function betaApprovedEmail(data: BetaApprovedEmailData): {
     </a>
     <p style="color:#64748b;font-size:14px;">
       As a beta user you have access to all Pro features. We'd love your feedback —
-      send it to <a href="mailto:feedback@atomicrig.com" style="color:#3b82f6;">feedback@atomicrig.com</a>
+      send it to <a href="mailto:justin@atomicrig.com" style="color:#3b82f6;">justin@atomicrig.com</a>
       or use the in-app feedback button.
     </p>
   `)
@@ -303,7 +303,7 @@ export function betaDeniedEmail(data: BetaDeniedEmailData): {
     <p>No action needed on your end.</p>
     <p style="color:#64748b;font-size:14px;">
       Questions? Reach us at
-      <a href="mailto:support@atomicrig.com" style="color:#3b82f6;">support@atomicrig.com</a>.
+      <a href="mailto:justin@atomicrig.com" style="color:#3b82f6;">justin@atomicrig.com</a>.
     </p>
   `)
 
@@ -387,7 +387,7 @@ export function listingRejectedEmail(data: ListingRejectedEmailData): {
     </a>
     <p style="color:#64748b;font-size:14px;">
       If you believe this decision was made in error, contact us at
-      <a href="mailto:support@atomicrig.com" style="color:#3b82f6;">support@atomicrig.com</a>.
+      <a href="mailto:justin@atomicrig.com" style="color:#3b82f6;">justin@atomicrig.com</a>.
     </p>
   `)
 
