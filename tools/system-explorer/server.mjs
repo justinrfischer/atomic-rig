@@ -21,7 +21,13 @@ function parseEnvFile(path) {
         .filter(line => line.includes('=') && !line.startsWith('#'))
         .map(line => {
           const idx = line.indexOf('=')
-          return [line.slice(0, idx).trim(), line.slice(idx + 1).trim()]
+          const key = line.slice(0, idx).trim()
+          let val   = line.slice(idx + 1).trim()
+          if ((val.startsWith('"') && val.endsWith('"')) ||
+              (val.startsWith("'") && val.endsWith("'"))) {
+            val = val.slice(1, -1)
+          }
+          return [key, val]
         })
     )
   } catch {

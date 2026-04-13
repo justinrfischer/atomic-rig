@@ -57,7 +57,7 @@ async function fetchVercelHealth(env) {
   }
 }
 
-const TRACKED_TABLES = ['avatars', 'bits', 'bit_collections', 'marketplace_listings']
+const TRACKED_TABLES = ['avatars', 'bits', 'bit_collections', 'beta_signups', 'user_credits']
 
 async function fetchSupabaseHealth(env) {
   const url = env.NEXT_PUBLIC_SUPABASE_URL
