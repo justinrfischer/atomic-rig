@@ -102,6 +102,34 @@ export default function BetaSignupsClient({
     }
   }
 
+  async function sendMigrationEmail(overrideIds?: string[]) {
+    const ids = overrideIds ?? [...selected]
+    if (!ids.length) return
+    setLoading(true)
+    setSuccessMsg('')
+    setErrorMsg('')
+
+    try {
+      const res = await fetch('/api/admin/beta-signups/send-migration-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? 'Failed')
+      const detail = data.failed > 0 && data.errors?.length
+        ? ` — error: ${data.errors[0]}`
+        : ''
+      setSuccessMsg(
+        `Migration email sent to ${data.sent} signup${data.sent !== 1 ? 's' : ''}${data.failed > 0 ? ` (${data.failed} failed${detail})` : ''}.`,
+      )
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   async function applyStatus(status: 'approved' | 'denied' | 'pending', overrideIds?: string[]) {
     const ids = overrideIds ?? [...selected]
     if (!ids.length) return
@@ -291,6 +319,13 @@ export default function BetaSignupsClient({
                 >
                   ✉ Resend Intro
                 </button>
+                <button
+                  onClick={() => sendMigrationEmail()}
+                  disabled={loading}
+                  className="flex items-center gap-1.5 bg-violet-100 hover:bg-violet-200 disabled:opacity-50 text-violet-700 text-xs font-bold px-4 py-2 rounded-xl transition"
+                >
+                  ✉ Migration Email
+                </button>
               </div>
             )}
           </div>
@@ -428,6 +463,14 @@ export default function BetaSignupsClient({
                             title="Resend intro email"
                           >
                             ✉
+                          </button>
+                          <button
+                            onClick={() => sendMigrationEmail([row.id])}
+                            disabled={loading}
+                            className="text-xs font-semibold text-violet-500 hover:text-violet-600 hover:bg-violet-50 px-2.5 py-1 rounded-lg transition disabled:opacity-40"
+                            title="Send migration email"
+                          >
+                            ✉ Migrate
                           </button>
                         </div>
                         {grantingEmail === row.email && (
