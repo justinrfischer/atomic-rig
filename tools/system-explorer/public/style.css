@@ -128,6 +128,7 @@ header {
 .node.service.health-green  rect { stroke: #22c55e; }
 .node.service.health-yellow rect { stroke: #eab308; }
 .node.service.health-red    rect { stroke: #ef4444; }
+.node.service.health-grey   rect { stroke: #4b5563; } /* no live data — explicit fallback */
 
 .node.dimmed rect { opacity: 0.15; }
 .node.dimmed text { opacity: 0.15; }
