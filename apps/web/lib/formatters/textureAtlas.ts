@@ -36,6 +36,7 @@
 
 import * as THREE from 'three'
 import type { ComponentFormatter, ExportComponent, FormatterContext } from '../exportFormatter'
+import { toCompactFloat32 } from './meshDecimator'
 
 export const buildTextureAtlas: ComponentFormatter = {
   name: 'buildTextureAtlas',
@@ -277,13 +278,16 @@ export const buildTextureAtlas: ComponentFormatter = {
 
       const geom    = comp.mesh.geometry.clone()
       const uvAttr  = geom.attributes.uv
-      const newUV   = uvAttr ? new Float32Array((uvAttr.array as Float32Array).length) : null
+      // Use toCompactFloat32 so InterleavedBufferAttribute (from GLTFLoader) is
+      // correctly unpacked. Raw uvAttr.array on an interleaved geometry returns
+      // the full stride buffer (pos+normal+uv), causing UV scrambling.
+      const newUV   = uvAttr ? new Float32Array(uvAttr.count * 2) : null
 
       const isMultiGroup = Array.isArray(comp.mesh.material) && geom.groups.length > 0
       console.log(`[atlas] component "${comp.id}": groups=${geom.groups.length}, indexed=${!!geom.index}, matIsArray=${Array.isArray(comp.mesh.material)}, uvAttr=${uvAttr ? `count=${uvAttr.count}` : 'none'}`)
 
       if (newUV && uvAttr) {
-        const uvArray = uvAttr.array as Float32Array
+        const uvArray = toCompactFloat32(uvAttr, 2)
 
         if (Array.isArray(comp.mesh.material) && geom.groups.length > 0 && geom.index) {
           // ----------------------------------------------------------------

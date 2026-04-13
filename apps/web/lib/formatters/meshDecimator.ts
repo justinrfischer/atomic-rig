@@ -94,6 +94,13 @@ export const decimateMeshes: ComponentFormatter = {
       const ratio = totalBitTris > 0 ? currentTris / totalBitTris : 1
       const meshTarget = Math.max(4, Math.floor(resolvedTarget * ratio))
 
+      // Extract a compact, tightly-packed Float32Array for positions once.
+      // Three.js GLTFLoader can produce InterleavedBufferAttribute where
+      // position.array is the *full* interleaved buffer (e.g. pos+normal+uv)
+      // and position.itemSize is still 3.  Passing that raw array with stride
+      // 3 to meshoptimizer triggers: assert(positions.length % stride == 0).
+      const positionFlat = toCompactFloat32(position, 3)
+
       try {
         let simplifiedIndex: Uint32Array
         let newGroups: Array<{ start: number; count: number; materialIndex: number }> | undefined
@@ -117,8 +124,8 @@ export const decimateMeshes: ComponentFormatter = {
 
             const result = simplifyIndexArray(
               groupIndexSlice,
-              new Float32Array(position.array),
-              position.itemSize,
+              positionFlat,
+              3,
               groupTarget * 3,
               geom
             )
@@ -148,8 +155,8 @@ export const decimateMeshes: ComponentFormatter = {
           // ---------------------------------------------------------------
           simplifiedIndex = simplifyIndexArray(
             indexArray,
-            new Float32Array(position.array),
-            position.itemSize,
+            positionFlat,
+            3,
             meshTarget * 3,
             geom
           )
@@ -208,6 +215,39 @@ function buildSequentialIndex(count: number): Uint32Array {
 }
 
 /**
+ * Extract a compact, tightly-packed Float32Array from a BufferAttribute.
+ *
+ * Three.js GLTFLoader creates InterleavedBufferAttribute when a GLB packs
+ * multiple vertex streams (position, normal, uv) into one buffer view.
+ * In that case `attr.array` returns the *full* interleaved buffer, and
+ * `attr.itemSize` is just the component count for this stream — not the
+ * actual stride.  Passing that raw array to meshoptimizer with stride=itemSize
+ * would violate the assertion `positions.length % stride == 0`.
+ *
+ * Fast-path: non-interleaved Float32Array with matching itemSize — returns
+ * the existing typed array directly (no copy).
+ */
+export function toCompactFloat32(
+  attr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
+  itemSize: number
+): Float32Array {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const isInterleaved = (attr as any).isInterleavedBufferAttribute === true
+  if (!isInterleaved && attr.array instanceof Float32Array && attr.itemSize === itemSize) {
+    return attr.array as Float32Array // fast path — already compact
+  }
+  const count = attr.count
+  const out = new Float32Array(count * itemSize)
+  for (let i = 0; i < count; i++) {
+    out[i * itemSize]     = attr.getX(i)
+    if (itemSize >= 2) out[i * itemSize + 1] = attr.getY(i)
+    if (itemSize >= 3) out[i * itemSize + 2] = attr.getZ(i)
+    if (itemSize >= 4) out[i * itemSize + 3] = attr.getW(i)
+  }
+  return out
+}
+
+/**
  * Simplify a triangle index array using meshoptimizer.
  *
  * Prefers `simplifyWithAttributes` (locks UV seams so they are not collapsed)
@@ -229,17 +269,24 @@ function simplifyIndexArray(
 ): Uint32Array {
   const S = _meshoptSimplifier
 
+  // meshoptimizer asserts target_index_count <= indices.length.
+  // When a mesh already has fewer triangles than its allocated budget the
+  // target would exceed the current index count — skip simplification.
+  if (targetCount >= indexArray.length) return indexArray
+
   // Attempt attribute-aware simplification to preserve UV seams.
   // simplifyWithAttributes signature:
   //   simplifyWithAttributes(indices, positions, posStride, attributes, attrStride, attrWeights, targetCount, error)
+  // NOTE: attribute_weights must be a plain Array (meshoptimizer asserts Array.isArray).
   const uvAttr = geom.attributes.uv
   if (uvAttr && typeof S.simplifyWithAttributes === 'function') {
     try {
-      const uvArray = new Float32Array(uvAttr.array)
+      // Use toCompactFloat32 so interleaved UV attributes are handled correctly.
+      const uvArray = toCompactFloat32(uvAttr, 2)
       // Weight the UV attribute relative to position: 0.5 means UV seams are
       // weighted at half the importance of geometric distance, which prevents
       // UV-seam collapse without completely blocking decimation.
-      const attrWeights = new Float32Array([0.5, 0.5])
+      const attrWeights = [0.5, 0.5]
       const [result] = S.simplifyWithAttributes(
         indexArray,
         positions,
