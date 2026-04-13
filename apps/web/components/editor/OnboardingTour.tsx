@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useUser } from '@clerk/nextjs'
 
 // ── Tour step definitions ────────────────────────────────────────────────────
 
@@ -91,6 +92,7 @@ export default function OnboardingTour({ onRegisterStart }: OnboardingTourProps)
   const [step, setStep] = useState<number | null>(null)
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null)
   const popupRef = useRef<HTMLDivElement>(null)
+  const { isLoaded, user } = useUser()
 
   // Register the imperative start function with the parent
   useEffect(() => {
@@ -104,6 +106,22 @@ export default function OnboardingTour({ onRegisterStart }: OnboardingTourProps)
       setStep(0)
     }
   }, [])
+
+  // Auto-start for brand-new users who arrive at the editor via the sign-up flow
+  // (bypassing /welcome). Triggers within 24 hours of account creation if the
+  // tour hasn't been completed or explicitly queued via robomill_tour_pending.
+  useEffect(() => {
+    if (!isLoaded || !user) return
+    if (typeof window === 'undefined') return
+    if (localStorage.getItem('robomill_tour_complete')) return
+    if (localStorage.getItem('robomill_tour_pending')) return
+
+    const createdAt = user.createdAt
+    const NEW_USER_WINDOW_MS = 24 * 60 * 60 * 1000 // 24 hours
+    if (createdAt && Date.now() - createdAt.getTime() < NEW_USER_WINDOW_MS) {
+      setStep(0)
+    }
+  }, [isLoaded, user])
 
   // Measure target element whenever step changes
   useEffect(() => {
