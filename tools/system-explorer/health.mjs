@@ -21,7 +21,7 @@ export function parseTableCount(header) {
  * Fetch live health data from Vercel and Supabase.
  * Returns:
  * {
- *   vercel:   { status: 'green'|'yellow'|'red'|'grey', lastDeploy: string|null },
+ *   vercel:   { status: 'green'|'yellow'|'red'|'grey', lastDeployStateState: string|null },
  *   supabase: { status: 'green'|'yellow'|'red'|'grey', tables: { [name]: number } }
  * }
  */
@@ -36,7 +36,7 @@ async function fetchVercelHealth(env) {
   const { VERCEL_TOKEN, VERCEL_PROJECT_ID } = env
 
   if (!VERCEL_TOKEN || !VERCEL_PROJECT_ID) {
-    return { status: 'grey', lastDeploy: null, note: 'VERCEL_TOKEN or VERCEL_PROJECT_ID missing' }
+    return { status: 'grey', lastDeployState: null, note: 'VERCEL_TOKEN or VERCEL_PROJECT_ID missing' }
   }
 
   try {
@@ -44,16 +44,16 @@ async function fetchVercelHealth(env) {
       `https://api.vercel.com/v6/deployments?projectId=${VERCEL_PROJECT_ID}&limit=1&target=production`,
       { headers: { Authorization: `Bearer ${VERCEL_TOKEN}` } }
     )
-    if (!res.ok) return { status: 'red', lastDeploy: null, note: `Vercel API ${res.status}` }
+    if (!res.ok) return { status: 'red', lastDeployState: null, note: `Vercel API ${res.status}` }
 
     const { deployments } = await res.json()
     const last = deployments?.[0]
     return {
       status: mapDeploymentStatus(last?.state),
-      lastDeploy: last?.state ?? null,
+      lastDeployState: last?.state ?? null,
     }
   } catch (err) {
-    return { status: 'red', lastDeploy: null, note: err.message }
+    return { status: 'red', lastDeployState: null, note: err.message }
   }
 }
 
