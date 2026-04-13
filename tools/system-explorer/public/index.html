@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atomic Rig — System Explorer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <span class="title">System Explorer</span>
+    <div class="controls">
+      <input type="text" id="search" placeholder="Filter nodes…" autocomplete="off" />
+      <button id="refresh-btn">Refresh Graph</button>
+      <span id="health-badge" class="badge grey" title="Loading health data…">●</span>
+    </div>
+  </header>
+
+  <div id="layout">
+    <div id="graph-container">
+      <div id="loading">Loading graph…</div>
+      <svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+
+    <aside id="side-panel" class="hidden">
+      <button id="close-panel">✕</button>
+      <div id="panel-content"></div>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
