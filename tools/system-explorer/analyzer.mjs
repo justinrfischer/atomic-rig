@@ -13,14 +13,14 @@ const SERVICE_PATTERNS = [
   ['service/sentry',  /Sentry\.|import \* as Sentry/],
 ]
 
-const LIB_IMPORT_RE = /from ['"]@\/lib\/(\w+)['"]/g
+const LIB_IMPORT_RE = /from ['"]@\/lib\/([^'"]+)['"]/g
 const FETCH_API_RE  = /fetch\(['"`](\/api\/[^'"`?]+)/g
 
 /** Classify a relative file path into a node type, or null if not graphed. */
 export function classifyNode(relPath) {
   if (relPath.match(/^app\/api\/.+\/route\.ts$/)) return 'api'
-  if (relPath.match(/^app\/.+\/page\.tsx$/))       return 'frontend'
-  if (relPath.match(/^lib\/\w+\.ts$/))             return 'lib'
+  if (relPath.match(/^app\/(.+\/)?page\.tsx$/))    return 'frontend'
+  if (relPath.match(/^lib\/.+\.ts$/))              return 'lib'
   return null
 }
 
