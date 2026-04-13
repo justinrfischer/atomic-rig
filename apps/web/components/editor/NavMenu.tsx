@@ -306,7 +306,7 @@ export default function NavMenu(props: NavMenuProps) {
               data-testid="menu-item-share"
             />
             <MenuItem
-              label="Download GLB"
+              label="Download"
               icon={<IconExport />}
               onClick={wrap(props.onExportGLB)}
               data-testid="menu-item-export-glb"
