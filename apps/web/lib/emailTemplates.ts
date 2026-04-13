@@ -396,3 +396,53 @@ export function listingRejectedEmail(data: ListingRejectedEmailData): {
     html,
   }
 }
+
+// ---------------------------------------------------------------------------
+
+export interface BetaMigrationEmailData {
+  name: string
+}
+
+export function betaMigrationEmail(data: BetaMigrationEmailData): {
+  subject: string
+  html: string
+} {
+  const signUpUrl = `${APP_URL}/sign-in`
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#1e40af;">
+      We've gone live — and we want you back.
+    </h2>
+    <p>Hi ${data.name},</p>
+    <p>
+      Atomic Rig is progressing and during our beta we migrated to a new
+      authentication system, which means beta accounts weren't carried over automatically.
+      <strong>You'll need to create a new account</strong> to pick up where you left off.
+    </p>
+    <p>
+      We know that's friction and we're sorry for it. Beta testing is exactly what it
+      says on the tin: growing pains included. Your feedback during that phase directly
+      shaped what launched, and we're grateful for it.
+    </p>
+    <p>
+      Here's what's new since you last built:
+    </p>
+    <ul style="padding-left:20px;margin:0 0 16px;">
+      <li style="margin-bottom:8px;"><strong>FBX export</strong> — download your avatar as a binary FBX 7.4 file, ready to import into Blender, Unity, or Unreal.</li>
+      <li style="margin-bottom:8px;"><strong>Marketplace</strong> — buy and sell bits with other builders.</li>
+      <li style="margin-bottom:8px;"><strong>Collections</strong> — organise your bits into named sets.</li>
+      <li style="margin-bottom:8px;">Get a tour in the app under <strong>Menu → Take the Tour</strong>.</li>
+    </ul>
+    <a href="${signUpUrl}" style="display:inline-block;margin:16px 0;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
+      Create your account →
+    </a>
+    <p style="color:#64748b;font-size:14px;">
+      Questions or feedback? We're always at
+      <a href="mailto:justin@atomicrig.com" style="color:#3b82f6;">justin@atomicrig.com</a>.
+    </p>
+  `)
+
+  return {
+    subject: `Atomic Rig is live — create your account to continue building`,
+    html,
+  }
+}
