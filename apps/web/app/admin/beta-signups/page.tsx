@@ -17,21 +17,24 @@ export interface BetaSignupRow {
   created_at: string
 }
 
-async function fetchSignups(): Promise<BetaSignupRow[]> {
+async function fetchSignups(): Promise<{ signups: BetaSignupRow[]; fetchError: string | null }> {
   const supabase = getSupabaseAdmin()
   const { data, error } = await supabase
     .from('beta_signups')
     .select('id, name, email, interest, status, ip_address, created_at')
     .order('created_at', { ascending: false })
 
-  if (error || !data) return []
-  return data as BetaSignupRow[]
+  if (error) {
+    console.error('[admin/beta-signups] Failed to fetch signups:', error.message)
+    return { signups: [], fetchError: error.message }
+  }
+  return { signups: (data ?? []) as BetaSignupRow[], fetchError: null }
 }
 
 export default async function AdminBetaSignupsPage() {
   const result = await requireAdminAuth()
   if (result instanceof Response) return redirect('/')
 
-  const signups = await fetchSignups()
-  return <BetaSignupsClient signups={signups} />
+  const { signups, fetchError } = await fetchSignups()
+  return <BetaSignupsClient signups={signups} fetchError={fetchError} />
 }

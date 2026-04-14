@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { BetaSignupRow } from './page'
 
@@ -18,9 +19,13 @@ const STATUS_LABELS: Record<string, string> = {
 
 export default function BetaSignupsClient({
   signups: initialSignups,
+  fetchError,
 }: {
   signups: BetaSignupRow[]
+  fetchError: string | null
 }) {
+  const router = useRouter()
+  const [isRefreshing, startRefresh] = useTransition()
   const [signups, setSignups] = useState<BetaSignupRow[]>(initialSignups)
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'denied'>('pending')
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -235,6 +240,17 @@ export default function BetaSignupsClient({
         <div className="flex items-center gap-3 text-sm text-slate-500">
           <Link href="/admin/marketplace" className="hover:text-blue-600 transition-colors">Marketplace</Link>
           <Link href="/admin/beta-signups" className="text-blue-600 font-semibold">Beta Signups</Link>
+          <button
+            onClick={() => startRefresh(() => router.refresh())}
+            disabled={isRefreshing}
+            className="ml-1 flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-blue-600 disabled:opacity-50 transition-colors"
+            title="Reload signups"
+          >
+            <svg className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            {isRefreshing ? 'Refreshing…' : 'Refresh'}
+          </button>
         </div>
       </header>
 
@@ -246,6 +262,14 @@ export default function BetaSignupsClient({
             Review requests and approve who gets early access to Atomic Rig.
           </p>
         </div>
+
+        {/* ── Fetch error banner ── */}
+        {fetchError && (
+          <div className="mb-6 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700">
+            <strong>Failed to load signups from the database:</strong> {fetchError}.
+            Use the Refresh button in the header to try again.
+          </div>
+        )}
 
         {/* ── Stats strip ── */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
