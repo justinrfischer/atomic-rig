@@ -39,4 +39,5 @@ export const genericTarget: ExportTarget = {
     atlasing: { enabled: false, resolution: 1024 },
   },
   defaultFormat: 'glb',
+  supportedFormats: ['glb', 'fbx', 'usdz'],
 }

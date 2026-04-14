@@ -71,6 +71,11 @@ export interface ExportTarget {
    * VRChat targets default to 'fbx' (Unity-native); all others default to 'glb'.
    */
   defaultFormat?: 'glb' | 'fbx'
+  /**
+   * Formats available in the export modal for this target.
+   * Modal defaults to ['glb', 'fbx'] when absent — existing targets need no changes.
+   */
+  supportedFormats?: ('glb' | 'fbx' | 'usdz')[]
 }
 
 // ---------------------------------------------------------------------------
