@@ -350,6 +350,7 @@ async function doImageComparison(
     similarity,
     contentCoverage,
     pass: similarity >= threshold,
+    threshold,
   }
 }
 
