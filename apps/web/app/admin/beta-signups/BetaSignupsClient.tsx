@@ -294,7 +294,7 @@ export default function BetaSignupsClient({
         </div>
 
         {/* ── Toolbar ── */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 px-5 py-4 border-b border-slate-100">
             {/* Search */}
             <div className="relative flex-1 w-full">
