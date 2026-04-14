@@ -13,7 +13,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { useAvatarStore } from '@/lib/avatarStore'
-import { exportAvatarGLB, downloadGLB } from '@/lib/glbExport'
+import { exportAvatar, downloadGLB } from '@/lib/glbExport'
 import { EXPORT_TARGETS } from '@/lib/exportTargets/index'
 import type { ExportProcessingOptions } from '@/lib/exportProcessingOptions'
 import type { ValidationIssue } from '@/lib/validators/vrchat'
@@ -67,7 +67,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
 
   // Keep refs so runValidation always reads the latest values without being
   // in its useCallback dep array — this prevents the validation useEffect from
-  // re-running on every drag-frame position update (which would spam exportAvatarGLB
+  // re-running on every drag-frame position update (which would spam exportAvatar
   // and flood Clerk's token endpoint with re-renders → HTTP 429).
   const placedBitsRef = useRef(placedBits)
   const avatarNameRef = useRef(avatarName)
@@ -133,7 +133,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
     setValidation((v) => ({ ...v, running: true, ran: false }))
     setExportError(null)
 
-    const result = await exportAvatarGLB(placedBitsRef.current, {
+    const result = await exportAvatar(placedBitsRef.current, {
       targetId: selectedTargetId,
       avatarName: avatarNameRef.current,
       poseId,
@@ -195,7 +195,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
     setExportError(null)
 
     try {
-      const result = await exportAvatarGLB(placedBitsRef.current, {
+      const result = await exportAvatar(placedBitsRef.current, {
         targetId: selectedTargetId,
         avatarName: avatarNameRef.current,
         poseId,

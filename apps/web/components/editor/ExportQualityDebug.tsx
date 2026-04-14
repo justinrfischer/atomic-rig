@@ -9,7 +9,7 @@
  * Left panel  → "Editor Quality" — raw meshes collected from the live scene,
  *               no processing applied.  This is what the user sees in the editor.
  *
- * Right panel → "Download Quality" — the avatar exported via exportAvatarGLB() and
+ * Right panel → "Download Quality" — the avatar exported via exportAvatar() and
  *               immediately parsed back with GLTFLoader, rendered in a fresh
  *               Three.js context.  This is what the user gets in the file.
  *
@@ -24,7 +24,7 @@ import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { useAvatarStore } from '@/lib/avatarStore'
-import { exportAvatarGLB, downloadGLB, getSkeletonGLTFScene, type PipelineStepResult } from '@/lib/glbExport'
+import { exportAvatar, downloadGLB, getSkeletonGLTFScene, type PipelineStepResult } from '@/lib/glbExport'
 import { computeSkeletonQualityMetrics, type SkeletonDebugCapture, type SkeletonQualityMetrics } from '@/lib/skeletonDebug'
 import SkeletonDebugTab from '@/components/editor/SkeletonDebugTab'
 import { EXPORT_TARGETS } from '@/lib/exportTargets/index'
@@ -1014,7 +1014,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
         atlasing: { enabled: atlasEnabled, resolution: atlasRes },
       }
 
-      const result = await exportAvatarGLB(placedBitsRef.current, {
+      const result = await exportAvatar(placedBitsRef.current, {
         targetId,
         avatarName: avatarNameRef.current,
         poseId: effectivePoseId,
@@ -1059,7 +1059,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
       // Run FBX export for skeleton debug (no GLTFLoader parse needed)
       addLog('Running FBX skeleton capture…')
       try {
-        const fbxResult = await exportAvatarGLB(placedBitsRef.current, {
+        const fbxResult = await exportAvatar(placedBitsRef.current, {
           targetId,
           avatarName: avatarNameRef.current,
           poseId: effectivePoseId,

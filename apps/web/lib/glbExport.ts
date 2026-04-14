@@ -151,8 +151,9 @@ export interface GLBExportOptions {
   /**
    * Output file format. Defaults to 'glb'.
    * 'fbx' produces a binary FBX 7.4 file for Unity/VRChat workflows.
+   * 'usdz' produces a USD Zip archive for AR workflows.
    */
-  format?: 'glb' | 'fbx'
+  format?: 'glb' | 'fbx' | 'usdz'
   /**
    * When true, captures four skeleton snapshots (pre/post × pose/reference)
    * and attaches them to the result as skeletonDebug.
@@ -177,7 +178,7 @@ export interface GLBExportResult {
 
 /**
  * A single stage in the formatter pipeline, captured as a directly-renderable
- * Three.js scene (no GLTF round-trip).  Returned by exportAvatarGLB when
+ * Three.js scene (no GLTF round-trip).  Returned by exportAvatar when
  * options.captureSteps is true.
  */
 export interface PipelineStepResult {
@@ -380,12 +381,12 @@ function sysWarn(message: string): ValidationIssue {
 }
 
 /**
- * Assemble, format, validate, and export the avatar as a .glb file.
+ * Assemble, format, validate, and export the avatar.
  *
  * @param placedBits   - The array of placed bit instances from the avatar store
  * @param options      - Target platform and avatar name
  */
-export async function exportAvatarGLB(
+export async function exportAvatar(
   placedBits: BitInstance[],
   options: GLBExportOptions
 ): Promise<GLBExportResult> {
