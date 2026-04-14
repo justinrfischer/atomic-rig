@@ -31,10 +31,29 @@ export interface BoneSnapshot {
  */
 export interface SkeletonDebugCapture {
   format: 'glb' | 'fbx'
-  preExportPose: BoneSnapshot[]        // live bones before applyPose()
-  preExportReference?: BoneSnapshot[]  // static bind pose from live boneInverses (null if unavailable)
-  postExportPose: BoneSnapshot[]       // cloned bones after scale bake + Z-up rotation bake
-  postExportReference: BoneSnapshot[]  // boneInverses inverted (GLB) | boneWorldMatricesNoScale (FBX)
+  /** Live bones at their current animation frame, captured before applyPose(). */
+  preExportPose: BoneSnapshot[]
+  /** Static bind pose derived from the live skeleton's boneInverses at load time.
+   *  Undefined if no SkinnedMesh was found in the skeleton scene. */
+  preExportReference?: BoneSnapshot[]
+  /**
+   * GLB: cloned bones after armature scale bake + Z-up rotation bake (Y-up, metres).
+   * FBX: snapshot from boneWorldMatrices (WITH any residual armature scale).
+   *      NOT what is written to TransformLink or BindPose (both are identity in
+   *      the bone-local vertex storage paradigm). Useful for scale-difference diagnostics
+   *      vs postExportReference (boneWorldMatricesNoScale).
+   */
+  postExportPose: BoneSnapshot[]
+  /**
+   * GLB: boneInverses inverted \u2014 the bind pose as stored in the exported GLB's
+   *      inverseBindMatrices (Y-up, metres).
+   * FBX: snapshot from boneWorldMatricesNoScale \u2014 the canonical rest-pose joint data:
+   *      1. Lcl Translation source (\u00d7 100 cm) \u2014 defines the skeleton shape in the FBX file.
+   *      2. boneInverseMatrices = inv(this) \u2014 transforms vertices to bone-local space.
+   *      The BindPose PoseNode matrices are identity; importers use the Lcl Translation
+   *      hierarchy to reconstruct the rest pose.
+   */
+  postExportReference: BoneSnapshot[]
 }
 
 export interface BoneDelta {

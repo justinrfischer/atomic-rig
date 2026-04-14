@@ -17,7 +17,7 @@ const genericValidator = (): ValidationResult => ({
 
 export const genericTarget: ExportTarget = {
   id: 'generic',
-  label: 'Generic GLB',
+  label: 'Generic',
   description: 'Raw GLB export with no platform transforms. Import into Blender, Unity, or any GLTF-compatible tool.',
   platform: 'generic',
   formatters: [estimateTriangleCount],

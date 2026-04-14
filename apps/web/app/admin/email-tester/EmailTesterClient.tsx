@@ -81,6 +81,11 @@ const TEMPLATES: { id: string; label: string; fields: FieldDef[] }[] = [
       { key: 'payoutUsd', label: 'Payout (USD)', placeholder: '3.49' },
     ],
   },
+  {
+    id: 'betaMigration',
+    label: 'Beta Migration (re-signup outreach)',
+    fields: [{ key: 'name', label: 'Name', placeholder: 'Jane Doe' }],
+  },
 ]
 
 const DEFAULTS: Record<string, Record<string, string>> = {
@@ -99,6 +104,7 @@ const DEFAULTS: Record<string, Record<string, string>> = {
   listingSubmitted: { creatorName: 'Test Creator', listingTitle: 'Mech Arm v2', listingId: 'test-listing-id' },
   purchaseBuyer: { buyerName: 'Test Buyer', listingTitle: 'Mech Arm v2', listingId: 'test-listing-id', priceUsd: '4.99' },
   purchaseCreator: { creatorName: 'Test Creator', listingTitle: 'Mech Arm v2', priceUsd: '4.99', payoutUsd: '3.49' },
+  betaMigration: { name: 'Test User' },
 }
 
 // ---------------------------------------------------------------------------

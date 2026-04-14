@@ -540,9 +540,22 @@ const fbxName = (instance: string, cls: string): string =>
 interface FBXExportResult {
   blob: Blob
   debugCapture?: {
-    /** boneWorldMatrices — inv(boneInverses), the T/A-pose world matrices (TransformLink + BindPose source) */
+    /**
+     * boneWorldMatrices — bone world matrices WITH any residual armature scale.
+     * Used internally to derive boneInverseMatrices (via the NoScale version).
+     * NOTE: TransformLink and BindPose PoseNode matrices are written as identity
+     * (bone-local vertex storage — see fbx-exporter-conventions.md §4).
+     * This data is NOT what is physically in the FBX TransformLink/BindPose nodes.
+     */
     postExportPose: DebugBoneSnapshot[]
-    /** boneWorldMatricesNoScale — same matrices with scale stripped to 1 (FBX BindPose PoseNode) */
+    /**
+     * boneWorldMatricesNoScale — bone world matrices with scale stripped to (1,1,1).
+     * This is the canonical rest-pose joint data for the FBX export:
+     *   1. Lcl Translation source: positions × 100 cm → defines the skeleton shape in FBX.
+     *   2. boneInverseMatrices = inv(this) → transforms vertices to bone-local space.
+     * The BindPose PoseNode matrices are identity (not these), but importers reconstruct
+     * the correct rest pose from the Lcl Translation hierarchy.
+     */
     postExportReference: DebugBoneSnapshot[]
   }
 }
@@ -689,12 +702,18 @@ export function exportAvatarFBX(
   // boneToIdx, boneWorldMatrices, boneWorldMatricesNoScale, boneInverseMatrices
   // were all computed in the pre-extraction block above.
 
-  // Debug skeleton capture.
+  // Debug skeleton capture for the FBX export.
   //
-  // postExportPose: boneWorldMatrices — the T/A-pose world matrices used for
-  //   FBX BindPose PoseNode and cluster TransformLink nodes.
+  // postExportPose: boneWorldMatrices — bone world matrices WITH any residual armature scale.
+  //   These are NOT written to TransformLink or BindPose (both are identity in the bone-local
+  //   vertex storage paradigm). Used here only to capture the raw matrixWorld state for
+  //   comparison with boneWorldMatricesNoScale (scale difference diagnostic).
   //
-  // postExportReference: boneWorldMatricesNoScale — same matrices with scale stripped to 1.
+  // postExportReference: boneWorldMatricesNoScale — scale-stripped bone world matrices.
+  //   These are the actual rest-pose joint data written to the FBX:
+  //   1. Lcl Translation positions (× 100 cm) — encodes the skeleton hierarchy / rest pose.
+  //   2. boneInverseMatrices = inv(this) — for vertex-to-bone-local baking (skinning fix).
+  //   BindPose PoseNode matrices are identity; importers use the Lcl Translation chain instead.
   let fbxDebugCapture: FBXExportResult['debugCapture']
   if (debugSkeletonCapture) {
     const bonesAsObj = skeleton.bones as unknown as THREE.Object3D[]

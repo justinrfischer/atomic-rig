@@ -186,10 +186,14 @@ export default function SkeletonDebugTab({ capture, initialMetrics }: SkeletonDe
         </div>
       </div>
 
-      {/* Two side-by-side viewports: left = Rest Pose, right = Animation Pose */}
+      {/* Two side-by-side viewports: left = Bind Pose / Rest Joints, right = Final Skel Joints */}
       <div className="grid grid-cols-2 gap-4">
         <SkeletonDebugViewport
-          label={`REST POSE — ${capture.format.toUpperCase()}`}
+          label={`BIND POSE / REST JOINTS — ${capture.format.toUpperCase()}`}
+          preLabel="Live Bind Pose (boneInverses)"
+          postLabel={capture.format === 'fbx'
+            ? 'boneWorldMatricesNoScale → Lcl Translation'
+            : 'boneInverses⁻¹ (GLB inverseBindMatrices)'}
           preSnapshot={capture.preExportReference ?? null}
           postSnapshot={capture.postExportReference}
           deltasMap={refDeltasMap}
@@ -198,7 +202,11 @@ export default function SkeletonDebugTab({ capture, initialMetrics }: SkeletonDe
           isLeader={true}
         />
         <SkeletonDebugViewport
-          label={`ANIMATION POSE — ${capture.format.toUpperCase()}`}
+          label={`FINAL SKEL JOINTS — ${capture.format.toUpperCase()}`}
+          preLabel="Live Pose"
+          postLabel={capture.format === 'fbx'
+            ? 'boneWorldMatrices (vertex bake base)'
+            : 'Post-export pose (Y-up, metres)'}
           preSnapshot={capture.preExportPose}
           postSnapshot={capture.postExportPose}
           deltasMap={poseDeltasMap}
@@ -214,10 +222,10 @@ export default function SkeletonDebugTab({ capture, initialMetrics }: SkeletonDe
         <div className="flex items-center gap-6 mb-3 flex-wrap">
           <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Bone Metrics</h3>
           <span className={`text-sm font-mono font-bold ${passColor(refPassRate)}`}>
-            Rest Pose: {refPassRate.toFixed(1)}% within threshold
+            Bind Pose / Rest Joints: {refPassRate.toFixed(1)}% within threshold
           </span>
           <span className={`text-sm font-mono font-bold ${passColor(posePassRate)}`}>
-            Anim Pose: {posePassRate.toFixed(1)}% within threshold
+            Final Skel Joints: {posePassRate.toFixed(1)}% within threshold
           </span>
         </div>
 
@@ -268,12 +276,12 @@ export default function SkeletonDebugTab({ capture, initialMetrics }: SkeletonDe
             <thead>
               <tr className="text-gray-500 border-b border-gray-800">
                 {thCol('bone', 'Bone')}
-                {thCol('refPos', 'Rest ΔPos')}
-                {thCol('refRot', 'Rest ΔRot')}
-                {thCol('refScale', 'Rest ΔScale')}
-                {thCol('posePos', 'Anim ΔPos')}
-                {thCol('poseRot', 'Anim ΔRot')}
-                {thCol('poseScale', 'Anim ΔScale')}
+                {thCol('refPos', 'Bind ΔPos')}
+                {thCol('refRot', 'Bind ΔRot')}
+                {thCol('refScale', 'Bind ΔScale')}
+                {thCol('posePos', 'Skel ΔPos')}
+                {thCol('poseRot', 'Skel ΔRot')}
+                {thCol('poseScale', 'Skel ΔScale')}
               </tr>
             </thead>
             <tbody>

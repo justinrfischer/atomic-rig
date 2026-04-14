@@ -12,6 +12,7 @@ import {
   listingRejectedEmail,
   purchaseBuyerEmail,
   purchaseCreatorEmail,
+  betaMigrationEmail,
 } from '@/lib/emailTemplates'
 
 // POST /api/admin/email-tester — send a test email to the calling admin
@@ -118,6 +119,12 @@ export async function POST(req: NextRequest) {
           priceUsd: parseFloat(data.priceUsd || '4.99'),
           payoutUsd: parseFloat(data.payoutUsd || '3.49'),
         })
+        subject = result.subject
+        html = result.html
+        break
+      }
+      case 'betaMigration': {
+        const result = betaMigrationEmail({ name: data.name || 'Test User' })
         subject = result.subject
         html = result.html
         break

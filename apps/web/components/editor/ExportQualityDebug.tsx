@@ -62,10 +62,43 @@ interface ComparisonResult {
   /** Fraction of total pixels that contain non-background content (0–100 %) */
   contentCoverage: number
   pass: boolean
+  /** Quality-adjusted threshold used for this comparison (60–90 %) */
+  threshold: number
 }
 
-/** Images must match at least this percent to be considered passing */
+/** Images must match at least this percent to be considered passing (full-quality baseline) */
 const SIMILARITY_THRESHOLD = 90
+
+/**
+ * Derive a quality-adjusted pass threshold (60–90 %) based on export settings.
+ * Lower vertex count or texture resolution → lower threshold → wider pass band.
+ * 60 % is the floor (maximum combined penalty from decimation + atlas).
+ */
+function computeQualityThreshold(
+  decimEnabled: boolean,
+  targetTris: number,
+  atlasEnabled: boolean,
+  atlasRes: number,
+  liveStats: SideStats | null,
+  exportedStats: SideStats | null,
+): number {
+  let penalty = 0
+
+  // Vertex-count penalty (0–15 pp): use actual vert ratio when available, else estimate
+  if (decimEnabled) {
+    const ratio = (liveStats && exportedStats && liveStats.totalVerts > 0)
+      ? Math.min(exportedStats.totalVerts / liveStats.totalVerts, 1)
+      : Math.min(targetTris / 15_000, 1)
+    penalty += Math.round((1 - ratio) * 15)
+  }
+
+  // Texture-resolution penalty (0–15 pp)
+  if (atlasEnabled) {
+    penalty += atlasRes >= 2048 ? 3 : atlasRes >= 1024 ? 8 : 15
+  }
+
+  return Math.max(60, SIMILARITY_THRESHOLD - penalty)
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -1131,18 +1164,19 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
     }
     setIsComparing(true)
     try {
-      const result = await doImageComparison(leftUrl, rightUrl, SIMILARITY_THRESHOLD)
-      setComparison(result)
+      const dynamicThreshold = computeQualityThreshold(decimEnabled, targetTris, atlasEnabled, atlasRes, liveStats, exportedStats)
+      const result = await doImageComparison(leftUrl, rightUrl, dynamicThreshold)
+      setComparison({ ...result, threshold: dynamicThreshold })
       addLog(
         `Snapshot comparison: ${result.similarity.toFixed(1)}% similar — ` +
-        (result.pass ? `PASS ✓ (above ${SIMILARITY_THRESHOLD}% threshold)` : `FAIL ✗ (below ${SIMILARITY_THRESHOLD}% threshold)`)
+        (result.pass ? `PASS ✓ (above ${dynamicThreshold}% threshold)` : `FAIL ✗ (below ${dynamicThreshold}% threshold)`)
       )
     } catch (e) {
       addLog(`Comparison error: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setIsComparing(false)
     }
-  }, [addLog])
+  }, [addLog, decimEnabled, targetTris, atlasEnabled, atlasRes, liveStats, exportedStats])
 
   // Close on Escape
   useEffect(() => {
@@ -1459,7 +1493,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
               </span>
               <span className="text-sm font-mono font-bold text-white">{comparison.similarity.toFixed(1)}%</span>
               <span className="text-xs text-gray-500">
-                of content pixels match (threshold: {SIMILARITY_THRESHOLD}%)
+                of content pixels match (threshold: {comparison.threshold}%)
               </span>
               <span className="text-xs text-gray-600 ml-1">
                 · {comparison.contentCoverage.toFixed(1)}% content coverage

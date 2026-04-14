@@ -119,6 +119,10 @@ export interface SkeletonDebugViewportProps {
   shownMode: ViewportShowMode
   sharedControlsRef: React.MutableRefObject<OrbitControls | null>
   isLeader: boolean
+  /** Legend label for the white (pre-export) skeleton. Defaults to "Pre Export". */
+  preLabel?: string
+  /** Legend label for the cyan (post-export) skeleton. Defaults to "Post Export". */
+  postLabel?: string
 }
 
 // ---------------------------------------------------------------------------
@@ -133,6 +137,8 @@ export default function SkeletonDebugViewport({
   shownMode,
   sharedControlsRef,
   isLeader,
+  preLabel = 'Pre Export',
+  postLabel = 'Post Export',
 }: SkeletonDebugViewportProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const hoverRef = useRef<HTMLDivElement>(null)
@@ -296,14 +302,14 @@ export default function SkeletonDebugViewport({
           className="absolute pointer-events-none hidden bg-gray-900/90 border border-gray-700 rounded px-2 py-1 text-xs leading-relaxed max-w-[220px] z-10"
         />
       </div>
-      <div className="px-3 py-1.5 flex items-center gap-4 text-[10px] text-gray-500 border-t border-gray-800">
+      <div className="px-3 py-1.5 flex items-center gap-4 text-[10px] text-gray-500 border-t border-gray-800 flex-wrap">
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-3 h-0.5 bg-white" />
-          Pre Export
+          {preLabel}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-3 h-0.5 bg-cyan-400" />
-          Post Export
+          {postLabel}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-2 h-2 rounded-full bg-red-500" />
