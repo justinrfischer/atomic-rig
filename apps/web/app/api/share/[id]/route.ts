@@ -52,7 +52,9 @@ export async function GET(
       // non-fatal
     }
 
-    return NextResponse.json({ ...data, username })
+    // Omit user_id from the public response — expose username only
+    const { user_id: _userId, ...publicData } = data
+    return NextResponse.json({ ...publicData, username })
   } catch (err) {
     console.error('[share/id GET]', err)
     return NextResponse.json({ error: 'Server error' }, { status: 500 })

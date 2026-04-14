@@ -6,7 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@clerk/nextjs/server'
+import { requireAdminAuth } from '@/lib/adminAuth'
 import { getSupabaseAdmin } from '@/lib/supabase'
 
 export const runtime = 'nodejs'
@@ -14,10 +14,8 @@ export const maxDuration = 60
 
 export async function POST(request: NextRequest) {
   try {
-    const { userId } = await auth()
-    if (!userId) {
-      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 })
-    }
+    const authResult = await requireAdminAuth()
+    if (authResult instanceof NextResponse) return authResult
 
     const supabaseAdmin = getSupabaseAdmin()
     

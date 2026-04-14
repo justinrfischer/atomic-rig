@@ -21,8 +21,7 @@ const isPublicRoute = createRouteMatcher([
   '/api/webhooks/(.*)',              // Stripe webhooks — Stripe calls these directly
   '/api/marketplace/browse(.*)',    // Public marketplace browsing
   '/api/marketplace/listings/:id',  // Listing detail — public GET (route enforces auth for mutations)
-  '/api/sentry-test(.*)',           // Sentry diagnostic
-  '/api/share/:id',                 // Share GET — public (POST requires auth, enforced in route)
+'/api/share/:id',                 // Share GET — public (POST requires auth, enforced in route)
   '/api/avatars/bones',             // MCP — static bone list, no auth needed
   '/api/bits/catalog(.*)',          // MCP — public bit catalog
   '/marketplace(.*)',               // Marketplace browse pages — public

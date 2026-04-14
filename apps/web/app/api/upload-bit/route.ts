@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
       console.error('[upload-bit API] Missing SUPABASE_SERVICE_ROLE_KEY in environment')
       return NextResponse.json(
-        { success: false, error: 'Server misconfiguration: SUPABASE_SERVICE_ROLE_KEY is not set' },
+        { success: false, error: 'Server misconfiguration: database admin credentials not configured' },
         { status: 500 }
       )
     }

@@ -3,14 +3,16 @@
  *
  * POST /api/onboarding/claim
  *
- * Grants a 30-day Pro trial and 5 Image-to-3D credits to a new VIP user,
- * then seeds starter Bit Collections and avatars into their account so they
- * have something to build on immediately.
+ * Grants 5 Image-to-3D credits to a new VIP user, then seeds starter Bit
+ * Collections and avatars into their account so they have something to build
+ * on immediately. Pro tier is NOT granted here — tier upgrades go through
+ * Stripe only.
  *
  * Idempotent — returns 409 if the user has already claimed.
  *
- * Success 200: { success: true, creditsGranted: 25, trialDays: 30 }
+ * Success 200: { success: true, creditsGranted: 5 }
  * 401: not signed in
+ * 403: no VIP invite on account
  * 409: { alreadyClaimed: true }
  */
 
@@ -20,7 +22,6 @@ import { getSupabaseAdminAny } from '@/lib/supabase'
 import { seedStarterContent, getSupabaseAdmin } from '@/lib/seedStarterContent'
 
 const TRIAL_CREDITS = 5
-const TRIAL_DAYS = 30
 
 export async function POST() {
   const { userId } = await auth()
@@ -32,9 +33,18 @@ export async function POST() {
     )
   }
 
-  // Check idempotency — don't double-grant
+  // Verify the user has been granted a VIP invite (set server-side by admin or invite flow)
+  // This prevents any authenticated user from self-claiming free credits.
   const client = await clerkClient()
   const user = await client.users.getUser(userId)
+  if (!user.publicMetadata?.vip_invite) {
+    return NextResponse.json(
+      { success: false, error: 'No VIP invite found for this account' },
+      { status: 403 }
+    )
+  }
+
+  // Check idempotency — don't double-grant
   if (user.publicMetadata?.vip_claimed === true) {
     return NextResponse.json({ alreadyClaimed: true }, { status: 409 })
   }
@@ -54,18 +64,15 @@ export async function POST() {
     )
   }
 
-  // Set Pro trial in Clerk metadata
-  const trialExpiresAt = new Date(Date.now() + TRIAL_DAYS * 86_400_000).toISOString()
+  // Mark as claimed — no tier change (Pro requires Stripe)
   await client.users.updateUserMetadata(userId, {
     publicMetadata: {
-      tier: 'pro',
-      pro_trial_expires_at: trialExpiresAt,
       vip_claimed: true,
     },
   })
 
   console.log(
-    `[onboarding/claim] VIP claim fulfilled for ${userId}: +${TRIAL_CREDITS} credits, Pro trial until ${trialExpiresAt}`
+    `[onboarding/claim] VIP claim fulfilled for ${userId}: +${TRIAL_CREDITS} credits`
   )
 
   // Seed starter Bit Collections and avatars — fire-and-forget, non-blocking
@@ -78,7 +85,6 @@ export async function POST() {
   return NextResponse.json({
     success: true,
     creditsGranted: TRIAL_CREDITS,
-    trialDays: TRIAL_DAYS,
   })
 }
 
