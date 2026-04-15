@@ -169,7 +169,10 @@ export default function ExportAvatarModal({ isOpen, onClose }: ExportAvatarModal
   if (!isOpen) return null
 
   const hasBlockingErrors = trueBlockingErrors.length > 0
-  const canDownload = exportEnabled && validation.ran && !hasBlockingErrors && !isExporting
+  const canDownload =
+    exportEnabled &&
+    (format === 'usdz' || (validation.ran && !hasBlockingErrors)) &&
+    !isExporting
 
   // -------------------------------------------------------------------------
   // Handlers
