@@ -14,6 +14,7 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { exportAvatarFBX, extractMaterialTextures } from './fbxExporter'
+import { exportAvatarUSD } from './usdaExporter'
 import type { BitInstance } from './avatarStore'
 import { getBoneObject, getBoneObjects, getActiveSkeleton } from './skeleton'
 import { applyFormatters, type ExportComponent, type FormatterContext, type FormatterMeta } from './exportFormatter'
@@ -1053,6 +1054,26 @@ export async function exportAvatar(
         success: false,
         warnings: formatterWarnings.map(sysWarn),
         errors: [sysErr(`FBX export failed: ${message}`)],
+      }
+    }
+  }
+
+  if (format === 'usdz') {
+    try {
+      const { blob, filename } = await exportAvatarUSD(formatted, avatarName)
+      return {
+        success: true,
+        warnings: sharedWarnings,
+        errors: [],
+        blob,
+        filename,
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      return {
+        success: false,
+        warnings: [],
+        errors: [sysErr(`USDZ export failed: ${message}`)],
       }
     }
   }
