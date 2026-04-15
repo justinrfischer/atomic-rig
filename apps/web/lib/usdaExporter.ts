@@ -334,14 +334,45 @@ export function extractMaterialData(
 
 function serializeMaterial(data: MaterialData, matName: string, matPath: string, pad: string): string {
   const c3 = ([r, g, b]: [number, number, number]) => `(${r}, ${g}, ${b})`
-  const texNode = (name: string, file: string, output: string) =>
+
+  // colorTex: sRGB source (diffuse, emissive) — output is color3f
+  const colorTex = (name: string, file: string, output: string) =>
     [`${pad}    def Shader "${name}" {`,
      `${pad}        uniform token info:id = "UsdUVTexture"`,
      `${pad}        asset inputs:file = @${file}@`,
      `${pad}        token inputs:wrapS = "repeat"`,
      `${pad}        token inputs:wrapT = "repeat"`,
+     `${pad}        token inputs:sourceColorSpace = "sRGB"`,
      `${pad}        float2 inputs:st.connect = <${matPath}/UVReader.outputs:result>`,
      `${pad}        ${output}`,
+     `${pad}    }`,
+    ].join('\n')
+
+  // dataTex: linear/raw source (roughness, metallic, AO) — no gamma correction
+  const dataTex = (name: string, file: string, output: string) =>
+    [`${pad}    def Shader "${name}" {`,
+     `${pad}        uniform token info:id = "UsdUVTexture"`,
+     `${pad}        asset inputs:file = @${file}@`,
+     `${pad}        token inputs:wrapS = "repeat"`,
+     `${pad}        token inputs:wrapT = "repeat"`,
+     `${pad}        token inputs:sourceColorSpace = "raw"`,
+     `${pad}        float2 inputs:st.connect = <${matPath}/UVReader.outputs:result>`,
+     `${pad}        ${output}`,
+     `${pad}    }`,
+    ].join('\n')
+
+  // normalTex: raw + scale/bias to remap [0,1] → [-1,1]
+  const normalTex = (name: string, file: string) =>
+    [`${pad}    def Shader "${name}" {`,
+     `${pad}        uniform token info:id = "UsdUVTexture"`,
+     `${pad}        asset inputs:file = @${file}@`,
+     `${pad}        token inputs:wrapS = "repeat"`,
+     `${pad}        token inputs:wrapT = "repeat"`,
+     `${pad}        token inputs:sourceColorSpace = "raw"`,
+     `${pad}        float4 inputs:scale = (2, 2, 2, 1)`,
+     `${pad}        float4 inputs:bias = (-1, -1, -1, 0)`,
+     `${pad}        float2 inputs:st.connect = <${matPath}/UVReader.outputs:result>`,
+     `${pad}        float3 outputs:rgb`,
      `${pad}    }`,
     ].join('\n')
 
@@ -375,12 +406,12 @@ function serializeMaterial(data: MaterialData, matName: string, matPath: string,
   ].filter(Boolean)
 
   const texNodes: string[] = []
-  if (data.diffuseMap)   texNodes.push(texNode('DiffuseTex',   data.diffuseMap,   'float3 outputs:rgb'))
-  if (data.roughnessMap) texNodes.push(texNode('RoughnessTex', data.roughnessMap, 'float outputs:r'))
-  if (data.metallicMap)  texNodes.push(texNode('MetallicTex',  data.metallicMap,  'float outputs:r'))
-  if (data.normalMap)    texNodes.push(texNode('NormalTex',    data.normalMap,    'float3 outputs:rgb'))
-  if (data.aoMap)        texNodes.push(texNode('AOTex',        data.aoMap,        'float outputs:r'))
-  if (data.emissiveMap)  texNodes.push(texNode('EmissiveTex',  data.emissiveMap,  'float3 outputs:rgb'))
+  if (data.diffuseMap)   texNodes.push(colorTex('DiffuseTex',   data.diffuseMap,   'color3f outputs:rgb'))
+  if (data.roughnessMap) texNodes.push(dataTex( 'RoughnessTex', data.roughnessMap, 'float outputs:r'))
+  if (data.metallicMap)  texNodes.push(dataTex( 'MetallicTex',  data.metallicMap,  'float outputs:r'))
+  if (data.normalMap)    texNodes.push(normalTex('NormalTex',   data.normalMap))
+  if (data.aoMap)        texNodes.push(dataTex(  'AOTex',       data.aoMap,        'float outputs:r'))
+  if (data.emissiveMap)  texNodes.push(colorTex('EmissiveTex',  data.emissiveMap,  'color3f outputs:rgb'))
 
   return [
     `${pad}def Material "${matName}" {`,
