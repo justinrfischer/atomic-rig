@@ -104,14 +104,69 @@ export function formatMatrix4d(m: THREE.Matrix4): string {
 }
 
 export function normalizeSkinWeights(
-  _indices: Uint16Array | Uint8Array,
-  _weights: Float32Array,
+  indices: Uint16Array | Uint8Array,
+  weights: Float32Array,
 ): { indices: Uint16Array; weights: Float32Array } {
-  throw new Error('not implemented')
+  const outI = new Uint16Array(indices)
+  const outW = new Float32Array(weights)
+  const count = outW.length / 4
+  for (let i = 0; i < count; i++) {
+    const b = i * 4
+    const sum = outW[b] + outW[b+1] + outW[b+2] + outW[b+3]
+    if (sum < 1e-6) {
+      outW[b] = 1.0
+    } else if (Math.abs(sum - 1.0) > 1e-5) {
+      outW[b] /= sum; outW[b+1] /= sum; outW[b+2] /= sum; outW[b+3] /= sum
+    }
+  }
+  return { indices: outI, weights: outW }
 }
 
-export function extractGeometry(_mesh: THREE.Mesh | THREE.SkinnedMesh): GeometryData {
-  throw new Error('not implemented')
+export function extractGeometry(mesh: THREE.Mesh | THREE.SkinnedMesh): GeometryData {
+  const geo = mesh.geometry
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const nrm = geo.attributes.normal   as THREE.BufferAttribute | undefined
+  const uv  = geo.attributes.uv       as THREE.BufferAttribute | undefined
+  const si  = geo.attributes.skinIndex  as THREE.BufferAttribute | undefined
+  const sw  = geo.attributes.skinWeight as THREE.BufferAttribute | undefined
+
+  const faceVertexIndices: number[] = []
+  const faceVertexCounts: number[]  = []
+  if (geo.index) {
+    const idx = geo.index.array
+    for (let i = 0; i < idx.length; i += 3) {
+      faceVertexIndices.push(idx[i], idx[i+1], idx[i+2])
+      faceVertexCounts.push(3)
+    }
+  } else {
+    for (let i = 0; i < pos.count; i += 3) {
+      faceVertexIndices.push(i, i+1, i+2)
+      faceVertexCounts.push(3)
+    }
+  }
+
+  const groups = (geo.groups ?? [])
+    .map(g => ({
+      faceStart:     Math.floor(g.start / 3),
+      faceCount:     Math.floor(g.count / 3),
+      materialIndex: g.materialIndex ?? 0,
+    }))
+    .filter(g => g.faceCount > 0)
+
+  const rawI = si ? (si.array as Uint16Array | Uint8Array) : new Uint16Array(pos.count * 4)
+  const rawW = sw ? (sw.array as Float32Array) : (() => { const w = new Float32Array(pos.count * 4); for (let i = 0; i < pos.count; i++) w[i * 4] = 1; return w })()
+  const { indices: skinIndices, weights: skinWeights } = normalizeSkinWeights(rawI, rawW)
+
+  return {
+    points:            new Float32Array(pos.array),
+    normals:           nrm ? new Float32Array(nrm.array) : null,
+    uvs:               uv  ? new Float32Array(uv.array)  : null,
+    faceVertexCounts,
+    faceVertexIndices,
+    groups,
+    skinIndices,
+    skinWeights,
+  }
 }
 
 export function extractMaterialData(
