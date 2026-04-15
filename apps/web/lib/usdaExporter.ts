@@ -66,12 +66,41 @@ function crc32(data: Uint8Array): number {
 
 // ─── Stubs (replaced task by task) ───────────────────────────────────────────
 
-export function buildJointPaths(_bones: THREE.Bone[]): string[] {
-  throw new Error('not implemented')
+export function buildJointPaths(bones: THREE.Bone[]): string[] {
+  return bones.map(bone => {
+    const parts: string[] = []
+    let cur: THREE.Object3D | null = bone
+    while (cur instanceof THREE.Bone) {
+      parts.unshift(cur.name)
+      cur = cur.parent
+    }
+    return parts.join('/')
+  })
 }
 
-export function formatMatrix4d(_m: THREE.Matrix4): string {
-  throw new Error('not implemented')
+/**
+ * Format a THREE.Matrix4 as a USD matrix4d literal (row-major).
+ *
+ * THREE.Matrix4.elements is column-major:
+ *   [m00,m10,m20,m30, m01,m11,m21,m31, m02,m12,m22,m32, m03,m13,m23,m33]
+ * USD stores matrices row-major; translation lands in the last row.
+ * Reading elements in groups of 4 (transposing) gives the correct USD layout:
+ *   USD row 0 = (e[0], e[1], e[2], e[3])
+ *   USD row 1 = (e[4], e[5], e[6], e[7])
+ *   USD row 2 = (e[8], e[9], e[10], e[11])
+ *   USD row 3 = (e[12], e[13], e[14], e[15])  ← translation + 1
+ */
+export function formatMatrix4d(m: THREE.Matrix4): string {
+  const e = m.elements
+  const f = (v: number) => parseFloat(v.toFixed(7)).toString()
+  const row = (a: number, b: number, c: number, d: number) =>
+    `(${f(a)}, ${f(b)}, ${f(c)}, ${f(d)})`
+  return (
+    `( ${row(e[0],  e[1],  e[2],  e[3])}, ` +
+        `${row(e[4],  e[5],  e[6],  e[7])}, ` +
+        `${row(e[8],  e[9],  e[10], e[11])}, ` +
+        `${row(e[12], e[13], e[14], e[15])} )`
+  )
 }
 
 export function normalizeSkinWeights(
