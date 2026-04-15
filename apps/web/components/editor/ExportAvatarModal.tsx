@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * ExportGLBModal
+ * ExportAvatarModal
  *
  * Allows users to select a target platform, see live validation results,
  * and download their avatar as a .glb file.
@@ -32,7 +32,7 @@ const DEV_EXPORT_OVERRIDE = process.env.NEXT_PUBLIC_ENABLE_GLB_EXPORT === 'true'
 // Types
 // ---------------------------------------------------------------------------
 
-interface ExportGLBModalProps {
+interface ExportAvatarModalProps {
   isOpen: boolean
   onClose: () => void
 }
@@ -57,7 +57,7 @@ const emptyValidation: ValidationState = {
 // Component
 // ---------------------------------------------------------------------------
 
-export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps) {
+export default function ExportAvatarModal({ isOpen, onClose }: ExportAvatarModalProps) {
   const { user } = useUser()
   const subscriptionTier = (user?.publicMetadata?.tier as string | undefined) ?? 'free'
   const exportEnabled = DEV_EXPORT_OVERRIDE || tierAtLeast(subscriptionTier as 'free' | 'pro' | 'dev', 'pro')
@@ -90,7 +90,7 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [meshoptLoading, setMeshoptLoading] = useState(false)
   // Export format — auto-set from target.defaultFormat, user can override
-  const [format, setFormat] = useState<'glb' | 'fbx'>(
+  const [format, setFormat] = useState<'glb' | 'fbx' | 'usdz'>(
     EXPORT_TARGETS.find((t) => t.id === 'vrchat-pc')?.defaultFormat ?? 'fbx'
   )
 
@@ -101,7 +101,9 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
     const t = EXPORT_TARGETS.find((t) => t.id === selectedTargetId)
     if (t) {
       setProcessingOptions(t.defaultProcessing)
-      setFormat(t.defaultFormat ?? 'glb')
+      const supported = t.supportedFormats ?? ['glb', 'fbx']
+      const def = t.defaultFormat ?? 'glb'
+      setFormat((supported.includes(def) ? def : supported[0]) as 'glb' | 'fbx' | 'usdz')
     }
   }, [selectedTargetId])
 
@@ -274,10 +276,10 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
               Export Format
             </label>
             <div className="flex gap-2">
-              {(['glb', 'fbx'] as const).map((fmt) => (
+              {(selectedTarget.supportedFormats ?? ['glb', 'fbx']).map((fmt) => (
                 <button
                   key={fmt}
-                  onClick={() => setFormat(fmt)}
+                  onClick={() => setFormat(fmt as 'glb' | 'fbx' | 'usdz')}
                   className={`flex-1 rounded-xl border px-3 py-2 text-left transition-colors ${
                     format === fmt
                       ? 'border-blue-400 bg-blue-50 text-slate-800'
@@ -288,7 +290,9 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
                   <p className="mt-0.5 text-[10px] leading-snug text-slate-400">
                     {fmt === 'glb'
                       ? 'Web, Blender, Unity (with GLTFast)'
-                      : 'Unity native — required for VRChat SDK'}
+                      : fmt === 'fbx'
+                      ? 'Unity native — required for VRChat SDK'
+                      : 'Universal — Blender, Apple, DCC tools'}
                   </p>
                 </button>
               ))}
@@ -459,78 +463,80 @@ export default function ExportGLBModal({ isOpen, onClose }: ExportGLBModalProps)
             )}
           </div>
 
-          {/* Validation panel */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-slate-600">Validation</span>
-              {validation.running && (
-                <span className="text-xs text-slate-400 flex items-center gap-1">
-                  <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+          {/* Validation panel — hidden for USDZ (no target-specific constraints) */}
+          {format !== 'usdz' && (
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium text-slate-600">Validation</span>
+                {validation.running && (
+                  <span className="text-xs text-slate-400 flex items-center gap-1">
+                    <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                    Running…
+                  </span>
+                )}
+                {validation.ran && !validation.running && (
+                  <button
+                    onClick={runValidation}
+                    className="text-xs text-blue-500 hover:text-blue-600 transition-colors"
+                  >
+                    Re-check
+                  </button>
+                )}
+              </div>
+
+              {/* Auto-fix banner — shown when at least one error has a known structural fix */}
+              {hasFixableErrors && !isPatching && (
+                <div className="mb-2 flex items-center justify-between bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2">
+                  <p className="text-xs text-amber-700">
+                    {fixablePatches.length === 1
+                      ? '1 bone hierarchy issue can be fixed automatically.'
+                      : `${fixablePatches.length} bone hierarchy issues can be fixed automatically.`}
+                    {' '}World-space transforms are preserved.
+                  </p>
+                  <button
+                    onClick={handleAutoFix}
+                    className="ml-3 shrink-0 px-3 py-1 text-xs font-medium bg-amber-500 hover:bg-amber-600 text-white rounded-full transition-colors"
+                  >
+                    Auto-fix
+                  </button>
+                </div>
+              )}
+              {isPatching && (
+                <div className="mb-2 flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2 text-xs text-amber-700">
+                  <svg className="animate-spin w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                   </svg>
-                  Running…
-                </span>
-              )}
-              {validation.ran && !validation.running && (
-                <button
-                  onClick={runValidation}
-                  className="text-xs text-blue-500 hover:text-blue-600 transition-colors"
-                >
-                  Re-check
-                </button>
-              )}
-            </div>
-
-            {/* Auto-fix banner — shown when at least one error has a known structural fix */}
-            {hasFixableErrors && !isPatching && (
-              <div className="mb-2 flex items-center justify-between bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2">
-                <p className="text-xs text-amber-700">
-                  {fixablePatches.length === 1
-                    ? '1 bone hierarchy issue can be fixed automatically.'
-                    : `${fixablePatches.length} bone hierarchy issues can be fixed automatically.`}
-                  {' '}World-space transforms are preserved.
-                </p>
-                <button
-                  onClick={handleAutoFix}
-                  className="ml-3 shrink-0 px-3 py-1 text-xs font-medium bg-amber-500 hover:bg-amber-600 text-white rounded-full transition-colors"
-                >
-                  Auto-fix
-                </button>
-              </div>
-            )}
-            {isPatching && (
-              <div className="mb-2 flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2 text-xs text-amber-700">
-                <svg className="animate-spin w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                </svg>
-                Applying fixes…
-              </div>
-            )}
-
-            <div className="bg-blue-50/60 border border-blue-100 rounded-2xl divide-y divide-blue-100 max-h-52 overflow-y-auto">
-              {!validation.ran && !validation.running && (
-                <div className="px-3 py-2 text-xs text-slate-400">Waiting to run…</div>
-              )}
-
-              {validation.ran && validation.errors.length === 0 && validation.warnings.length === 0 && (
-                <div className="px-3 py-2.5 flex items-center gap-2 text-sm text-emerald-600">
-                  <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  All checks passed — ready to download
+                  Applying fixes…
                 </div>
               )}
 
-              {validation.errors.map((issue, i) => (
-                <IssueRow key={`err-${i}`} issue={issue} />
-              ))}
-              {validation.warnings.map((issue, i) => (
-                <IssueRow key={`warn-${i}`} issue={issue} />
-              ))}
+              <div className="bg-blue-50/60 border border-blue-100 rounded-2xl divide-y divide-blue-100 max-h-52 overflow-y-auto">
+                {!validation.ran && !validation.running && (
+                  <div className="px-3 py-2 text-xs text-slate-400">Waiting to run…</div>
+                )}
+
+                {validation.ran && validation.errors.length === 0 && validation.warnings.length === 0 && (
+                  <div className="px-3 py-2.5 flex items-center gap-2 text-sm text-emerald-600">
+                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    All checks passed — ready to download
+                  </div>
+                )}
+
+                {validation.errors.map((issue, i) => (
+                  <IssueRow key={`err-${i}`} issue={issue} />
+                ))}
+                {validation.warnings.map((issue, i) => (
+                  <IssueRow key={`warn-${i}`} issue={issue} />
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Export error */}
           {exportError && (

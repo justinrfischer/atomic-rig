@@ -17,7 +17,7 @@ import { saveAvatarToCollection } from '@/lib/avatarCollection'
 import { syncAvatarToCloud } from '@/lib/cloudSync'
 import { generateAvatarThumbnail } from '@/lib/thumbnailGenerator'
 import dynamic from 'next/dynamic'
-import ExportGLBModal from '@/components/editor/ExportGLBModal'
+import ExportAvatarModal from '@/components/editor/ExportAvatarModal'
 // Lazy-loaded: chunk only downloads on first click of the dev menu item.
 // In production the menu item is hidden so this chunk is never requested.
 const ExportQualityDebug = dynamic(
@@ -67,7 +67,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const [showNewAvatarDialog, setShowNewAvatarDialog] = useState(false)
   const [showShortcutsDialog, setShowShortcutsDialog] = useState(false)
   const [showSidebar, setShowSidebar] = useState(false)
-  const [showExportGLBModal, setShowExportGLBModal] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
   // Dev-only: persist across HMR remounts so the panel stays open when Next.js
   // recompiles ExportQualityDebug's chunk after the first render.
   const [showExportQualityDebug, _setShowExportQualityDebug] = useState<boolean>(
@@ -378,10 +378,10 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         className="hidden"
       />
       
-      {/* Export GLB Modal */}
-      <ExportGLBModal
-        isOpen={showExportGLBModal}
-        onClose={() => setShowExportGLBModal(false)}
+      {/* Export Avatar Modal */}
+      <ExportAvatarModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
       />
 
       {/* Export Quality Debug overlay — dev only */}
@@ -438,7 +438,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           onNew={handleNewAvatar}
           onSave={handleSaveToCollection}
           isSavingToCollection={isSavingToCollection}
-          onExportGLB={() => setShowExportGLBModal(true)}
+          onExportGLB={() => setShowExportModal(true)}
           glbExportEnabled={process.env.NEXT_PUBLIC_ENABLE_GLB_EXPORT === 'true'}
           onShare={() => setShowShareModal(true)}
           shareDisabled={placedBits.length === 0}
