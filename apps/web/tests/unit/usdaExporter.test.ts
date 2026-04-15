@@ -275,6 +275,76 @@ describe('serializeUSDA', () => {
     expect(usda).toContain('primvars:skel:jointIndices')
     expect(usda).toContain('primvars:skel:jointWeights')
   })
+
+  // ── ORM channel regression tests ───────────────────────────────────────────
+
+  it('roughness texture reads Green channel (outputs:g), not Red', () => {
+    // GLTF ORM packs roughness into G and metalness into B.
+    // Reading outputs:r gives the AO channel (≈1.0) → max roughness → dark surface.
+    const bones = makeBoneChain()
+    const skMesh = makeSkinnedMesh(bones)
+    const mat = new THREE.MeshStandardMaterial()
+    // Attach a dummy texture so the slot is registered
+    const tex = new THREE.Texture(); tex.image = {} as unknown as HTMLImageElement
+    mat.roughnessMap = tex
+    const meshWithMat = makeStaticMesh()
+    meshWithMat.material = mat
+    const { usda } = serializeUSDA(
+      asSkeletonComp(skMesh), [asMeshComp(meshWithMat)], ['Hips', 'Hips/Spine', 'Hips/Spine/Chest'],
+    )
+    expect(usda).toContain('RoughnessTex.outputs:g')
+    expect(usda).not.toContain('RoughnessTex.outputs:r')
+    // Also check the declared output on the shader node itself
+    expect(usda).toContain('float outputs:g')
+  })
+
+  it('metalness texture reads Blue channel (outputs:b), not Red', () => {
+    const bones = makeBoneChain()
+    const skMesh = makeSkinnedMesh(bones)
+    const mat = new THREE.MeshStandardMaterial()
+    const tex = new THREE.Texture(); tex.image = {} as unknown as HTMLImageElement
+    mat.metalnessMap = tex
+    const meshWithMat = makeStaticMesh()
+    meshWithMat.material = mat
+    const { usda } = serializeUSDA(
+      asSkeletonComp(skMesh), [asMeshComp(meshWithMat)], ['Hips', 'Hips/Spine', 'Hips/Spine/Chest'],
+    )
+    expect(usda).toContain('MetallicTex.outputs:b')
+    expect(usda).not.toContain('MetallicTex.outputs:r')
+    expect(usda).toContain('float outputs:b')
+  })
+
+  it('AO texture still reads Red channel (outputs:r) — R=occlusion in ORM', () => {
+    const bones = makeBoneChain()
+    const skMesh = makeSkinnedMesh(bones)
+    const mat = new THREE.MeshStandardMaterial()
+    const tex = new THREE.Texture(); tex.image = {} as unknown as HTMLImageElement
+    mat.aoMap = tex
+    const meshWithMat = makeStaticMesh()
+    meshWithMat.material = mat
+    const { usda } = serializeUSDA(
+      asSkeletonComp(skMesh), [asMeshComp(meshWithMat)], ['Hips', 'Hips/Spine', 'Hips/Spine/Chest'],
+    )
+    expect(usda).toContain('AOTex.outputs:r')
+  })
+
+  it('assigns unique Mat_N per mesh in multi-mesh export', () => {
+    const bones = makeBoneChain()
+    const skMesh = makeSkinnedMesh(bones)
+    const meshA = makeStaticMesh()
+    const meshB = makeStaticMesh()
+    meshB.material = new THREE.MeshStandardMaterial({ color: 0x00ff00 })
+    const joints = ['Hips', 'Hips/Spine', 'Hips/Spine/Chest']
+    const { usda } = serializeUSDA(
+      asSkeletonComp(skMesh),
+      [asMeshComp(meshA), asMeshComp(meshB)],
+      joints,
+    )
+    expect(usda).toContain('rel material:binding = </Root/Materials/Mat_0>')
+    expect(usda).toContain('rel material:binding = </Root/Materials/Mat_1>')
+    expect(usda).toContain('def Material "Mat_0"')
+    expect(usda).toContain('def Material "Mat_1"')
+  })
 })
 
 // ─── packUSDZ ────────────────────────────────────────────────────────────────

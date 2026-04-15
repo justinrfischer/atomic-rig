@@ -383,10 +383,10 @@ function serializeMaterial(data: MaterialData, matName: string, matPath: string,
       ? `${pad}        color3f inputs:diffuseColor.connect = <${matPath}/DiffuseTex.outputs:rgb>`
       : `${pad}        color3f inputs:diffuseColor = ${c3(data.diffuseColor)}`,
     data.roughnessMap
-      ? `${pad}        float inputs:roughness.connect = <${matPath}/RoughnessTex.outputs:r>`
+      ? `${pad}        float inputs:roughness.connect = <${matPath}/RoughnessTex.outputs:g>`
       : `${pad}        float inputs:roughness = ${data.roughness}`,
     data.metallicMap
-      ? `${pad}        float inputs:metallic.connect = <${matPath}/MetallicTex.outputs:r>`
+      ? `${pad}        float inputs:metallic.connect = <${matPath}/MetallicTex.outputs:b>`
       : `${pad}        float inputs:metallic = ${data.metallic}`,
     data.normalMap
       ? `${pad}        normal3f inputs:normal.connect = <${matPath}/NormalTex.outputs:rgb>`
@@ -407,8 +407,8 @@ function serializeMaterial(data: MaterialData, matName: string, matPath: string,
 
   const texNodes: string[] = []
   if (data.diffuseMap)   texNodes.push(colorTex('DiffuseTex',   data.diffuseMap,   'color3f outputs:rgb'))
-  if (data.roughnessMap) texNodes.push(dataTex( 'RoughnessTex', data.roughnessMap, 'float outputs:r'))
-  if (data.metallicMap)  texNodes.push(dataTex( 'MetallicTex',  data.metallicMap,  'float outputs:r'))
+  if (data.roughnessMap) texNodes.push(dataTex( 'RoughnessTex', data.roughnessMap, 'float outputs:g'))
+  if (data.metallicMap)  texNodes.push(dataTex( 'MetallicTex',  data.metallicMap,  'float outputs:b'))
   if (data.normalMap)    texNodes.push(normalTex('NormalTex',   data.normalMap))
   if (data.aoMap)        texNodes.push(dataTex(  'AOTex',       data.aoMap,        'float outputs:r'))
   if (data.emissiveMap)  texNodes.push(colorTex('EmissiveTex',  data.emissiveMap,  'color3f outputs:rgb'))
