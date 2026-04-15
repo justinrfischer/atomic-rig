@@ -141,6 +141,75 @@ export function formatMatrix4d(m: THREE.Matrix4): string {
   )
 }
 
+// ─── Interleaved-buffer-safe attribute extractors ─────────────────────────────
+
+/** Extract vec3 data via getX/Y/Z — correct for both regular and interleaved BufferAttribute */
+function extractAttrVec3(attr: THREE.BufferAttribute): Float32Array {
+  const out = new Float32Array(attr.count * 3)
+  for (let i = 0; i < attr.count; i++) {
+    out[i * 3]     = attr.getX(i)
+    out[i * 3 + 1] = attr.getY(i)
+    out[i * 3 + 2] = attr.getZ(i)
+  }
+  return out
+}
+
+/** Extract vec2 data via getX/Y — correct for both regular and interleaved BufferAttribute */
+function extractAttrVec2(attr: THREE.BufferAttribute): Float32Array {
+  const out = new Float32Array(attr.count * 2)
+  for (let i = 0; i < attr.count; i++) {
+    out[i * 2]     = attr.getX(i)
+    out[i * 2 + 1] = attr.getY(i)
+  }
+  return out
+}
+
+/** Extract int vec4 (skin indices) as Uint16Array via getX/Y/Z/W */
+function extractAttrInt4(attr: THREE.BufferAttribute): Uint16Array {
+  const out = new Uint16Array(attr.count * 4)
+  for (let i = 0; i < attr.count; i++) {
+    out[i * 4]     = attr.getX(i)
+    out[i * 4 + 1] = attr.getY(i)
+    out[i * 4 + 2] = attr.getZ(i)
+    out[i * 4 + 3] = attr.getW(i)
+  }
+  return out
+}
+
+/** Extract float vec4 (skin weights) via getX/Y/Z/W */
+function extractAttrFloat4(attr: THREE.BufferAttribute): Float32Array {
+  const out = new Float32Array(attr.count * 4)
+  for (let i = 0; i < attr.count; i++) {
+    out[i * 4]     = attr.getX(i)
+    out[i * 4 + 1] = attr.getY(i)
+    out[i * 4 + 2] = attr.getZ(i)
+    out[i * 4 + 3] = attr.getW(i)
+  }
+  return out
+}
+
+// ─── USDA geometry tuple formatters ──────────────────────────────────────────
+
+/** Format Float32Array of vec3s as USDA tuple list: (x, y, z), ... */
+function fmtVec3(arr: Float32Array): string {
+  const parts: string[] = []
+  for (let i = 0; i < arr.length; i += 3) {
+    parts.push(`(${arr[i]}, ${arr[i + 1]}, ${arr[i + 2]})`)
+  }
+  return parts.join(', ')
+}
+
+/** Format Float32Array of vec2s as USDA tuple list: (u, v), ... */
+function fmtVec2(arr: Float32Array): string {
+  const parts: string[] = []
+  for (let i = 0; i < arr.length; i += 2) {
+    parts.push(`(${arr[i]}, ${arr[i + 1]})`)
+  }
+  return parts.join(', ')
+}
+
+// ─── Skin weight normalization ────────────────────────────────────────────────
+
 export function normalizeSkinWeights(
   indices: Uint16Array | Uint8Array,
   weights: Float32Array,
@@ -191,14 +260,14 @@ export function extractGeometry(mesh: THREE.Mesh | THREE.SkinnedMesh): GeometryD
     }))
     .filter(g => g.faceCount > 0)
 
-  const rawI = si ? (si.array as Uint16Array | Uint8Array) : new Uint16Array(pos.count * 4)
-  const rawW = sw ? (sw.array as Float32Array) : (() => { const w = new Float32Array(pos.count * 4); for (let i = 0; i < pos.count; i++) w[i * 4] = 1; return w })()
+  const rawI = si ? extractAttrInt4(si) : new Uint16Array(pos.count * 4)
+  const rawW = sw ? extractAttrFloat4(sw) : (() => { const w = new Float32Array(pos.count * 4); for (let i = 0; i < pos.count; i++) w[i * 4] = 1; return w })()
   const { indices: skinIndices, weights: skinWeights } = normalizeSkinWeights(rawI, rawW)
 
   return {
-    points:            new Float32Array(pos.array),
-    normals:           nrm ? new Float32Array(nrm.array) : null,
-    uvs:               uv  ? new Float32Array(uv.array)  : null,
+    points:            extractAttrVec3(pos),
+    normals:           nrm ? extractAttrVec3(nrm) : null,
+    uvs:               uv  ? extractAttrVec2(uv)  : null,
     faceVertexCounts,
     faceVertexIndices,
     groups,
@@ -380,12 +449,12 @@ export function serializeUSDA(
       `    def Mesh "${meshName}" (`,
       '        prepend apiSchemas = ["SkelBindingAPI"]',
       '    ) {',
-      `        point3f[] points = [${Array.from(gd.points).join(', ')}]`,
+      `        point3f[] points = [${fmtVec3(gd.points)}]`,
     )
-    if (gd.normals) lines.push(`        normal3f[] normals = [${Array.from(gd.normals).join(', ')}]`)
+    if (gd.normals) lines.push(`        normal3f[] normals = [${fmtVec3(gd.normals)}]`)
     if (gd.uvs) {
       lines.push(
-        `        texCoord2f[] primvars:st = [${Array.from(gd.uvs).join(', ')}] (`,
+        `        texCoord2f[] primvars:st = [${fmtVec2(gd.uvs)}] (`,
         '            interpolation = "vertex"',
         '        )',
       )
