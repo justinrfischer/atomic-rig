@@ -208,6 +208,22 @@ function fmtVec2(arr: Float32Array): string {
   return parts.join(', ')
 }
 
+/**
+ * Format UV coordinates for USDA texCoord2f, applying V-axis flip.
+ *
+ * GLTF 2.0 UVs have origin at upper-left (v=0 = top of image).
+ * USD UsdUVTexture has origin at lower-left (v=0 = bottom of image).
+ * Flipping V (v_usd = 1 - v_gltf) reconciles the two conventions so
+ * textures sample the correct row of the PNG.
+ */
+function fmtVec2UV(arr: Float32Array): string {
+  const parts: string[] = []
+  for (let i = 0; i < arr.length; i += 2) {
+    parts.push(`(${arr[i]}, ${1.0 - arr[i + 1]})`)
+  }
+  return parts.join(', ')
+}
+
 // ─── Skin weight normalization ────────────────────────────────────────────────
 
 export function normalizeSkinWeights(
@@ -454,7 +470,7 @@ export function serializeUSDA(
     if (gd.normals) lines.push(`        normal3f[] normals = [${fmtVec3(gd.normals)}]`)
     if (gd.uvs) {
       lines.push(
-        `        texCoord2f[] primvars:st = [${fmtVec2(gd.uvs)}] (`,
+        `        texCoord2f[] primvars:st = [${fmtVec2UV(gd.uvs)}] (`,
         '            interpolation = "vertex"',
         '        )',
       )
