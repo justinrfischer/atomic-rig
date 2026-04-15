@@ -490,9 +490,71 @@ export function packUSDZ(usda: string, textures: TextureEntry[]): ArrayBuffer {
   return buf
 }
 
+async function textureToUint8Array(texture: THREE.Texture): Promise<Uint8Array | null> {
+  const img = texture.image as HTMLImageElement | HTMLCanvasElement | ImageBitmap | null
+  if (!img) return null
+  const w = ('naturalWidth'  in img ? img.naturalWidth  : img.width)  || 512
+  const h = ('naturalHeight' in img ? img.naturalHeight : img.height) || 512
+  const canvas = document.createElement('canvas')
+  canvas.width = w; canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.drawImage(img as CanvasImageSource, 0, 0)
+  return new Promise(resolve => {
+    canvas.toBlob(blob => {
+      if (!blob) { resolve(null); return }
+      blob.arrayBuffer().then(buf => resolve(new Uint8Array(buf)))
+    }, 'image/png')
+  })
+}
+
 export async function exportAvatarUSD(
-  _formatted: ExportComponent[],
-  _avatarName: string,
+  formatted: ExportComponent[],
+  avatarName: string,
 ): Promise<{ blob: Blob; filename: string }> {
-  throw new Error('not implemented')
+  const skelComp = formatted.find(c => c.id === 'skeleton')
+  if (!skelComp) throw new Error('[usdaExporter] No skeleton component found')
+
+  const meshComps  = formatted.filter(c => c.id !== 'skeleton')
+  const skeleton   = (skelComp.mesh as THREE.SkinnedMesh).skeleton
+  const jointPaths = buildJointPaths(skeleton.bones)
+
+  const { usda, textures } = serializeUSDA(skelComp, meshComps, jointPaths)
+
+  // Build path → THREE.Texture map so we can fill texture bytes async
+  const texMap = new Map<string, THREE.Texture>()
+  let matIdx = 0
+  for (const comp of meshComps) {
+    const mats = Array.isArray(comp.mesh.material) ? comp.mesh.material : [comp.mesh.material]
+    for (const mat of mats) {
+      if (!mat) { matIdx++; continue }
+      const std = mat as THREE.MeshStandardMaterial
+      for (const [tex, name] of [
+        [std.map,          'diffuse'],
+        [std.roughnessMap, 'roughness'],
+        [std.metalnessMap, 'metallic'],
+        [std.normalMap,    'normal'],
+        [std.aoMap,        'ao'],
+        [std.emissiveMap,  'emissive'],
+      ] as [THREE.Texture | null | undefined, string][]) {
+        if (tex?.image) texMap.set(`textures/mat_${matIdx}_${name}.png`, tex)
+      }
+      matIdx++
+    }
+  }
+
+  // Fill texture bytes (async canvas decode)
+  for (const entry of textures) {
+    const tex = texMap.get(entry.archivePath)
+    if (!tex) continue
+    const bytes = await textureToUint8Array(tex)
+    if (bytes) entry.data = bytes
+  }
+
+  const zip  = packUSDZ(usda, textures.filter(t => t.data.length > 0))
+  const safe = avatarName.replace(/[^a-z0-9_\-]/gi, '_')
+  return {
+    blob:     new Blob([zip], { type: 'model/vnd.usdz+zip' }),
+    filename: `${safe}.usdz`,
+  }
 }
