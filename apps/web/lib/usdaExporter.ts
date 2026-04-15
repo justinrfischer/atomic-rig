@@ -170,10 +170,43 @@ export function extractGeometry(mesh: THREE.Mesh | THREE.SkinnedMesh): GeometryD
 }
 
 export function extractMaterialData(
-  _mat: THREE.Material,
-  _matIndex: number,
+  mat: THREE.Material,
+  matIndex: number,
 ): { data: MaterialData; textures: TextureEntry[] } {
-  throw new Error('not implemented')
+  const std  = mat as THREE.MeshStandardMaterial
+  const phys = mat as THREE.MeshPhysicalMaterial
+  const textures: TextureEntry[] = []
+
+  // Register a texture slot — returns archive path if the slot has an image, else undefined.
+  // Texture bytes are populated async in exportAvatarUSD.
+  const slot = (tex: THREE.Texture | null | undefined, name: string): string | undefined => {
+    if (!tex?.image) return undefined
+    const p = `textures/mat_${matIndex}_${name}.png`
+    textures.push({ archivePath: p, data: new Uint8Array(0) })
+    return p
+  }
+
+  const emissive = std.emissive ?? new THREE.Color(0, 0, 0)
+  const ei = std.emissiveIntensity ?? 0
+
+  const data: MaterialData = {
+    diffuseColor:       [std.color?.r ?? 1, std.color?.g ?? 1, std.color?.b ?? 1],
+    roughness:          std.roughness   ?? 0.5,
+    metallic:           std.metalness   ?? 0.0,
+    emissiveColor:      [emissive.r * ei, emissive.g * ei, emissive.b * ei],
+    opacity:            (std.transparent ?? false) ? (std.opacity ?? 1.0) : 1.0,
+    clearcoat:          phys.clearcoat          ?? 0.0,
+    clearcoatRoughness: phys.clearcoatRoughness ?? 0.0,
+    ior:                phys.ior                ?? 1.5,
+    diffuseMap:   slot(std.map,          'diffuse'),
+    roughnessMap: slot(std.roughnessMap, 'roughness'),
+    metallicMap:  slot(std.metalnessMap, 'metallic'),
+    normalMap:    slot(std.normalMap,    'normal'),
+    aoMap:        slot(std.aoMap,        'ao'),
+    emissiveMap:  slot(std.emissiveMap,  'emissive'),
+  }
+
+  return { data, textures }
 }
 
 export function serializeUSDA(
