@@ -209,12 +209,199 @@ export function extractMaterialData(
   return { data, textures }
 }
 
+function serializeMaterial(data: MaterialData, matName: string, matPath: string, pad: string): string {
+  const c3 = ([r, g, b]: [number, number, number]) => `(${r}, ${g}, ${b})`
+  const texNode = (name: string, file: string, output: string) =>
+    [`${pad}    def Shader "${name}" {`,
+     `${pad}        uniform token info:id = "UsdUVTexture"`,
+     `${pad}        asset inputs:file = @${file}@`,
+     `${pad}        token inputs:wrapS = "repeat"`,
+     `${pad}        token inputs:wrapT = "repeat"`,
+     `${pad}        float2 inputs:st.connect = <${matPath}/UVReader.outputs:result>`,
+     `${pad}        ${output}`,
+     `${pad}    }`,
+    ].join('\n')
+
+  const shaderLines = [
+    `${pad}    def Shader "Shader" {`,
+    `${pad}        uniform token info:id = "UsdPreviewSurface"`,
+    data.diffuseMap
+      ? `${pad}        color3f inputs:diffuseColor.connect = <${matPath}/DiffuseTex.outputs:rgb>`
+      : `${pad}        color3f inputs:diffuseColor = ${c3(data.diffuseColor)}`,
+    data.roughnessMap
+      ? `${pad}        float inputs:roughness.connect = <${matPath}/RoughnessTex.outputs:r>`
+      : `${pad}        float inputs:roughness = ${data.roughness}`,
+    data.metallicMap
+      ? `${pad}        float inputs:metallic.connect = <${matPath}/MetallicTex.outputs:r>`
+      : `${pad}        float inputs:metallic = ${data.metallic}`,
+    data.normalMap
+      ? `${pad}        normal3f inputs:normal.connect = <${matPath}/NormalTex.outputs:rgb>`
+      : '',
+    data.aoMap
+      ? `${pad}        float inputs:occlusion.connect = <${matPath}/AOTex.outputs:r>`
+      : '',
+    data.emissiveMap
+      ? `${pad}        color3f inputs:emissiveColor.connect = <${matPath}/EmissiveTex.outputs:rgb>`
+      : `${pad}        color3f inputs:emissiveColor = ${c3(data.emissiveColor)}`,
+    `${pad}        float inputs:clearcoat = ${data.clearcoat}`,
+    `${pad}        float inputs:clearcoatRoughness = ${data.clearcoatRoughness}`,
+    `${pad}        float inputs:ior = ${data.ior}`,
+    `${pad}        float inputs:opacity = ${data.opacity}`,
+    `${pad}        token outputs:surface`,
+    `${pad}    }`,
+  ].filter(Boolean)
+
+  const texNodes: string[] = []
+  if (data.diffuseMap)   texNodes.push(texNode('DiffuseTex',   data.diffuseMap,   'float3 outputs:rgb'))
+  if (data.roughnessMap) texNodes.push(texNode('RoughnessTex', data.roughnessMap, 'float outputs:r'))
+  if (data.metallicMap)  texNodes.push(texNode('MetallicTex',  data.metallicMap,  'float outputs:r'))
+  if (data.normalMap)    texNodes.push(texNode('NormalTex',    data.normalMap,    'float3 outputs:rgb'))
+  if (data.aoMap)        texNodes.push(texNode('AOTex',        data.aoMap,        'float outputs:r'))
+  if (data.emissiveMap)  texNodes.push(texNode('EmissiveTex',  data.emissiveMap,  'float3 outputs:rgb'))
+
+  return [
+    `${pad}def Material "${matName}" {`,
+    `${pad}    token outputs:surface.connect = <${matPath}/Shader.outputs:surface>`,
+    `${pad}    def Shader "UVReader" {`,
+    `${pad}        uniform token info:id = "UsdPrimvarReader_float2"`,
+    `${pad}        token inputs:varname = "st"`,
+    `${pad}        float2 outputs:result`,
+    `${pad}    }`,
+    ...shaderLines,
+    ...texNodes,
+    `${pad}}`,
+  ].join('\n')
+}
+
 export function serializeUSDA(
-  _skelComp: ExportComponent,
-  _meshComps: ExportComponent[],
-  _jointPaths: string[],
+  skelComp: ExportComponent,
+  meshComps: ExportComponent[],
+  jointPaths: string[],
 ): { usda: string; textures: TextureEntry[] } {
-  throw new Error('not implemented')
+  const skMesh   = skelComp.mesh as THREE.SkinnedMesh
+  const skeleton = skMesh.skeleton
+  skeleton.bones.forEach(b => b.updateMatrixWorld(true))
+
+  // ── Pre-compute flat material list (one entry per slot, null included for index stability) ──
+  type MatEntry = { matName: string; data: MaterialData } | null
+  const matEntries: MatEntry[] = []
+  const allTextures: TextureEntry[] = []
+
+  for (const comp of meshComps) {
+    const mats = Array.isArray(comp.mesh.material) ? comp.mesh.material : [comp.mesh.material]
+    for (const mat of mats) {
+      if (!mat) { matEntries.push(null); continue }
+      const idx = matEntries.length
+      const matName = `Mat_${idx}`
+      const { data, textures } = extractMaterialData(mat, idx)
+      allTextures.push(...textures)
+      matEntries.push({ matName, data })
+    }
+  }
+
+  // ── Header ────────────────────────────────────────────────────────────────
+  const lines: string[] = [
+    '#usda 1.0',
+    '(',
+    '    defaultPrim = "Root"',
+    '    upAxis = "Y"',
+    '    metersPerUnit = 1',
+    ')',
+    '',
+    'def SkelRoot "Root" {',
+    '',
+  ]
+
+  // ── Skeleton prim ─────────────────────────────────────────────────────────
+  const jointsStr = jointPaths.map(p => `"${p}"`).join(', ')
+  const bindStr   = skeleton.bones.map(b => formatMatrix4d(b.matrixWorld)).join(',\n        ')
+  const restStr   = skeleton.bones.map(b => formatMatrix4d(b.matrix)).join(',\n        ')
+
+  lines.push(
+    '    def Skeleton "Armature" {',
+    `        uniform token[] joints = [${jointsStr}]`,
+    '        uniform matrix4d[] bindTransforms = [',
+    `        ${bindStr}`,
+    '        ]',
+    '        uniform matrix4d[] restTransforms = [',
+    `        ${restStr}`,
+    '        ]',
+    '    }',
+    '',
+  )
+
+  // ── Mesh prims ────────────────────────────────────────────────────────────
+  let matOffset = 0
+  meshComps.forEach((comp, meshIdx) => {
+    const gd  = extractGeometry(comp.mesh)
+    const mats = Array.isArray(comp.mesh.material) ? comp.mesh.material : [comp.mesh.material]
+    const meshName       = `Mesh_${meshIdx}`
+    const primaryMatName = `Mat_${matOffset}`
+
+    lines.push(
+      `    def Mesh "${meshName}" (`,
+      '        prepend apiSchemas = ["SkelBindingAPI"]',
+      '    ) {',
+      `        point3f[] points = [${Array.from(gd.points).join(', ')}]`,
+    )
+    if (gd.normals) lines.push(`        normal3f[] normals = [${Array.from(gd.normals).join(', ')}]`)
+    if (gd.uvs) {
+      lines.push(
+        `        texCoord2f[] primvars:st = [${Array.from(gd.uvs).join(', ')}] (`,
+        '            interpolation = "vertex"',
+        '        )',
+      )
+    }
+    lines.push(
+      `        int[] faceVertexCounts = [${gd.faceVertexCounts.join(', ')}]`,
+      `        int[] faceVertexIndices = [${gd.faceVertexIndices.join(', ')}]`,
+      '        int[] primvars:skel:jointIndices = [' + Array.from(gd.skinIndices).join(', ') + '] (',
+      '            elementSize = 4',
+      '            interpolation = "vertex"',
+      '        )',
+      '        float[] primvars:skel:jointWeights = [' + Array.from(gd.skinWeights).join(', ') + '] (',
+      '            elementSize = 4',
+      '            interpolation = "vertex"',
+      '        )',
+      '        matrix4d primvars:skel:geomBindTransform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )',
+      '        rel skel:skeleton = </Root/Armature>',
+    )
+
+    if (gd.groups.length > 1) {
+      // Multi-material: write GeomSubsets, one per group
+      for (const g of gd.groups) {
+        const subMat = `Mat_${matOffset + g.materialIndex}`
+        const faceIdxs = Array.from({ length: g.faceCount }, (_, i) => g.faceStart + i).join(', ')
+        lines.push(
+          `        def GeomSubset "subset_${g.materialIndex}" {`,
+          '            uniform token elementType = "face"',
+          '            uniform token familyName = "materialBind"',
+          `            int[] indices = [${faceIdxs}]`,
+          `            rel material:binding = </Root/Materials/${subMat}>`,
+          '        }',
+        )
+      }
+    } else {
+      lines.push(`        rel material:binding = </Root/Materials/${primaryMatName}>`)
+    }
+
+    lines.push('    }', '')
+    matOffset += mats.filter(Boolean).length
+  })
+
+  // ── Materials scope ───────────────────────────────────────────────────────
+  const realMats = matEntries.filter((e): e is { matName: string; data: MaterialData } => e !== null)
+  if (realMats.length > 0) {
+    lines.push('    def Scope "Materials" {')
+    for (const { matName, data } of realMats) {
+      const matPath = `/Root/Materials/${matName}`
+      lines.push(serializeMaterial(data, matName, matPath, '        '))
+    }
+    lines.push('    }')
+  }
+
+  lines.push('}')
+  return { usda: lines.join('\n'), textures: allTextures }
 }
 
 export function packUSDZ(usda: string, textures: TextureEntry[]): ArrayBuffer {
