@@ -1060,7 +1060,7 @@ export async function exportAvatar(
 
   if (format === 'usdz') {
     try {
-      const { blob, filename } = await exportAvatarUSD(formatted, avatarName)
+      const { blob, filename } = await exportAvatarUSD(formatted, avatarName, skeletonData)
       return {
         success: true,
         warnings: sharedWarnings,

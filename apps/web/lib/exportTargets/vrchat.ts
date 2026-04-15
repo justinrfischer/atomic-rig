@@ -57,6 +57,7 @@ export const vrchatPCTarget: ExportTarget = {
   patches: buildVRChatPatches(),
   recommendedPose: 'a-pose',
   defaultFormat: 'fbx',
+  supportedFormats: ['glb', 'fbx', 'usdz'],
 }
 
 // ---------------------------------------------------------------------------

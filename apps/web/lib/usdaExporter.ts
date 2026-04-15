@@ -70,12 +70,50 @@ export function buildJointPaths(bones: THREE.Bone[]): string[] {
   return bones.map(bone => {
     const parts: string[] = []
     let cur: THREE.Object3D | null = bone
-    while (cur instanceof THREE.Bone) {
+    // Use isBone property in addition to instanceof so bones loaded from GLTF
+    // scenes (which may not pass instanceof checks across module boundaries)
+    // are handled correctly.
+    while (cur && ((cur as THREE.Bone).isBone === true || cur instanceof THREE.Bone)) {
       parts.unshift(cur.name)
       cur = cur.parent
     }
     return parts.join('/')
   })
+}
+
+/**
+ * Build USD joint paths from skeleton data (parent-relationship map).
+ *
+ * The Mixamo skeleton GLB's SkinnedMesh stores anonymous (empty-named) bones;
+ * the actual named bone nodes live as separate scene-graph objects populating
+ * skeletonData.  Using skeletonData avoids the empty-string joint paths that
+ * result from relying on skeleton.bones.name.
+ *
+ * Paths are in the same order as boneNames so joint indices in
+ * primvars:skel:jointIndices remain valid.
+ */
+export function buildJointPathsFromData(
+  boneNames: string[],
+  bones: Record<string, { parent: string | null }>,
+): string[] {
+  const pathCache = new Map<string, string>()
+
+  function getPath(name: string): string {
+    if (pathCache.has(name)) return pathCache.get(name)!
+    const bone = bones[name]
+    const parentName = bone?.parent ?? null
+    // Stop at the root (no parent, or parent not in bones = armature node)
+    if (!parentName || !bones[parentName]) {
+      pathCache.set(name, name)
+      return name
+    }
+    const parentPath = getPath(parentName)
+    const path = `${parentPath}/${name}`
+    pathCache.set(name, path)
+    return path
+  }
+
+  return boneNames.map(name => getPath(name))
 }
 
 /**
@@ -511,13 +549,22 @@ async function textureToUint8Array(texture: THREE.Texture): Promise<Uint8Array |
 export async function exportAvatarUSD(
   formatted: ExportComponent[],
   avatarName: string,
+  skeletonData?: { boneNames: string[]; bones: Record<string, { parent: string | null }> },
 ): Promise<{ blob: Blob; filename: string }> {
   const skelComp = formatted.find(c => c.id === 'skeleton')
   if (!skelComp) throw new Error('[usdaExporter] No skeleton component found')
 
-  const meshComps  = formatted.filter(c => c.id !== 'skeleton')
-  const skeleton   = (skelComp.mesh as THREE.SkinnedMesh).skeleton
-  const jointPaths = buildJointPaths(skeleton.bones)
+  const meshComps = formatted.filter(c => c.id !== 'skeleton')
+  const skeleton  = (skelComp.mesh as THREE.SkinnedMesh).skeleton
+
+  // Build joint paths from skeletonData when available — the Mixamo GLB's
+  // SkinnedMesh skeleton stores anonymous (empty-named) internal bones;
+  // the actual named nodes are separate scene-graph objects captured in
+  // skeletonData.  Fall back to walking the skeleton bone hierarchy only
+  // if skeletonData was not provided.
+  const jointPaths = skeletonData
+    ? buildJointPathsFromData(skeletonData.boneNames, skeletonData.bones)
+    : buildJointPaths(skeleton.bones)
 
   const { usda, textures } = serializeUSDA(skelComp, meshComps, jointPaths)
 
