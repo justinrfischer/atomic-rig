@@ -167,6 +167,44 @@ describe('extractGeometry', () => {
   it('returns empty groups for single-material mesh', () => {
     expect(extractGeometry(makeStaticMesh()).groups).toEqual([])
   })
+
+  it('filters out degenerate triangles where two vertex indices are identical', () => {
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(
+      new Float32Array([0,0,0, 1,0,0, 0,1,0, 0,0,1]), 3,
+    ))
+    geo.setAttribute('skinIndex',  new THREE.BufferAttribute(new Uint16Array(16), 4))
+    geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array([
+      1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0,
+    ]), 4))
+    // Triangle (0,1,2) is valid; (0,1,1) is degenerate (two identical vertices)
+    geo.setIndex([0, 1, 2,  0, 1, 1])
+    const result = extractGeometry(new THREE.Mesh(geo, new THREE.MeshStandardMaterial()))
+    expect(result.faceVertexCounts).toEqual([3])
+    expect(result.faceVertexIndices).toEqual([0, 1, 2])
+  })
+
+  it('keeps group face counts consistent after degenerate-triangle filtering', () => {
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(
+      new Float32Array([0,0,0, 1,0,0, 0,1,0, 0,0,1]), 3,
+    ))
+    geo.setAttribute('skinIndex',  new THREE.BufferAttribute(new Uint16Array(16), 4))
+    geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array([
+      1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0,
+    ]), 4))
+    // Two groups: group 0 has one valid tri + one degenerate; group 1 has one valid tri
+    geo.setIndex([0, 1, 2,  0, 1, 1,  1, 2, 3])
+    geo.addGroup(0, 6, 0)    // 2 triangles, but 1 is degenerate → faceCount=1 after filter
+    geo.addGroup(6, 3, 1)    // 1 valid triangle
+    const result = extractGeometry(new THREE.Mesh(geo, [
+      new THREE.MeshStandardMaterial(),
+      new THREE.MeshStandardMaterial(),
+    ]))
+    expect(result.groups).toHaveLength(2)
+    expect(result.groups[0].faceCount).toBe(1)
+    expect(result.groups[1].faceCount).toBe(1)
+  })
 })
 
 // ─── extractMaterialData ─────────────────────────────────────────────────────
@@ -344,6 +382,110 @@ describe('serializeUSDA', () => {
     expect(usda).toContain('rel material:binding = </Root/Materials/Mat_1>')
     expect(usda).toContain('def Material "Mat_0"')
     expect(usda).toContain('def Material "Mat_1"')
+  })
+
+  it('uses faceVarying UV interpolation (not vertex)', () => {
+    const bones = makeBoneChain()
+    const skMesh = makeSkinnedMesh(bones)
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position',   new THREE.BufferAttribute(new Float32Array([0,0,0, 1,0,0, 0,1,0]), 3))
+    geo.setAttribute('uv',         new THREE.BufferAttribute(new Float32Array([0,0, 1,0, 0.5,1]), 2))
+    geo.setAttribute('skinIndex',  new THREE.BufferAttribute(new Uint16Array([0,0,0,0, 0,0,0,0, 0,0,0,0]), 4))
+    geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array([1,0,0,0, 1,0,0,0, 1,0,0,0]), 4))
+    geo.setIndex([0, 1, 2])
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial())
+    const { usda } = serializeUSDA(
+      asSkeletonComp(skMesh), [asMeshComp(mesh)], ['Hips', 'Hips/Spine', 'Hips/Spine/Chest'],
+    )
+    expect(usda).toContain('interpolation = "faceVarying"')
+    // The UV primvar must NOT use vertex interpolation — skin weights still use vertex, that's fine
+    expect(usda).not.toMatch(/primvars:st[\s\S]{0,20}interpolation = "vertex"/)
+    expect(usda).toContain('primvars:st:indices')
+  })
+
+  it('primvars:st:indices matches faceVertexIndices', () => {
+    const bones = makeBoneChain()
+    const skMesh = makeSkinnedMesh(bones)
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position',   new THREE.BufferAttribute(new Float32Array([0,0,0, 1,0,0, 0,1,0, 0,0,1]), 3))
+    geo.setAttribute('uv',         new THREE.BufferAttribute(new Float32Array([0,0, 1,0, 0,1, 0.5,0.5]), 2))
+    geo.setAttribute('skinIndex',  new THREE.BufferAttribute(new Uint16Array(16), 4))
+    geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array([1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0]), 4))
+    geo.setIndex([0, 1, 2,  1, 3, 2])
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial())
+    const { usda } = serializeUSDA(
+      asSkeletonComp(skMesh), [asMeshComp(mesh)], ['Hips', 'Hips/Spine', 'Hips/Spine/Chest'],
+    )
+    // indices must list all 6 face-vertices: 0, 1, 2, 1, 3, 2
+    expect(usda).toContain('primvars:st:indices = [0, 1, 2, 1, 3, 2]')
+  })
+
+  it('restTransforms are consistent with bindTransforms (rest-world = bind-world)', () => {
+    // Build a 3-bone chain where the middle bone has a rotation.
+    // After serialization, accumulating restTransforms through the USD joint
+    // hierarchy (child_local × parent_world) must equal bindTransforms for every joint.
+    const hips  = new THREE.Bone(); hips.name = 'Hips'
+    const spine = new THREE.Bone(); spine.name = 'Spine'
+    const chest = new THREE.Bone(); chest.name = 'Chest'
+    hips.add(spine); spine.add(chest)
+    hips.position.set(0, 1.0, 0)
+    spine.position.set(0, 0.12, 0)
+    // Tilt Spine forward so chest world position is NOT a simple Y addition
+    spine.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 8)
+    chest.position.set(0, 0.15, 0)
+    hips.updateMatrixWorld(true)
+
+    const skMesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial())
+    skMesh.bind(new THREE.Skeleton([hips, spine, chest]))
+
+    const { usda } = serializeUSDA(
+      asSkeletonComp(skMesh),
+      [asMeshComp(makeStaticMesh())],
+      ['Hips', 'Hips/Spine', 'Hips/Spine/Chest'],
+    )
+
+    // Parse a USD restTransforms / bindTransforms block into an array of 4×4 matrices.
+    // Each matrix is represented as 4 rows, each row as an array of 4 numbers.
+    function parseMatrices(block: string): number[][][] {
+      // Collect all innermost comma-separated tuples like (a, b, c, d)
+      const rowTuples: number[][] = []
+      for (const m of block.matchAll(/\(([^)(]+)\)/g)) {
+        const vals = m[1].split(',').map(s => parseFloat(s.trim()))
+        if (vals.length === 4) rowTuples.push(vals)
+      }
+      // Group every 4 rows into one matrix
+      const mats: number[][][] = []
+      for (let i = 0; i < rowTuples.length; i += 4) {
+        mats.push(rowTuples.slice(i, i + 4))
+      }
+      return mats
+    }
+
+    function mm4(A: number[][], B: number[][]): number[][] {
+      return Array.from({ length: 4 }, (_, i) =>
+        Array.from({ length: 4 }, (__, j) =>
+          A[i].reduce((s, v, k) => s + v * B[k][j], 0),
+        ),
+      )
+    }
+
+    const bindSection = usda.match(/bindTransforms = \[\s*([\s\S]*?)\s*\]/)![1]
+    const restSection = usda.match(/restTransforms = \[\s*([\s\S]*?)\s*\]/)![1]
+    const bindMats = parseMatrices(bindSection)
+    const restMats = parseMatrices(restSection)
+
+    // USD convention: WorldTransform[child] = LocalTransform[child] × WorldTransform[parent]
+    const rw0 = restMats[0]
+    const rw1 = mm4(restMats[1], rw0)
+    const rw2 = mm4(restMats[2], rw1)
+    const restWorlds = [rw0, rw1, rw2]
+
+    for (let i = 0; i < 3; i++) {
+      // Translation is in row 3, cols 0-2
+      expect(restWorlds[i][3][0]).toBeCloseTo(bindMats[i][3][0], 3)
+      expect(restWorlds[i][3][1]).toBeCloseTo(bindMats[i][3][1], 3)
+      expect(restWorlds[i][3][2]).toBeCloseTo(bindMats[i][3][2], 3)
+    }
   })
 })
 

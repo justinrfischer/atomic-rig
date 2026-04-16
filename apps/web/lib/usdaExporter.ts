@@ -255,26 +255,51 @@ export function extractGeometry(mesh: THREE.Mesh | THREE.SkinnedMesh): GeometryD
 
   const faceVertexIndices: number[] = []
   const faceVertexCounts: number[]  = []
+  const groups: { faceStart: number; faceCount: number; materialIndex: number }[] = []
+
+  const hasMultiMaterial = geo.groups && geo.groups.length > 0
+
   if (geo.index) {
     const idx = geo.index.array
-    for (let i = 0; i < idx.length; i += 3) {
-      faceVertexIndices.push(idx[i], idx[i+1], idx[i+2])
-      faceVertexCounts.push(3)
+    const rawGroups = hasMultiMaterial
+      ? geo.groups
+      : [{ start: 0, count: idx.length, materialIndex: 0 }]
+
+    for (const g of rawGroups) {
+      const faceStart = faceVertexCounts.length
+      let faceCount = 0
+      for (let i = g.start; i < g.start + g.count; i += 3) {
+        const i0 = idx[i], i1 = idx[i + 1], i2 = idx[i + 2]
+        // Skip degenerate triangles — two or more identical vertex indices.
+        // These have zero area and can cause rendering artifacts in some USD viewers.
+        if (i0 === i1 || i1 === i2 || i0 === i2) continue
+        faceVertexIndices.push(i0, i1, i2)
+        faceVertexCounts.push(3)
+        faceCount++
+      }
+      if (hasMultiMaterial && faceCount > 0) {
+        groups.push({ faceStart, faceCount, materialIndex: g.materialIndex ?? 0 })
+      }
     }
   } else {
-    for (let i = 0; i < pos.count; i += 3) {
-      faceVertexIndices.push(i, i+1, i+2)
-      faceVertexCounts.push(3)
+    // Non-indexed geometry — every 3 vertices form a triangle
+    const rawGroups = hasMultiMaterial
+      ? geo.groups
+      : [{ start: 0, count: pos.count, materialIndex: 0 }]
+
+    for (const g of rawGroups) {
+      const faceStart = faceVertexCounts.length
+      let faceCount = 0
+      for (let i = g.start; i < g.start + g.count; i += 3) {
+        faceVertexIndices.push(i, i + 1, i + 2)
+        faceVertexCounts.push(3)
+        faceCount++
+      }
+      if (hasMultiMaterial && faceCount > 0) {
+        groups.push({ faceStart, faceCount, materialIndex: g.materialIndex ?? 0 })
+      }
     }
   }
-
-  const groups = (geo.groups ?? [])
-    .map(g => ({
-      faceStart:     Math.floor(g.start / 3),
-      faceCount:     Math.floor(g.count / 3),
-      materialIndex: g.materialIndex ?? 0,
-    }))
-    .filter(g => g.faceCount > 0)
 
   const rawI = si ? extractAttrInt4(si) : new Uint16Array(pos.count * 4)
   const rawW = sw ? extractAttrFloat4(sw) : (() => { const w = new Float32Array(pos.count * 4); for (let i = 0; i < pos.count; i++) w[i * 4] = 1; return w })()
@@ -469,7 +494,38 @@ export function serializeUSDA(
   // ── Skeleton prim ─────────────────────────────────────────────────────────
   const jointsStr = jointPaths.map(p => `"${p}"`).join(', ')
   const bindStr   = skeleton.bones.map(b => formatMatrix4d(b.matrixWorld)).join(',\n        ')
-  const restStr   = skeleton.bones.map(b => formatMatrix4d(b.matrix)).join(',\n        ')
+
+  // Compute restTransforms LOCAL to the USD joint-path hierarchy parent — NOT
+  // to the THREE.js bone.parent.
+  //
+  // After skeleton patches (skeletonPatcher.ts reparentPreservingWorld), some bones
+  // may have a DIFFERENT THREE.js parent than what the joint paths encode.  Using
+  // bone.matrix (relative to the patched parent) for restTransforms causes rest-world
+  // ≠ bind-world for those joints, so USD viewers deform the mesh away from its bind
+  // pose (Neck and Shoulders appear too high in Y).
+  //
+  // Fix: derive each joint's local rest transform as inv(jp_parent.matrixWorld) × bone.matrixWorld
+  // using the JOINT-PATH parent.  This guarantees rest-world = bind-world for all joints.
+  const boneByName = new Map<string, THREE.Bone>()
+  skeleton.bones.forEach(b => boneByName.set(b.name, b))
+
+  const restStr = skeleton.bones.map((b, bIdx) => {
+    const jpPath  = jointPaths[bIdx]
+    const parts   = jpPath.split('/')
+    if (parts.length <= 1) {
+      // Root joint: local = world
+      return formatMatrix4d(b.matrixWorld)
+    }
+    const jpParentName = parts[parts.length - 2]
+    const jpParent = boneByName.get(jpParentName)
+    if (!jpParent) {
+      return formatMatrix4d(b.matrixWorld)
+    }
+    // local = inv(jp_parent.matrixWorld) × bone.matrixWorld
+    const invParent = new THREE.Matrix4().copy(jpParent.matrixWorld).invert()
+    const localMat  = new THREE.Matrix4().multiplyMatrices(invParent, b.matrixWorld)
+    return formatMatrix4d(localMat)
+  }).join(',\n        ')
 
   lines.push(
     '    def Skeleton "Armature" {',
@@ -500,10 +556,17 @@ export function serializeUSDA(
     )
     if (gd.normals) lines.push(`        normal3f[] normals = [${fmtVec3(gd.normals)}]`)
     if (gd.uvs) {
+      // Use faceVarying interpolation with explicit primvars:st:indices for broadest
+      // USD viewer compatibility. faceVarying is the standard USD convention for UVs;
+      // primvars:st:indices duplicates faceVertexIndices so each face-vertex looks up
+      // the correct UV from the per-vertex array — equivalent to "vertex" interpolation
+      // but handled correctly by all USD renderers including those that ignore seam
+      // vertices in "vertex" mode.
       lines.push(
         `        texCoord2f[] primvars:st = [${fmtVec2UV(gd.uvs)}] (`,
-        '            interpolation = "vertex"',
+        '            interpolation = "faceVarying"',
         '        )',
+        `        int[] primvars:st:indices = [${gd.faceVertexIndices.join(', ')}]`,
       )
     }
     lines.push(

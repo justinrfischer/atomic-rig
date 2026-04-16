@@ -6,7 +6,7 @@
  */
 
 import type { ExportTarget } from './index'
-import { estimateTriangleCount } from '../exportFormatter'
+import { estimateTriangleCount, rigidSkinParentedMeshes } from '../exportFormatter'
 import type { ValidationResult } from '../validators/vrchat'
 
 const genericValidator = (): ValidationResult => ({
@@ -20,7 +20,7 @@ export const genericTarget: ExportTarget = {
   label: 'Generic',
   description: 'Raw GLB export with no platform transforms. Import into Blender, Unity, or any GLTF-compatible tool.',
   platform: 'generic',
-  formatters: [estimateTriangleCount],
+  formatters: [estimateTriangleCount, rigidSkinParentedMeshes],
   validator: genericValidator,
   exportOptions: {
     binary: true,
