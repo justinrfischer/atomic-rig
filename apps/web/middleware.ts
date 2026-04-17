@@ -49,21 +49,23 @@ function getLimiters() {
     token: process.env.UPSTASH_REDIS_REST_TOKEN,
   })
   limiters = {
-    'generate': new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(5,  '1 m'), analytics: true }),
-    'purchase': new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(10, '1 m'), analytics: true }),
-    'browse':   new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, '1 m'), analytics: true }),
-    'share':    new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(10, '1 h'), analytics: true }),
-    'general':  new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(30, '1 m'), analytics: true }),
+    'generate':    new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(5,   '1 m'), analytics: true }),
+    'purchase':    new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(10,  '1 m'), analytics: true }),
+    'browse':      new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60,  '1 m'), analytics: true }),
+    'share':       new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(10,  '1 h'), analytics: true }),
+    'collections': new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(120, '1 m'), analytics: true }),
+    'general':     new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(30,  '1 m'), analytics: true }),
   }
   return limiters
 }
 
 function pickLimiter(pathname: string, l: Record<string, Ratelimit>) {
-  if (pathname.startsWith('/api/generate-3d'))        return { limiter: l['generate'], prefix: 'gen' }
-  if (pathname.startsWith('/api/purchase-credits'))   return { limiter: l['purchase'], prefix: 'pay' }
-  if (pathname.startsWith('/api/marketplace/browse')) return { limiter: l['browse'],   prefix: 'browse' }
-  if (pathname === '/api/share')                      return { limiter: l['share'],    prefix: 'share' }
-  if (pathname.startsWith('/api/'))                   return { limiter: l['general'],  prefix: 'api' }
+  if (pathname.startsWith('/api/generate-3d'))        return { limiter: l['generate'],    prefix: 'gen' }
+  if (pathname.startsWith('/api/purchase-credits'))   return { limiter: l['purchase'],    prefix: 'pay' }
+  if (pathname.startsWith('/api/marketplace/browse')) return { limiter: l['browse'],      prefix: 'browse' }
+  if (pathname === '/api/share')                      return { limiter: l['share'],       prefix: 'share' }
+  if (pathname.startsWith('/api/bit-collections'))    return { limiter: l['collections'], prefix: 'coll' }
+  if (pathname.startsWith('/api/'))                   return { limiter: l['general'],     prefix: 'api' }
   return null
 }
 
