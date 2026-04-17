@@ -127,8 +127,11 @@ export function serializeAvatar(
       remixedFrom: metadata.remixedFrom || null
     },
     savedMaterials: useAvatarStore.getState().savedMaterials,
+    ...(useAvatarStore.getState().appliedCollections?.length
+      ? { appliedCollections: useAvatarStore.getState().appliedCollections }
+      : {}),
   }
-  
+
   return avatar
 }
 
@@ -249,7 +252,14 @@ export function hydrateStore(avatar: Avatar): {
   if (avatar.savedMaterials && avatar.savedMaterials.length > 0) {
     useAvatarStore.setState({ savedMaterials: avatar.savedMaterials })
   }
-  
+
+  // Restore applied collection refs if present
+  if (avatar.appliedCollections && avatar.appliedCollections.length > 0) {
+    useAvatarStore.setState({ appliedCollections: avatar.appliedCollections })
+  } else {
+    useAvatarStore.setState({ appliedCollections: [] })
+  }
+
   return {
     success: true,
     warnings,

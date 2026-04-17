@@ -14,6 +14,10 @@ interface BitCollectionGridProps {
   searchQuery?: string
   /** When true, all cards in this grid are shown with Purchased badge and no edit/delete/sell */
   isPurchased?: boolean
+  /** Set of collection IDs (schema UUIDs) that have an available update */
+  staleCollectionIds?: Set<string>
+  onAcceptUpdate?: (collection: BitCollectionSummary) => void
+  onDismissUpdate?: (collection: BitCollectionSummary) => void
 }
 
 export default function BitCollectionGrid({
@@ -26,6 +30,9 @@ export default function BitCollectionGrid({
   onSell,
   searchQuery = '',
   isPurchased = false,
+  staleCollectionIds,
+  onAcceptUpdate,
+  onDismissUpdate,
 }: BitCollectionGridProps) {
   // Filter by search query 
   const filtered = searchQuery
@@ -70,6 +77,9 @@ export default function BitCollectionGrid({
           onEdit={onEdit}
           onSell={onSell}
           isPurchased={isPurchased}
+          hasUpdate={staleCollectionIds?.has(collection.collectionId)}
+          onAcceptUpdate={onAcceptUpdate}
+          onDismissUpdate={onDismissUpdate}
         />
       ))}
     </div>

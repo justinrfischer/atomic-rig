@@ -7,7 +7,7 @@
 import { create } from 'zustand'
 import { v4 as uuidv4 } from 'uuid'
 import * as THREE from 'three'
-import { type AvatarMetadata, createDefaultMetadata } from './avatarSchema'
+import { type AvatarMetadata, type AppliedCollectionRef, createDefaultMetadata } from './avatarSchema'
 import { type MaterialChannels, type SavedMaterial, defaultChannels } from './materialTypes'
 import { getBone, getBoneObject } from './skeleton'
 import { getBit } from './bitCatalog'
@@ -78,7 +78,7 @@ export type OutlinerViewMode = 'flat' | 'hierarchy'
 /**
  * Scene Object Type - For outliner hierarchy
  */
-export type SceneObjectType = 'scene' | 'avatar' | 'bone' | 'bit'
+export type SceneObjectType = 'scene' | 'avatar' | 'bone' | 'bit' | 'collection'
 
 /**
  * Avatar Store State
@@ -227,13 +227,18 @@ interface AvatarStore {
   duplicateBit: (bitId: string) => void
   
   // Actions - Bit Collections
-  applyBitCollection: (bits: import('./avatarSchema').BitInstanceSchema[], conflictMode: 'add' | 'replace', sourceCollectionId?: string) => string[]
+  applyBitCollection: (bits: import('./avatarSchema').BitInstanceSchema[], conflictMode: 'add' | 'replace', sourceCollectionId?: string, collectionRef?: AppliedCollectionRef) => string[]
+  acceptCollectionUpdate: (collectionId: string, newBits: import('./avatarSchema').BitInstanceSchema[], newRef: AppliedCollectionRef) => string[]
   selectedInstanceIds: Set<string>
   setSelectedInstanceIds: (ids: Set<string>) => void
   toggleInstanceSelection: (instanceId: string) => void
   selectBitsByBoneSubtree: (rootBone: string) => void
   collectionConflictPreference: 'add' | 'replace' | null  // Remembered preference for session
   setCollectionConflictPreference: (pref: 'add' | 'replace' | null) => void
+
+  // Applied Collections — persistent refs for update tracking
+  appliedCollections: AppliedCollectionRef[]
+  setAppliedCollections: (refs: AppliedCollectionRef[]) => void
 
   // ── Saved Materials ───────────────────────────────────────────────────────
   savedMaterials: SavedMaterial[]
@@ -327,6 +332,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   // Initial Bit Collection State
   selectedInstanceIds: new Set<string>(),
   collectionConflictPreference: null,
+  appliedCollections: [],
 
   // Initial Marketplace Context State
   pendingMarketplaceContext: null,
@@ -941,10 +947,15 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   undo: () => {
     const state = get()
     const { history: newHistory, stateToRestore } = undo(state.history)
-    
+
     if (stateToRestore !== null) {
+      // Prune appliedCollections refs whose bits were removed by the undo
+      const activeIds = new Set(stateToRestore.map(b => b.sourceCollectionId).filter(Boolean) as string[])
+      const prunedRefs = (state.appliedCollections ?? []).filter(r => activeIds.has(r.collectionId))
+
       set({
         placedBits: stateToRestore,
+        appliedCollections: prunedRefs,
         history: newHistory,
         isDirty: true
       })
@@ -955,14 +966,19 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       })
     }
   },
-  
+
   redo: () => {
     const state = get()
     const { history: newHistory, stateToRestore } = redo(state.history)
-    
+
     if (stateToRestore !== null) {
+      // Prune appliedCollections refs whose bits are not present in the restored state
+      const activeIds = new Set(stateToRestore.map(b => b.sourceCollectionId).filter(Boolean) as string[])
+      const prunedRefs = (state.appliedCollections ?? []).filter(r => activeIds.has(r.collectionId))
+
       set({
         placedBits: stateToRestore,
+        appliedCollections: prunedRefs,
         history: newHistory,
         isDirty: true
       })
@@ -1222,13 +1238,13 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
    * Records one undo entry for the entire collection.
    * Returns array of new instance IDs.
    */
-  applyBitCollection: (bits: import('./avatarSchema').BitInstanceSchema[], conflictMode: 'add' | 'replace', sourceCollectionId?: string): string[] => {
+  applyBitCollection: (bits: import('./avatarSchema').BitInstanceSchema[], conflictMode: 'add' | 'replace', sourceCollectionId?: string, collectionRef?: AppliedCollectionRef): string[] => {
     const state = get()
     const beforeState = state.placedBits
-    
+
     // Determine which joints the collection targets
     const targetJoints = new Set(bits.map(b => b.jointId))
-    
+
     let baseState: BitInstance[]
     if (conflictMode === 'replace') {
       // Remove existing bits on target joints
@@ -1237,7 +1253,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       // Keep all existing bits
       baseState = [...beforeState]
     }
-    
+
     // Create new BitInstance objects for each collection bit
     const newInstanceIds: string[] = []
     const newBits: BitInstance[] = bits.map(bit => {
@@ -1257,11 +1273,17 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         isDirty: false  // Transforms are pre-calculated from the collection
       }
     })
-    
+
     const afterState = [...baseState, ...newBits]
-    
+
     set((state) => ({
       placedBits: afterState,
+      appliedCollections: collectionRef
+        ? [
+            ...(state.appliedCollections ?? []).filter(r => r.collectionId !== collectionRef.collectionId),
+            collectionRef,
+          ]
+        : state.appliedCollections,
       isDirty: true,
       history: recordAction(
         state.history,
@@ -1271,8 +1293,64 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         `Apply collection (${bits.length} bits)`
       )
     }))
-    
+
     return newInstanceIds
+  },
+
+  acceptCollectionUpdate: (collectionId: string, newBits: import('./avatarSchema').BitInstanceSchema[], newRef: AppliedCollectionRef): string[] => {
+    const state = get()
+    const beforeState = state.placedBits
+
+    // Remove all bits that came from this collection
+    const withoutOld = beforeState.filter(b => b.sourceCollectionId !== collectionId)
+
+    // Determine target joints from new bits
+    const targetJoints = new Set(newBits.map(b => b.jointId))
+    // Also remove any bits on the same joints (conflict replace)
+    const baseState = withoutOld.filter(b => !targetJoints.has(b.jointId))
+
+    const newInstanceIds: string[] = []
+    const replacementBits: BitInstance[] = newBits.map(bit => {
+      const newId = uuidv4()
+      newInstanceIds.push(newId)
+      return {
+        id: newId,
+        bitId: bit.bitId,
+        jointId: bit.jointId,
+        transform: {
+          position: [...bit.transform.position] as [number, number, number],
+          rotation: [...bit.transform.rotation] as [number, number, number],
+          scale: [...bit.transform.scale] as [number, number, number]
+        },
+        material: { ...bit.material },
+        sourceCollectionId: collectionId,
+        isDirty: false
+      }
+    })
+
+    const afterState = [...baseState, ...replacementBits]
+
+    set((state) => ({
+      placedBits: afterState,
+      appliedCollections: [
+        ...(state.appliedCollections ?? []).filter(r => r.collectionId !== collectionId),
+        newRef,
+      ],
+      isDirty: true,
+      history: recordAction(
+        state.history,
+        'placeBit',
+        beforeState,
+        afterState,
+        `Update collection "${newRef.name}" (${newBits.length} bits)`
+      )
+    }))
+
+    return newInstanceIds
+  },
+
+  setAppliedCollections: (refs: AppliedCollectionRef[]) => {
+    set({ appliedCollections: refs })
   },
   
   setSelectedInstanceIds: (ids: Set<string>) => {

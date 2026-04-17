@@ -17,9 +17,12 @@ import {
   applyCollection,
   deleteCollection,
   checkCollectionConflicts,
-  invalidateCollectionsCache
+  checkCollectionUpdates,
+  invalidateCollectionsCache,
+  type StaleCollectionUpdate,
 } from '@/lib/bitCollectionManager'
 import type { BitCollectionSummary } from '@/lib/bitCollectionSchema'
+import type { AppliedCollectionRef } from '@/lib/avatarSchema'
 
 import { BodyRegion, BODY_REGIONS, attachmentToRegion, matchesRegion } from '@/lib/constants/bodyRegions'
 
@@ -68,11 +71,15 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
     mirror?: 'leftToRight' | 'rightToLeft'
   } | null>(null)
   const [sellCollection, setSellCollection] = useState<BitCollectionSummary | null>(null)
+
+  // Collection update state: set of schema collectionIds with available updates
+  const [staleUpdates, setStaleUpdates] = useState<Map<string, StaleCollectionUpdate>>(new Map())
+  const dismissedUpdateIds = useRef(new Set<string>())
   
   // Uploaded bits (user's custom bits, excluding trial marketplace)
   const uploadedBits = customBits.filter(b => b.source !== 'marketplace')
 
-  const { selectBitForPlacement, selectedBitId, startDraggingBit, stopDraggingBit, selectedInstanceIds, collectionConflictPreference, setCollectionConflictPreference, placedBits } = useAvatarStore()
+  const { selectBitForPlacement, selectedBitId, startDraggingBit, stopDraggingBit, selectedInstanceIds, collectionConflictPreference, setCollectionConflictPreference, placedBits, appliedCollections, acceptCollectionUpdate } = useAvatarStore()
 
   // Cart badge: unpurchased marketplace bits currently on the avatar
   const unpurchasedCount = placedBits.filter(b => b.marketplaceItemId && !b.isPurchased).length
@@ -157,8 +164,21 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
     if (libraryView === 'collections') {
       loadCollections()
       if (isSignedIn) refreshPurchasedCollections()
+
+      // Check for updates to any applied collections
+      if (appliedCollections.length > 0) {
+        checkCollectionUpdates(appliedCollections).then(stale => {
+          const map = new Map<string, StaleCollectionUpdate>()
+          for (const entry of stale) {
+            if (!dismissedUpdateIds.current.has(entry.ref.collectionId)) {
+              map.set(entry.ref.collectionId, entry)
+            }
+          }
+          setStaleUpdates(map)
+        }).catch(() => { /* silent fail */ })
+      }
     }
-  }, [libraryView, loadCollections, isSignedIn, refreshPurchasedCollections])
+  }, [libraryView, loadCollections, isSignedIn, refreshPurchasedCollections, appliedCollections])
 
   // Called by LibraryStore when a trial marketplace bit is ready to be placed
   const handleRegisterTrialBit = useCallback((bit: BitDefinition) => {
@@ -278,6 +298,39 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
     } finally {
       setConflictOverlay(null)
     }
+  }
+
+  const handleAcceptUpdate = async (collection: BitCollectionSummary) => {
+    const update = staleUpdates.get(collection.collectionId)
+    if (!update) return
+    try {
+      const newRef: AppliedCollectionRef = {
+        dbId: update.ref.dbId,
+        collectionId: update.newData.collectionId,
+        name: update.newData.name,
+        snapshotLastModified: update.newData.lastModified,
+        appliedAt: new Date().toISOString(),
+        mirrored: update.ref.mirrored,
+      }
+      acceptCollectionUpdate(update.ref.collectionId, update.newData.bits, newRef)
+      setStaleUpdates(prev => {
+        const next = new Map(prev)
+        next.delete(collection.collectionId)
+        return next
+      })
+      toast.success(`Updated "${collection.name}"`)
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update collection')
+    }
+  }
+
+  const handleDismissUpdate = (collection: BitCollectionSummary) => {
+    dismissedUpdateIds.current.add(collection.collectionId)
+    setStaleUpdates(prev => {
+      const next = new Map(prev)
+      next.delete(collection.collectionId)
+      return next
+    })
   }
 
   const handleDeleteCollection = async (collection: BitCollectionSummary) => {
@@ -672,6 +725,9 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
               onDelete={handleDeleteCollection}
               onSell={isSignedIn ? setSellCollection : undefined}
               searchQuery={searchQuery}
+              staleCollectionIds={staleUpdates.size > 0 ? new Set(staleUpdates.keys()) : undefined}
+              onAcceptUpdate={handleAcceptUpdate}
+              onDismissUpdate={handleDismissUpdate}
             />
           </div>
 

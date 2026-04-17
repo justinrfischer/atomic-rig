@@ -9,7 +9,7 @@
  */
 
 import { v4 as uuidv4 } from 'uuid'
-import { type BitInstanceSchema } from './avatarSchema'
+import { type BitInstanceSchema, type AppliedCollectionRef } from './avatarSchema'
 import { type BitInstance, useAvatarStore } from './avatarStore'
 import {
   type BitCollectionSchema,
@@ -70,22 +70,53 @@ export async function fetchCollection(id: string): Promise<BitCollectionSchema> 
   }
 
   const { collection } = await response.json()
-  
+
   if (!collection) {
     throw new Error('Collection not found in response')
   }
-  
+
   if (!collection.data) {
     console.error('Collection missing data field:', collection)
     throw new Error('Collection data is missing')
   }
-  
+
   if (!collection.data.bits) {
     console.error('Collection data missing bits:', collection.data)
     throw new Error('Collection data missing bits array')
   }
-  
+
   return collection.data as BitCollectionSchema
+}
+
+/**
+ * BitCollectionSchema plus DB-level metadata needed for update tracking
+ */
+export interface CollectionWithMeta extends BitCollectionSchema {
+  _dbId: string      // bit_collections.id (DB row UUID)
+  _updatedAt: string // DB updated_at (ISO 8601)
+}
+
+/**
+ * Fetch full collection data including DB row metadata (id, updated_at).
+ * Use this instead of fetchCollection when you need to build an AppliedCollectionRef.
+ */
+export async function fetchCollectionWithMeta(id: string): Promise<CollectionWithMeta> {
+  const response = await fetch(`/api/bit-collections/${id}`)
+  if (!response.ok) {
+    throw new Error(`Failed to fetch collection: ${response.statusText}`)
+  }
+
+  const { collection } = await response.json()
+
+  if (!collection?.data?.bits) {
+    throw new Error('Collection data missing bits array')
+  }
+
+  return {
+    ...(collection.data as BitCollectionSchema),
+    _dbId: collection.id as string,
+    _updatedAt: (collection.updated_at ?? collection.data.lastModified) as string,
+  }
 }
 
 /**
@@ -194,7 +225,7 @@ export async function saveSelectionAsCollection(
 }
 /**
  * Apply a collection to the current avatar
- * 
+ *
  * @param collectionId - Database row ID of the collection
  * @param conflictMode - How to handle bits already on target joints
  * @param mirror - If set, mirror the collection before applying
@@ -205,38 +236,55 @@ export async function applyCollection(
   conflictMode: 'add' | 'replace' = 'add',
   mirror?: MirrorDirection
 ): Promise<string[]> {
-  // Fetch full collection data
-  const collectionData = await fetchCollection(collectionId)
+  const collectionData = await fetchCollectionWithMeta(collectionId)
 
   let bitsToApply = collectionData.bits
-
-  // Mirror if requested
   if (mirror) {
     bitsToApply = bitsToApply.map(bit => mirrorBitData(bit, mirror))
   }
 
-  // Delegate to store for batch placement
+  const ref: AppliedCollectionRef = {
+    dbId: collectionId,
+    collectionId: collectionData.collectionId,
+    name: collectionData.name,
+    snapshotLastModified: collectionData.lastModified,
+    appliedAt: new Date().toISOString(),
+    mirrored: mirror !== undefined,
+  }
+
   const store = useAvatarStore.getState()
-  return store.applyBitCollection(bitsToApply, conflictMode, collectionData.collectionId)
+  return store.applyBitCollection(bitsToApply, conflictMode, collectionData.collectionId, ref)
 }
 
 /**
- * Apply collection data directly (without fetching from API)
- * Used when collection data is already available (e.g., from context menu)
+ * Apply collection data directly (without fetching from API).
+ * Pass dbId when available (e.g., from BitCollectionSummary) so the
+ * applied collection ref can be used for update detection later.
  */
 export function applyCollectionData(
   collectionData: BitCollectionSchema,
   conflictMode: 'add' | 'replace' = 'add',
-  mirror?: MirrorDirection
+  mirror?: MirrorDirection,
+  dbId?: string
 ): string[] {
   let bitsToApply = collectionData.bits
-
   if (mirror) {
     bitsToApply = bitsToApply.map(bit => mirrorBitData(bit, mirror))
   }
 
+  const ref: AppliedCollectionRef | undefined = dbId
+    ? {
+        dbId,
+        collectionId: collectionData.collectionId,
+        name: collectionData.name,
+        snapshotLastModified: collectionData.lastModified,
+        appliedAt: new Date().toISOString(),
+        mirrored: mirror !== undefined,
+      }
+    : undefined
+
   const store = useAvatarStore.getState()
-  return store.applyBitCollection(bitsToApply, conflictMode, collectionData.collectionId)
+  return store.applyBitCollection(bitsToApply, conflictMode, collectionData.collectionId, ref)
 }
 
 /**
@@ -289,6 +337,40 @@ export function getBitsOnSubtree(rootBone: string): BitInstance[] {
   const store = useAvatarStore.getState()
   const subtreeBones = new Set(getBoneSubtree(rootBone))
   return store.placedBits.filter(bit => subtreeBones.has(bit.jointId))
+}
+
+/**
+ * A stale collection: the server version is newer than what is stored in the avatar.
+ */
+export interface StaleCollectionUpdate {
+  ref: AppliedCollectionRef
+  newData: CollectionWithMeta
+}
+
+/**
+ * Check whether any applied collections have been updated on the server.
+ * Returns entries where the server lastModified is newer than the avatar's snapshot.
+ * Silently skips collections that are deleted or inaccessible.
+ */
+export async function checkCollectionUpdates(
+  appliedCollections: AppliedCollectionRef[]
+): Promise<StaleCollectionUpdate[]> {
+  if (!appliedCollections.length) return []
+
+  const results: StaleCollectionUpdate[] = []
+  await Promise.all(
+    appliedCollections.map(async (ref) => {
+      try {
+        const data = await fetchCollectionWithMeta(ref.dbId)
+        if (data.lastModified > ref.snapshotLastModified) {
+          results.push({ ref, newData: data })
+        }
+      } catch {
+        // Collection deleted or inaccessible — skip silently
+      }
+    })
+  )
+  return results
 }
 
 /**

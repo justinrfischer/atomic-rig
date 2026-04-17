@@ -39,7 +39,7 @@ export type { MaterialChannels as Material } from './materialTypes'
 
 /**
  * BitInstance - A bit placed on the avatar at a specific joint
- * 
+ *
  * This is the schema format for serialization (matches PRD spec)
  * Note: This differs from the runtime store format in avatarStore.ts
  */
@@ -50,6 +50,21 @@ export interface BitInstanceSchema {
   transform: Transform       // Position, rotation, scale
   material: import('./materialTypes').MaterialChannels  // Full PBR material channels
   sourceCollectionId?: string // ID of the BitCollection this bit came from (if any)
+}
+
+/**
+ * AppliedCollectionRef - Avatar-level record of an applied bit collection
+ *
+ * Stored in Avatar.appliedCollections to enable update detection and accept/decline flow.
+ * Each entry corresponds to one application of a collection (by schema collectionId).
+ */
+export interface AppliedCollectionRef {
+  dbId: string                  // bit_collections.id (DB row UUID) — used to fetch updates
+  collectionId: string          // BitCollectionSchema.collectionId — matches sourceCollectionId on bits
+  name: string                  // Name snapshot at time of application
+  snapshotLastModified: string  // collection.lastModified when applied — baseline for update detection
+  appliedAt: string             // ISO 8601 timestamp of when user applied this collection
+  mirrored?: boolean            // Whether it was applied mirrored
 }
 
 /**
@@ -67,6 +82,7 @@ export interface Avatar {
   bits: BitInstanceSchema[]          // Array of placed bits
   metadata: AvatarMetadata           // Additional avatar information
   savedMaterials?: import('./materialTypes').SavedMaterial[]  // Saved named materials
+  appliedCollections?: AppliedCollectionRef[]  // Collections currently applied to this avatar
 }
 
 /**

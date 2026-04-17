@@ -263,7 +263,8 @@ describe('hydrateStore', () => {
       const loadAvatar = vi.fn()
       return {
         useAvatarStore: {
-          getState: () => ({ loadAvatar, placedBits: [], avatarId: null, currentAvatarName: '' }),
+          getState: () => ({ loadAvatar, placedBits: [], avatarId: null, currentAvatarName: '', appliedCollections: [] }),
+          setState: vi.fn(),
         },
       }
     })
@@ -377,7 +378,8 @@ describe('hydrateStoreAsync', () => {
     }))
     vi.doMock('@/lib/avatarStore', () => ({
       useAvatarStore: {
-        getState: () => ({ loadAvatar: vi.fn(), placedBits: [], avatarId: null, currentAvatarName: '' }),
+        getState: () => ({ loadAvatar: vi.fn(), placedBits: [], avatarId: null, currentAvatarName: '', appliedCollections: [] }),
+        setState: vi.fn(),
       },
     }))
 

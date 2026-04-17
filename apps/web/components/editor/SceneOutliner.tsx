@@ -10,13 +10,13 @@ import SaveCollectionModal from '../bits/SaveCollectionModal'
 import PublishListingModal from '../marketplace/PublishListingModal'
 import { saveSelectionAsCollection, invalidateCollectionsCache } from '@/lib/bitCollectionManager'
 import { toast } from 'sonner'
-import { 
-  ChevronRight, 
-  ChevronDown, 
+import {
+  ChevronRight,
+  ChevronDown,
   ChevronUp,
-  Eye, 
-  EyeOff, 
-  Lock, 
+  Eye,
+  EyeOff,
+  Lock,
   Unlock,
   Search,
   List,
@@ -24,6 +24,7 @@ import {
   Box,
   Bone as BoneIcon,
   User,
+  Layers,
   Trash2,
   Copy,
   Repeat
@@ -292,48 +293,51 @@ function TreeNode({
           type === 'bit' ? 'neon-icon-orange' :
           type === 'bone' ? 'neon-icon-sm' :
           type === 'avatar' ? 'text-emerald-500' :
+          type === 'collection' ? 'text-purple-400' :
           'text-slate-400'
         }`} />
-        
+
         {/* Label */}
         <span className={`flex-1 text-xs font-medium ${
           isHidden ? 'text-slate-300 line-through' : 'text-slate-700'
         }`}>
           {label}
         </span>
-        
-        {/* Actions */}
-        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              toggleObjectVisibility(id)
-            }}
-            className="p-0.5 hover:bg-blue-50 rounded"
-            title={isHidden ? 'Show' : 'Hide'}
-          >
-            {isHidden ? (
-              <EyeOff className="w-3 h-3 text-slate-400" />
-            ) : (
-              <Eye className="w-3 h-3 text-slate-400" />
-            )}
-          </button>
-          
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              toggleObjectLock(id)
-            }}
-            className="p-0.5 hover:bg-blue-50 rounded"
-            title={isLocked ? 'Unlock' : 'Lock'}
-          >
-            {isLocked ? (
-              <Lock className="w-3 h-3 neon-icon-orange" />
-            ) : (
-              <Unlock className="w-3 h-3 text-slate-400" />
-            )}
-          </button>
-        </div>
+
+        {/* Actions — hidden for collection nodes (no single scene object to toggle) */}
+        {type !== 'collection' && (
+          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleObjectVisibility(id)
+              }}
+              className="p-0.5 hover:bg-blue-50 rounded"
+              title={isHidden ? 'Show' : 'Hide'}
+            >
+              {isHidden ? (
+                <EyeOff className="w-3 h-3 text-slate-400" />
+              ) : (
+                <Eye className="w-3 h-3 text-slate-400" />
+              )}
+            </button>
+
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleObjectLock(id)
+              }}
+              className="p-0.5 hover:bg-blue-50 rounded"
+              title={isLocked ? 'Unlock' : 'Lock'}
+            >
+              {isLocked ? (
+                <Lock className="w-3 h-3 neon-icon-orange" />
+              ) : (
+                <Unlock className="w-3 h-3 text-slate-400" />
+              )}
+            </button>
+          </div>
+        )}
       </div>
       
       {/* Children */}
@@ -361,7 +365,8 @@ export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProp
     toggleInstanceSelection,
     toggleRightOutliner,
     placeBit,
-    selectedInstanceIds
+    selectedInstanceIds,
+    appliedCollections,
   } = useAvatarStore()
   
   const [internalSearchQuery, setInternalSearchQuery] = useState('')
@@ -422,6 +427,22 @@ export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProp
     window.addEventListener('revealInOutliner', handleReveal)
     return () => window.removeEventListener('revealInOutliner', handleReveal)
   }, [])
+
+  // Auto-expand any new collection nodes that appear in the flat view
+  useEffect(() => {
+    if (appliedCollections.length === 0) return
+    setExpandedNodes(prev => {
+      const next = new Set(prev)
+      let changed = false
+      for (const ref of appliedCollections) {
+        if (!next.has(ref.collectionId)) {
+          next.add(ref.collectionId)
+          changed = true
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [appliedCollections])
 
   const toggleExpand = (nodeId: string) => {
     setExpandedNodes((prev) => {
@@ -647,62 +668,137 @@ export default function SceneOutliner({ externalSearchQuery }: SceneOutlinerProp
       {/* Tree */}
       <div className="flex-1 overflow-y-auto">
         {(outlinerViewMode === 'flat' || searchQuery) ? (
-          // FLAT VIEW: Scene → Avatar → All Bits
-          <div>
-            <TreeNode
-              id="scene"
-              type="scene"
-              label="Scene"
-              icon={User}
-              isSelected={selectedObjectId === 'scene'}
-              isExpanded={expandedNodes.has('scene')}
-              hasChildren={true}
-            onSelect={(e) => setSelectedObject('scene', 'scene')}
-              onToggleExpand={() => toggleExpand('scene')}
-              onContextMenu={(e) => handleContextMenu(e, 'scene', 'scene')}
-            >
-              <TreeNode
-                id="avatar"
-                type="avatar"
-                label={avatarName}
-                icon={User}
-                isSelected={selectedObjectId === 'avatar'}
-                isExpanded={expandedNodes.has('avatar')}
-                hasChildren={placedBits.length > 0}
-                level={1}
-                onSelect={(e) => setSelectedObject('avatar', 'avatar')}
-                onToggleExpand={() => toggleExpand('avatar')}
-                onContextMenu={(e) => handleContextMenu(e, 'avatar', 'avatar')}
-              >
-                {placedBits
-                  .filter(bit => filterBySearch(getBit(bit.bitId)?.name || bit.bitId))
-                  .map(bit => (
-                    <TreeNode
-                      key={bit.id}
-                      id={bit.id}
-                      type="bit"
-                      label={getBit(bit.bitId)?.name || bit.bitId}
-                      icon={Box}
-                      isSelected={selectedObjectId === bit.id}
-                      isMultiSelected={selectedInstanceIds.has(bit.id)}
-                      isExpanded={false}
-                      hasChildren={false}
-                      level={2}
-                      onSelect={(e) => {
-                        // Ctrl/Cmd+Click for multi-select
-                        if (e.ctrlKey || e.metaKey) {
-                          toggleInstanceSelection(bit.id)
-                        } else {
-                          setSelectedObject(bit.id, 'bit')
-                        }
-                      }}
-                      onToggleExpand={() => {}}
-                      onContextMenu={(e) => handleContextMenu(e, bit.id, 'bit')}
-                    />
-                  ))}
-              </TreeNode>
-            </TreeNode>
-          </div>
+          // FLAT VIEW: Scene → Avatar → Collections → Bits (+ loose bits)
+          (() => {
+            // Partition bits into collection groups and loose (no collection)
+            const bitsByCollection = new Map<string, typeof placedBits>()
+            const looseBits: typeof placedBits = []
+            for (const bit of placedBits) {
+              if (bit.sourceCollectionId) {
+                const arr = bitsByCollection.get(bit.sourceCollectionId) ?? []
+                arr.push(bit)
+                bitsByCollection.set(bit.sourceCollectionId, arr)
+              } else {
+                looseBits.push(bit)
+              }
+            }
+            // Name map: collectionId → display name
+            const collectionNameMap = new Map(appliedCollections.map(r => [r.collectionId, r.name]))
+
+            return (
+              <div>
+                <TreeNode
+                  id="scene"
+                  type="scene"
+                  label="Scene"
+                  icon={User}
+                  isSelected={selectedObjectId === 'scene'}
+                  isExpanded={expandedNodes.has('scene')}
+                  hasChildren={true}
+                  onSelect={() => setSelectedObject('scene', 'scene')}
+                  onToggleExpand={() => toggleExpand('scene')}
+                  onContextMenu={(e) => handleContextMenu(e, 'scene', 'scene')}
+                >
+                  <TreeNode
+                    id="avatar"
+                    type="avatar"
+                    label={avatarName}
+                    icon={User}
+                    isSelected={selectedObjectId === 'avatar'}
+                    isExpanded={expandedNodes.has('avatar')}
+                    hasChildren={placedBits.length > 0}
+                    level={1}
+                    onSelect={() => setSelectedObject('avatar', 'avatar')}
+                    onToggleExpand={() => toggleExpand('avatar')}
+                    onContextMenu={(e) => handleContextMenu(e, 'avatar', 'avatar')}
+                  >
+                    {/* Collection groups */}
+                    {[...bitsByCollection.entries()].map(([collectionId, bits]) => {
+                      const name = collectionNameMap.get(collectionId) ?? 'Collection'
+                      const filteredBits = bits.filter(bit =>
+                        filterBySearch(getBit(bit.bitId)?.name || bit.bitId) ||
+                        (!searchQuery)
+                      )
+                      // Hide collection node when search is active and neither name nor any bit matches
+                      const nameMatchesSearch = !searchQuery || name.toLowerCase().includes(searchQuery.toLowerCase())
+                      const bitMatchesSearch = bits.some(bit => filterBySearch(getBit(bit.bitId)?.name || bit.bitId))
+                      if (searchQuery && !nameMatchesSearch && !bitMatchesSearch) return null
+                      // When collection name matches search, show all its bits; otherwise only matching bits
+                      const visibleBits = (searchQuery && !nameMatchesSearch) ? filteredBits : bits
+
+                      return (
+                        <TreeNode
+                          key={collectionId}
+                          id={collectionId}
+                          type="collection"
+                          label={name}
+                          icon={Layers}
+                          isSelected={selectedObjectId === collectionId}
+                          isExpanded={expandedNodes.has(collectionId)}
+                          hasChildren={visibleBits.length > 0}
+                          level={2}
+                          onSelect={() => setSelectedObject(collectionId, 'collection')}
+                          onToggleExpand={() => toggleExpand(collectionId)}
+                          onContextMenu={(e) => handleContextMenu(e, collectionId, 'collection')}
+                        >
+                          {visibleBits.map(bit => (
+                            <TreeNode
+                              key={bit.id}
+                              id={bit.id}
+                              type="bit"
+                              label={getBit(bit.bitId)?.name || bit.bitId}
+                              icon={Box}
+                              isSelected={selectedObjectId === bit.id}
+                              isMultiSelected={selectedInstanceIds.has(bit.id)}
+                              isExpanded={false}
+                              hasChildren={false}
+                              level={3}
+                              onSelect={(e) => {
+                                if (e.ctrlKey || e.metaKey) {
+                                  toggleInstanceSelection(bit.id)
+                                } else {
+                                  setSelectedObject(bit.id, 'bit')
+                                }
+                              }}
+                              onToggleExpand={() => {}}
+                              onContextMenu={(e) => handleContextMenu(e, bit.id, 'bit')}
+                            />
+                          ))}
+                        </TreeNode>
+                      )
+                    })}
+
+                    {/* Loose bits (not part of any collection) */}
+                    {looseBits
+                      .filter(bit => filterBySearch(getBit(bit.bitId)?.name || bit.bitId))
+                      .map(bit => (
+                        <TreeNode
+                          key={bit.id}
+                          id={bit.id}
+                          type="bit"
+                          label={getBit(bit.bitId)?.name || bit.bitId}
+                          icon={Box}
+                          isSelected={selectedObjectId === bit.id}
+                          isMultiSelected={selectedInstanceIds.has(bit.id)}
+                          isExpanded={false}
+                          hasChildren={false}
+                          level={2}
+                          onSelect={(e) => {
+                            if (e.ctrlKey || e.metaKey) {
+                              toggleInstanceSelection(bit.id)
+                            } else {
+                              setSelectedObject(bit.id, 'bit')
+                            }
+                          }}
+                          onToggleExpand={() => {}}
+                          onContextMenu={(e) => handleContextMenu(e, bit.id, 'bit')}
+                        />
+                      ))}
+                  </TreeNode>
+                </TreeNode>
+              </div>
+            )
+          })()
         ) : (
           // HIERARCHY VIEW: Avatar → Bone Hierarchy → Bits
           <div>

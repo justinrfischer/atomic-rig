@@ -11,6 +11,10 @@ interface BitCollectionCardProps {
   onSell?: (collection: BitCollectionSummary) => void
   /** When true, shows a Purchased badge and hides edit/delete/sell controls */
   isPurchased?: boolean
+  /** When true, shows an "Update available" badge and Accept/Keep buttons */
+  hasUpdate?: boolean
+  onAcceptUpdate?: (collection: BitCollectionSummary) => void
+  onDismissUpdate?: (collection: BitCollectionSummary) => void
 }
 
 /**
@@ -46,6 +50,9 @@ export default function BitCollectionCard({
   onEdit,
   onSell,
   isPurchased = false,
+  hasUpdate = false,
+  onAcceptUpdate,
+  onDismissUpdate,
 }: BitCollectionCardProps) {
   const regionLabel = getBoneRegionLabel(collection.rootBone)
   const canMirror = collection.rootBone.startsWith('Left') || collection.rootBone.startsWith('Right')
@@ -104,6 +111,16 @@ export default function BitCollectionCard({
         <span className="absolute top-1.5 right-1.5 bg-blue-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
           {collection.bitCount}
         </span>
+
+        {/* Update available badge */}
+        {hasUpdate && (
+          <div className="absolute bottom-1.5 left-1.5 z-10 bg-amber-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-1">
+            <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Update
+          </div>
+        )}
       </div>
 
       {/* Info */}
@@ -125,6 +142,25 @@ export default function BitCollectionCard({
 
         {/* Actions */}
         <div className="flex gap-1.5 mt-2">
+          {hasUpdate && onAcceptUpdate && (
+            <button
+              onClick={() => onAcceptUpdate(collection)}
+              className="flex-1 px-2 py-1 text-[11px] bg-amber-500 text-white rounded-full hover:bg-amber-600 transition-colors font-medium"
+              title="Replace your applied bits with the updated collection"
+            >
+              Accept update
+            </button>
+          )}
+          {hasUpdate && onDismissUpdate && (
+            <button
+              onClick={() => onDismissUpdate(collection)}
+              className="px-2 py-1 text-[11px] bg-slate-100 text-slate-500 border border-slate-200 rounded-full hover:bg-slate-200 transition-colors"
+              title="Keep your current version"
+            >
+              Keep
+            </button>
+          )}
+          {!hasUpdate && (
           <button
             onClick={() => onApply(collection)}
             className="flex-1 px-2 py-1 text-[11px] blue-glow-btn rounded-full transition-colors"
@@ -132,7 +168,8 @@ export default function BitCollectionCard({
           >
             Apply
           </button>
-          {canMirror && (
+          )}
+          {!hasUpdate && canMirror && (
             <button
               onClick={() => onMirrorApply(collection)}
               className="px-2 py-1 text-[11px] bg-blue-50 text-blue-600 border border-blue-200 rounded-full hover:bg-blue-100 transition-colors"
@@ -141,7 +178,7 @@ export default function BitCollectionCard({
               ↔
             </button>
           )}
-          {!isPurchased && onSell && (
+          {!hasUpdate && !isPurchased && onSell && (
             <button
               onClick={() => onSell(collection)}
               className="px-2 py-1 text-[11px] bg-emerald-50 text-emerald-600 border border-emerald-200 rounded-full hover:bg-emerald-100 transition-colors"
@@ -150,7 +187,7 @@ export default function BitCollectionCard({
               $
             </button>
           )}
-          {!isPurchased && onDelete && (
+          {!hasUpdate && !isPurchased && onDelete && (
             <button
               onClick={() => onDelete(collection)}
               className="px-2 py-1 text-[11px] bg-red-50 text-red-500 border border-red-100 rounded-full hover:bg-red-100 transition-colors"
