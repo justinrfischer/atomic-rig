@@ -65,7 +65,78 @@ const TOUR_STEPS: TourStep[] = [
   {
     target: null,
     title: "You're Ready to Build! ⚛️",
-    body: 'Go assemble something extraordinary, atom by atom. The "🗺️ Take the Tour" option in the Menu brings this back anytime.',
+    body: 'Go assemble something extraordinary, atom by atom. Open Getting Started → Intro Tour in the Menu to revisit this anytime.',
+  },
+]
+
+export const BITS_TOUR_STEPS: TourStep[] = [
+  {
+    target: null,
+    title: 'Two Ways to Get Bits 🔧',
+    body: "Bits come in two flavors: free starter bits ready to use, and custom bits you upload yourself. This tour covers both.",
+  },
+  {
+    target: 'library-tab',
+    title: 'Open the Library 📚',
+    body: "The Library holds your entire bit catalog. Starter bits are pre-loaded — click any thumbnail to attach it to the skeleton instantly.",
+  },
+  {
+    target: 'upload-bit-btn',
+    title: 'Upload Your Own 3D File ⬆️',
+    body: "Have a GLB, FBX, or OBJ? Hit Upload to bring it in as a custom bit. It appears in My Uploads and works just like any starter bit.",
+  },
+  {
+    target: 'viewport',
+    title: 'It Snaps Right On 🔬',
+    body: "Your bit attaches to the nearest bone. Click it in the viewport to select it and see the transform handles appear.",
+  },
+  {
+    target: 'editor-tab',
+    title: 'Fine-tune in the Editor ⚗️',
+    body: "Select any placed bit and open Editor to adjust position, rotation, scale, and material with precision.",
+  },
+  {
+    target: 'outliner-tab',
+    title: 'Find Any Bit in the Outliner 🧬',
+    body: "Every placed bit is listed here by bone. Useful when parts overlap and are hard to click in the 3D view.",
+  },
+  {
+    target: null,
+    title: "You're Building! ⚛️",
+    body: "Start with starters, upload your own, stack them together. Next up: Getting Started → Working with Collections to save and reuse your builds.",
+  },
+]
+
+export const COLLECTIONS_TOUR_STEPS: TourStep[] = [
+  {
+    target: null,
+    title: 'Organize with Collections 📦',
+    body: "Collections are saved sets of bits — outfits, presets, full loadouts. Apply them to any avatar in seconds.",
+  },
+  {
+    target: 'library-tab',
+    title: 'Start in the Library 📚',
+    body: "The Library is where you access everything. Switch to the Collections tab inside it to get started.",
+  },
+  {
+    target: 'collections-tab',
+    title: 'The Collections Tab 🗂️',
+    body: "Browse starter collections and your own saved ones here. Click any card to apply it to your skeleton.",
+  },
+  {
+    target: 'save-collection-btn',
+    title: 'Save Your Own 💾',
+    body: "Happy with your current outfit? Save it as a collection here. Apply it to future avatars in one click.",
+  },
+  {
+    target: null,
+    title: 'Share on the Marketplace 🏪',
+    body: "Collections can be published so other users discover and apply your creations.",
+  },
+  {
+    target: null,
+    title: 'Collection Master! ⚛️',
+    body: "You're ready to build, save, and share. Open Getting Started → Intro Tour anytime for the full editor overview.",
   },
 ]
 
@@ -84,11 +155,16 @@ const SPOTLIGHT_PAD = 10 // px around the highlighted element
 
 interface OnboardingTourProps {
   onRegisterStart: (fn: () => void) => void
+  steps?: TourStep[]
+  tourId?: string
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export default function OnboardingTour({ onRegisterStart }: OnboardingTourProps) {
+export default function OnboardingTour({ onRegisterStart, steps, tourId = 'intro' }: OnboardingTourProps) {
+  const activeSteps = steps ?? TOUR_STEPS
+  const storageKey = tourId === 'intro' ? 'robomill_tour_complete' : `robomill_tour_complete_${tourId}`
+
   const [step, setStep] = useState<number | null>(null)
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null)
   const popupRef = useRef<HTMLDivElement>(null)
@@ -99,18 +175,20 @@ export default function OnboardingTour({ onRegisterStart }: OnboardingTourProps)
     onRegisterStart(() => setStep(0))
   }, [onRegisterStart])
 
-  // Auto-start if pending flag is set (e.g. after VIP welcome claim)
+  // Auto-start if pending flag is set (e.g. after VIP welcome claim) — intro only
   useEffect(() => {
+    if (tourId !== 'intro') return
     if (typeof window !== 'undefined' && localStorage.getItem('robomill_tour_pending') === '1') {
       localStorage.removeItem('robomill_tour_pending')
       setStep(0)
     }
-  }, [])
+  }, [tourId])
 
   // Auto-start for brand-new users who arrive at the editor via the sign-up flow
   // (bypassing /welcome). Triggers within 24 hours of account creation if the
   // tour hasn't been completed or explicitly queued via robomill_tour_pending.
   useEffect(() => {
+    if (tourId !== 'intro') return
     if (!isLoaded || !user) return
     if (typeof window === 'undefined') return
     if (localStorage.getItem('robomill_tour_complete')) return
@@ -121,7 +199,7 @@ export default function OnboardingTour({ onRegisterStart }: OnboardingTourProps)
     if (createdAt && Date.now() - createdAt.getTime() < NEW_USER_WINDOW_MS) {
       setStep(0)
     }
-  }, [isLoaded, user])
+  }, [isLoaded, user, tourId])
 
   // Measure target element whenever step changes
   useEffect(() => {
@@ -129,7 +207,7 @@ export default function OnboardingTour({ onRegisterStart }: OnboardingTourProps)
       setTargetRect(null)
       return
     }
-    const tourTarget = TOUR_STEPS[step]?.target
+    const tourTarget = activeSteps[step]?.target
     if (!tourTarget) {
       setTargetRect(null)
       return
@@ -143,23 +221,23 @@ export default function OnboardingTour({ onRegisterStart }: OnboardingTourProps)
 
     const rect = el.getBoundingClientRect()
     setTargetRect({ top: rect.top, left: rect.left, width: rect.width, height: rect.height })
-  }, [step])
+  }, [step, activeSteps])
 
   const completeTour = useCallback(() => {
     if (typeof window !== 'undefined') {
-      localStorage.setItem('robomill_tour_complete', '1')
+      localStorage.setItem(storageKey, '1')
     }
     setStep(null)
-  }, [])
+  }, [storageKey])
 
   const next = useCallback(() => {
     if (step === null) return
-    if (step >= TOUR_STEPS.length - 1) {
+    if (step >= activeSteps.length - 1) {
       completeTour()
       return
     }
     setStep(step + 1)
-  }, [step, completeTour])
+  }, [step, activeSteps, completeTour])
 
   const back = useCallback(() => {
     if (step !== null && step > 0) setStep(step - 1)
@@ -167,9 +245,9 @@ export default function OnboardingTour({ onRegisterStart }: OnboardingTourProps)
 
   if (step === null) return null
 
-  const currentStep = TOUR_STEPS[step]
+  const currentStep = activeSteps[step]
   const isFirst = step === 0
-  const isLast = step === TOUR_STEPS.length - 1
+  const isLast = step === activeSteps.length - 1
 
   // ── Spotlight geometry ────────────────────────────────────────────────────
 
@@ -333,7 +411,7 @@ export default function OnboardingTour({ onRegisterStart }: OnboardingTourProps)
 
             {/* Step counter */}
             <span className="text-xs text-slate-600 flex-1 text-center">
-              {step + 1} of {TOUR_STEPS.length}
+              {step + 1} of {activeSteps.length}
             </span>
 
             {/* Back */}
