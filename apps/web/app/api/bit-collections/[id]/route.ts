@@ -43,9 +43,11 @@ export async function GET(
       dataKeys: (collection as any).data ? Object.keys((collection as any).data) : 'no data'
     })
 
-    // Check ownership (phase 2 will add public collection access)
-    if ((collection as any).user_id !== userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+    // Reading a collection is open to any authenticated user — applying bits/collections
+    // to an avatar is always allowed. Purchase and ownership gates apply at save/export time.
+    // Starter collections are also readable without auth (mirrors the public /catalog endpoint).
+    if (!userId && !(collection as any).is_starter) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
     }
 
     return NextResponse.json({ collection })
