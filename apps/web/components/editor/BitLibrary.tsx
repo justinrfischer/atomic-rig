@@ -394,6 +394,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
             )}
           </button>
           <button
+            data-tour="collections-tab"
             onClick={() => { setLibraryView('collections'); onStoreTabChange?.(false) }}
             className={`flex-1 py-2 px-1 rounded-xl text-[10px] transition-all duration-200 ${
               libraryView === 'collections' ? 'tab-active' : 'text-slate-500 hover:text-slate-700'
@@ -406,6 +407,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
         {/* Collections: Save selection button */}
         {libraryView === 'collections' && (
           <button
+            data-tour="save-collection-btn"
             onClick={() => {
               if (!isSignedIn) {
                 toast.error('Sign in required', { description: 'Please sign in to save collections' })
@@ -526,6 +528,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
               <div className="flex items-center justify-between mb-2">
                 <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">My Uploads</p>
                 <button
+                  data-tour="upload-bit-btn"
                   onClick={() => {
                     if (!isSignedIn) {
                       toast.error('Sign in required', { description: 'Please sign in to upload custom bits' })
