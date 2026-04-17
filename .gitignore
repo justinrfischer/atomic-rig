@@ -55,3 +55,4 @@ coverage/
 # Build artifacts
 *.glb.tmp
 *.gltf.tmp
+.worktrees/
