@@ -160,6 +160,11 @@ export interface GLBExportOptions {
    * and attaches them to the result as skeletonDebug.
    */
   debugSkeletonCapture?: boolean
+  /**
+   * When true, suppresses the "no geometry" guard in the FBX exporter.
+   * Use for skeleton-only exports (e.g. the skeleton download guide).
+   */
+  allowSkeletonOnly?: boolean
 }
 
 export interface GLBExportResult {
@@ -1020,7 +1025,7 @@ export async function exportAvatar(
         return rawMat ? extractMaterialTextures(rawMat) : null
       })
 
-      const fbxResult = exportAvatarFBX(formatted, avatarName, perMeshTextures, options.debugSkeletonCapture)
+      const fbxResult = exportAvatarFBX(formatted, avatarName, perMeshTextures, options.debugSkeletonCapture, options.allowSkeletonOnly)
       const blob = fbxResult.blob
 
       let fbxSkeletonDebug: SkeletonDebugCapture | undefined

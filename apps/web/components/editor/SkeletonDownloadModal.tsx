@@ -37,6 +37,7 @@ export default function SkeletonDownloadModal({ isOpen, onClose }: SkeletonDownl
           targetId: 'generic',
           avatarName: 'mixamo_skeleton',
           format,
+          allowSkeletonOnly: true,
         })
         if (result.success && result.blob) {
           downloadGLB(result.blob, result.filename ?? `mixamo_skeleton.${format}`)

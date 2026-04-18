@@ -564,7 +564,8 @@ export function exportAvatarFBX(
   formatted: ExportComponent[],
   avatarName: string,
   perMeshTextures?: (MaterialTextures | null)[],
-  debugSkeletonCapture?: boolean
+  debugSkeletonCapture?: boolean,
+  allowSkeletonOnly?: boolean
 ): FBXExportResult {
   resetIds()
 
@@ -590,9 +591,10 @@ export function exportAvatarFBX(
     return false
   })
 
-  // Guard: refuse to produce a skeleton-only FBX (Unity/Blender would import
-  // an empty armature with no geometry, which is not useful as an avatar).
-  if (meshComps.length === 0) {
+  // Guard: refuse to produce a skeleton-only FBX unless explicitly allowed.
+  // (Unity/Blender would import an empty armature with no geometry, which is
+  // not useful as an avatar — but intentional for skeleton guide downloads.)
+  if (meshComps.length === 0 && !allowSkeletonOnly) {
     throw new Error(
       '[fbxExporter] No bit meshes survived the formatter pipeline — the FBX would contain ' +
       'only the skeleton with no geometry. ' +
