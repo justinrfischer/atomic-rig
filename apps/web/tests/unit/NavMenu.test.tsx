@@ -285,4 +285,78 @@ describe('NavMenu', () => {
       expect(screen.getByTestId('avatar-name-display')).toHaveTextContent('Beta')
     })
   })
+
+  // ── GETTING STARTED accordion ─────────────────────────────────────────────
+
+  describe('Getting Started accordion', () => {
+    it('renders the Getting Started trigger', async () => {
+      const menu = await openMenu(user)
+      expect(within(menu).getByTestId('getting-started-trigger')).toBeInTheDocument()
+    })
+
+    it('sub-items are hidden before the trigger is clicked', async () => {
+      const menu = await openMenu(user)
+      expect(within(menu).queryByTestId('menu-item-download-skeleton')).toBeNull()
+      expect(within(menu).queryByTestId('menu-item-intro-tour')).toBeNull()
+      expect(within(menu).queryByTestId('menu-item-bits-tour')).toBeNull()
+      expect(within(menu).queryByTestId('menu-item-collections-tour')).toBeNull()
+    })
+
+    it('reveals sub-items when Getting Started is clicked', async () => {
+      const menu = await openMenu(user)
+      await user.click(within(menu).getByTestId('getting-started-trigger'))
+      expect(within(menu).getByTestId('menu-item-download-skeleton')).toBeInTheDocument()
+      expect(within(menu).getByTestId('menu-item-intro-tour')).toBeInTheDocument()
+      expect(within(menu).getByTestId('menu-item-bits-tour')).toBeInTheDocument()
+      expect(within(menu).getByTestId('menu-item-collections-tour')).toBeInTheDocument()
+    })
+
+    it('hides sub-items when Getting Started is clicked again', async () => {
+      const menu = await openMenu(user)
+      await user.click(within(menu).getByTestId('getting-started-trigger'))
+      await user.click(within(menu).getByTestId('getting-started-trigger'))
+      expect(within(menu).queryByTestId('menu-item-download-skeleton')).toBeNull()
+    })
+
+    it('calls onDownloadSkeleton and closes the menu', async () => {
+      const onDownloadSkeleton = vi.fn()
+      const menu = await openMenu(user, buildProps({ onDownloadSkeleton }))
+      await user.click(within(menu).getByTestId('getting-started-trigger'))
+      await user.click(within(menu).getByTestId('menu-item-download-skeleton'))
+      expect(onDownloadSkeleton).toHaveBeenCalledOnce()
+      expect(screen.queryByTestId('nav-menu-dropdown')).toBeNull()
+    })
+
+    it('calls startTour and closes the menu when Intro Tour is clicked', async () => {
+      const startTour = vi.fn()
+      const menu = await openMenu(user, buildProps({ startTour }))
+      await user.click(within(menu).getByTestId('getting-started-trigger'))
+      await user.click(within(menu).getByTestId('menu-item-intro-tour'))
+      expect(startTour).toHaveBeenCalledOnce()
+      expect(screen.queryByTestId('nav-menu-dropdown')).toBeNull()
+    })
+
+    it('calls startBitsTour and closes the menu', async () => {
+      const startBitsTour = vi.fn()
+      const menu = await openMenu(user, buildProps({ startBitsTour }))
+      await user.click(within(menu).getByTestId('getting-started-trigger'))
+      await user.click(within(menu).getByTestId('menu-item-bits-tour'))
+      expect(startBitsTour).toHaveBeenCalledOnce()
+      expect(screen.queryByTestId('nav-menu-dropdown')).toBeNull()
+    })
+
+    it('calls startCollectionsTour and closes the menu', async () => {
+      const startCollectionsTour = vi.fn()
+      const menu = await openMenu(user, buildProps({ startCollectionsTour }))
+      await user.click(within(menu).getByTestId('getting-started-trigger'))
+      await user.click(within(menu).getByTestId('menu-item-collections-tour'))
+      expect(startCollectionsTour).toHaveBeenCalledOnce()
+      expect(screen.queryByTestId('nav-menu-dropdown')).toBeNull()
+    })
+
+    it('standalone "Take the Tour" item at the bottom is gone', async () => {
+      const menu = await openMenu(user)
+      expect(within(menu).queryByTestId('menu-item-tour')).toBeNull()
+    })
+  })
 })

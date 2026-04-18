@@ -35,8 +35,11 @@ export interface NavMenuProps {
   // View actions
   onShowShortcuts: () => void
 
-  // Onboarding
+  // Getting Started
+  onDownloadSkeleton?: () => void
   startTour?: () => void
+  startBitsTour?: () => void
+  startCollectionsTour?: () => void
 }
 
 // ─── SVG icon helpers (inline, tree-shaken, no extra dep) ─────────────────────
@@ -91,6 +94,16 @@ const IconHelp = () => (
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
   </svg>
 )
+const IconRocket = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+  </svg>
+)
+const IconSkeleton = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+  </svg>
+)
 
 // ─── Small reusable component for a single menu item button ──────────────────
 
@@ -139,6 +152,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 export default function NavMenu(props: NavMenuProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const [isGettingStartedOpen, setIsGettingStartedOpen] = useState(false)
   const [isEditingName, setIsEditingName] = useState(false)
   const [editedName, setEditedName] = useState(props.avatarName)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -279,6 +293,55 @@ export default function NavMenu(props: NavMenuProps) {
               />
             </div>
           </div>
+
+          {/* ── GETTING STARTED ── */}
+          <div className="px-1 pt-1">
+            <button
+              data-testid="getting-started-trigger"
+              onClick={() => setIsGettingStartedOpen((o) => !o)}
+              className="w-full text-left flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg transition-colors text-slate-700 hover:bg-slate-100 cursor-pointer font-medium"
+            >
+              <span className="w-4 h-4 flex-shrink-0 text-slate-500"><IconRocket /></span>
+              <span className="flex-1">Getting Started</span>
+              <svg
+                className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isGettingStartedOpen ? 'rotate-90' : ''}`}
+                fill="none" stroke="currentColor" viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+
+            {isGettingStartedOpen && (
+              <div className="pl-4">
+                <MenuItem
+                  label="Download Skeleton Guide"
+                  icon={<IconSkeleton />}
+                  onClick={() => { props.onDownloadSkeleton?.(); close() }}
+                  data-testid="menu-item-download-skeleton"
+                />
+                <MenuItem
+                  label="Intro Tour"
+                  icon={<IconDocs />}
+                  onClick={() => { props.startTour?.(); close() }}
+                  data-testid="menu-item-intro-tour"
+                />
+                <MenuItem
+                  label="Adding Your First Bits"
+                  icon={<IconImport />}
+                  onClick={() => { props.startBitsTour?.(); close() }}
+                  data-testid="menu-item-bits-tour"
+                />
+                <MenuItem
+                  label="Working with Collections"
+                  icon={<IconSave />}
+                  onClick={() => { props.startCollectionsTour?.(); close() }}
+                  data-testid="menu-item-collections-tour"
+                />
+              </div>
+            )}
+          </div>
+
+          <MenuSeparator />
 
           {/* ── FILE ── */}
           <SectionLabel>File</SectionLabel>
@@ -434,19 +497,6 @@ export default function NavMenu(props: NavMenuProps) {
             </>
           )}
 
-          {/* Tour */}
-          <div className="border-t border-slate-100 pt-1.5">
-            <MenuItem
-              label="🗺️ Take the Tour"
-              icon={
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" className="w-4 h-4">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-                </svg>
-              }
-              onClick={() => { props.startTour?.(); close() }}
-              data-testid="menu-item-tour"
-            />
-          </div>
         </div>
       )}
     </div>
