@@ -18,6 +18,7 @@ import { syncAvatarToCloud } from '@/lib/cloudSync'
 import { generateAvatarThumbnail } from '@/lib/thumbnailGenerator'
 import dynamic from 'next/dynamic'
 import ExportAvatarModal from '@/components/editor/ExportAvatarModal'
+import SkeletonDownloadModal from '@/components/editor/SkeletonDownloadModal'
 // Lazy-loaded: chunk only downloads on first click of the dev menu item.
 // In production the menu item is hidden so this chunk is never requested.
 const ExportQualityDebug = dynamic(
@@ -34,9 +35,11 @@ interface NavbarProps {
   lastSaveTime?: Date | null
   storageUsage?: number
   startTour?: () => void
+  startBitsTour?: () => void
+  startCollectionsTour?: () => void
 }
 
-export default function Navbar({ isSaving = false, lastSaveTime = null, storageUsage = 0, startTour }: NavbarProps) {
+export default function Navbar({ isSaving = false, lastSaveTime = null, storageUsage = 0, startTour, startBitsTour, startCollectionsTour }: NavbarProps) {
   // Subscribe to Clerk auth state directly so the React Compiler (reactCompiler: true)
   // doesn't memoize away the re-render that happens when Clerk.js finishes loading.
   // Without this, SignedIn/SignedOut/UserButton stay invisible until something else
@@ -68,6 +71,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const [showShortcutsDialog, setShowShortcutsDialog] = useState(false)
   const [showSidebar, setShowSidebar] = useState(false)
   const [showExportModal, setShowExportModal] = useState(false)
+  const [showSkeletonModal, setShowSkeletonModal] = useState(false)
   // Dev-only: persist across HMR remounts so the panel stays open when Next.js
   // recompiles ExportQualityDebug's chunk after the first render.
   const [showExportQualityDebug, _setShowExportQualityDebug] = useState<boolean>(
@@ -384,6 +388,12 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
         onClose={() => setShowExportModal(false)}
       />
 
+      {/* Skeleton Download Modal */}
+      <SkeletonDownloadModal
+        isOpen={showSkeletonModal}
+        onClose={() => setShowSkeletonModal(false)}
+      />
+
       {/* Export Quality Debug overlay — dev only */}
       {showExportQualityDebug && (
         <ExportQualityDebug onClose={() => setShowExportQualityDebug(false)} />
@@ -450,7 +460,10 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           canRedo={canRedo}
           onRename={handleRename}
           onShowShortcuts={() => setShowShortcutsDialog(true)}
+          onDownloadSkeleton={() => setShowSkeletonModal(true)}
           startTour={startTour}
+          startBitsTour={startBitsTour}
+          startCollectionsTour={startCollectionsTour}
         />
 
         {/* ── Quick Load (sidebar toggle) ── */}

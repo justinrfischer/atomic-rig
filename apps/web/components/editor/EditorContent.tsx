@@ -7,7 +7,7 @@ import { useUser } from '@clerk/nextjs'
 import Navbar from '@/components/editor/Navbar'
 import RightPanel from '@/components/editor/RightPanel'
 import AnimationControls from '@/components/editor/AnimationControls'
-import OnboardingTour from '@/components/editor/OnboardingTour'
+import OnboardingTour, { BITS_TOUR_STEPS, COLLECTIONS_TOUR_STEPS } from '@/components/editor/OnboardingTour'
 import Viewport from '@/components/three/Viewport'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import BitUploadModal from '@/components/editor/BitUploadModal'
@@ -26,6 +26,8 @@ export default function EditorContent() {
   const isDirty = useAvatarStore((state) => state.isDirty)
 
   const startTourRef = useRef<(() => void) | null>(null)
+  const startBitsTourRef = useRef<(() => void) | null>(null)
+  const startCollectionsTourRef = useRef<(() => void) | null>(null)
 
   const [isDragging, setIsDragging] = useState(false)
 
@@ -376,7 +378,11 @@ export default function EditorContent() {
       </main>
 
       {/* Floating Navbar (glass pill, top-left) */}
-      <Navbar startTour={() => startTourRef.current?.()} />
+      <Navbar
+        startTour={() => startTourRef.current?.()}
+        startBitsTour={() => startBitsTourRef.current?.()}
+        startCollectionsTour={() => startCollectionsTourRef.current?.()}
+      />
 
       {/* Floating Right Panel (glass panel, right side) */}
       <RightPanel
@@ -393,6 +399,16 @@ export default function EditorContent() {
 
       {/* Onboarding Tour */}
       <OnboardingTour onRegisterStart={(fn) => { startTourRef.current = fn }} />
+      <OnboardingTour
+        tourId="bits"
+        steps={BITS_TOUR_STEPS}
+        onRegisterStart={(fn) => { startBitsTourRef.current = fn }}
+      />
+      <OnboardingTour
+        tourId="collections"
+        steps={COLLECTIONS_TOUR_STEPS}
+        onRegisterStart={(fn) => { startCollectionsTourRef.current = fn }}
+      />
 
       {/* Drop overlay */}
       {isDragging && (
