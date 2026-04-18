@@ -52,6 +52,20 @@ export default function RightPanel({
     return () => window.removeEventListener('openUpgradePanel', handler)
   }, [setShowGeneratePanel])
 
+  // Listen for tourSwitchPanel events dispatched by OnboardingTour
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { tab } = (e as CustomEvent<{ tab?: PanelTab; libraryView?: string }>).detail
+      if (tab) {
+        setActiveTab(tab)
+        setCollapsed(false)
+        setShowGeneratePanel(false)
+      }
+    }
+    window.addEventListener('tourSwitchPanel', handler)
+    return () => window.removeEventListener('tourSwitchPanel', handler)
+  }, [setShowGeneratePanel])
+
   // "f" while mouse is inside the panel: reveal selected bit in outliner
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {

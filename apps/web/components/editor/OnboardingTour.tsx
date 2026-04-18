@@ -140,6 +140,26 @@ export const COLLECTIONS_TOUR_STEPS: TourStep[] = [
   },
 ]
 
+// ── Panel switching map ──────────────────────────────────────────────────────
+// When a tour step targets one of these data-tour values, dispatch a
+// tourSwitchPanel event so the right panel tab and/or library view switch
+// automatically before the spotlight measures the target element.
+
+const PANEL_TAB_FOR_TARGET: Partial<Record<string, 'library' | 'editor' | 'outliner'>> = {
+  'library-tab': 'library',
+  'editor-tab': 'editor',
+  'outliner-tab': 'outliner',
+  'collections-tab': 'library',
+  'upload-bit-btn': 'library',
+  'save-collection-btn': 'library',
+}
+
+const LIBRARY_VIEW_FOR_TARGET: Partial<Record<string, 'my-bits' | 'collections'>> = {
+  'collections-tab': 'collections',
+  'save-collection-btn': 'collections',
+  'upload-bit-btn': 'my-bits',
+}
+
 // ── Spotlight rect type ──────────────────────────────────────────────────────
 
 interface TargetRect {
@@ -201,7 +221,9 @@ export default function OnboardingTour({ onRegisterStart, steps, tourId = 'intro
     }
   }, [isLoaded, user, tourId])
 
-  // Measure target element whenever step changes
+  // Measure target element whenever step changes.
+  // If the step targets a panel tab or library view, dispatch tourSwitchPanel
+  // first and wait 50ms for React to re-render before measuring.
   useEffect(() => {
     if (step === null) {
       setTargetRect(null)
@@ -213,14 +235,27 @@ export default function OnboardingTour({ onRegisterStart, steps, tourId = 'intro
       return
     }
 
-    const el = document.querySelector<HTMLElement>(`[data-tour="${tourTarget}"]`)
-    if (!el) {
-      setTargetRect(null)
-      return
+    const tab = PANEL_TAB_FOR_TARGET[tourTarget]
+    const libraryView = LIBRARY_VIEW_FOR_TARGET[tourTarget]
+    if (tab !== undefined || libraryView !== undefined) {
+      window.dispatchEvent(new CustomEvent('tourSwitchPanel', { detail: { tab, libraryView } }))
     }
 
-    const rect = el.getBoundingClientRect()
-    setTargetRect({ top: rect.top, left: rect.left, width: rect.width, height: rect.height })
+    const measure = () => {
+      const el = document.querySelector<HTMLElement>(`[data-tour="${tourTarget}"]`)
+      if (!el) {
+        setTargetRect(null)
+        return
+      }
+      const rect = el.getBoundingClientRect()
+      setTargetRect({ top: rect.top, left: rect.left, width: rect.width, height: rect.height })
+    }
+
+    if (tab !== undefined || libraryView !== undefined) {
+      const timer = setTimeout(measure, 60)
+      return () => clearTimeout(timer)
+    }
+    measure()
   }, [step, activeSteps])
 
   const completeTour = useCallback(() => {

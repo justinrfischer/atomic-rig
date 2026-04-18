@@ -147,6 +147,16 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
     return () => window.removeEventListener('storage', handleStorage)
   }, [isSignedIn, refreshPurchasedCollections])
   
+  // Listen for tourSwitchPanel events dispatched by OnboardingTour
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { libraryView: view } = (e as CustomEvent<{ libraryView?: LibraryView }>).detail
+      if (view) setLibraryView(view)
+    }
+    window.addEventListener('tourSwitchPanel', handler)
+    return () => window.removeEventListener('tourSwitchPanel', handler)
+  }, [])
+
   // Load collections when switching to collections view
   const loadCollections = useCallback(async () => {
     setCollectionsLoading(true)

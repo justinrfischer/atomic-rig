@@ -162,7 +162,9 @@ export default function Skeleton({
         if (success) {
           const idleAnim = animations.find(a => a.name.toLowerCase().includes('idle'))
           AnimationManager.playAnimation((idleAnim || animations[0]).name)
-          setAnimationInitialized(true)
+          // Wait one rAF so the animation mixer has updated bone transforms
+          // before making the skeleton visible (prevents a single flat-pose frame).
+          requestAnimationFrame(() => setAnimationInitialized(true))
         }
       })
       .catch((error) => {
