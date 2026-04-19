@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { exportAvatar, downloadGLB } from '@/lib/glbExport'
+import { POSE_DEFINITIONS, type PoseId } from '@/lib/skeletonPoser'
 
 interface SkeletonDownloadModalProps {
   isOpen: boolean
@@ -18,6 +19,7 @@ const FORMAT_DESCRIPTIONS: Record<Format, string> = {
 
 export default function SkeletonDownloadModal({ isOpen, onClose }: SkeletonDownloadModalProps) {
   const [format, setFormat] = useState<Format>('glb')
+  const [poseId, setPoseId] = useState<PoseId>('a-pose')
   const [isDownloading, setIsDownloading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -27,23 +29,17 @@ export default function SkeletonDownloadModal({ isOpen, onClose }: SkeletonDownl
     setIsDownloading(true)
     setError(null)
     try {
-      if (format === 'glb') {
-        const res = await fetch('/models/skeleton/mixamo_skel.glb')
-        if (!res.ok) throw new Error('Failed to fetch skeleton file')
-        const blob = await res.blob()
-        downloadGLB(blob, 'mixamo_skeleton.glb')
+      const result = await exportAvatar([], {
+        targetId: 'generic',
+        avatarName: 'mixamo_skeleton',
+        format,
+        poseId,
+        allowSkeletonOnly: true,
+      })
+      if (result.success && result.blob) {
+        downloadGLB(result.blob, result.filename ?? `mixamo_skeleton.${format}`)
       } else {
-        const result = await exportAvatar([], {
-          targetId: 'generic',
-          avatarName: 'mixamo_skeleton',
-          format,
-          allowSkeletonOnly: true,
-        })
-        if (result.success && result.blob) {
-          downloadGLB(result.blob, result.filename ?? `mixamo_skeleton.${format}`)
-        } else {
-          throw new Error(result.errors.map((e) => e.message).join('\n') || 'Export failed')
-        }
+        throw new Error(result.errors.map((e) => e.message).join('\n') || 'Export failed')
       }
       onClose()
     } catch (err) {
@@ -97,6 +93,27 @@ export default function SkeletonDownloadModal({ isOpen, onClose }: SkeletonDownl
                 >
                   <div className="text-xs font-semibold uppercase">{fmt}</div>
                   <p className="mt-0.5 text-[10px] leading-snug text-slate-400">{FORMAT_DESCRIPTIONS[fmt]}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Pose selector */}
+          <div>
+            <label className="block text-sm font-medium text-slate-600 mb-1.5">Bind Pose</label>
+            <div className="flex gap-2">
+              {(Object.values(POSE_DEFINITIONS) as (typeof POSE_DEFINITIONS)[PoseId][]).map((pose) => (
+                <button
+                  key={pose.id}
+                  onClick={() => setPoseId(pose.id)}
+                  className={`flex-1 rounded-xl border px-3 py-2 text-left transition-colors ${
+                    poseId === pose.id
+                      ? 'border-blue-400 bg-blue-50 text-slate-800'
+                      : 'border-blue-100 bg-white/60 text-slate-500 hover:border-blue-300 hover:text-slate-700'
+                  }`}
+                >
+                  <div className="text-xs font-semibold">{pose.label}</div>
+                  <p className="mt-0.5 text-[10px] leading-snug text-slate-400">{pose.description}</p>
                 </button>
               ))}
             </div>
