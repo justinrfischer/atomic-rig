@@ -81,9 +81,14 @@ export const BITS_TOUR_STEPS: TourStep[] = [
     body: "The Library holds your entire bit catalog. Starter bits are pre-loaded — click any thumbnail to attach it to the skeleton instantly.",
   },
   {
-    target: 'upload-bit-btn',
-    title: 'Upload Your Own 3D File ⬆️',
-    body: "Have a GLB, FBX, or OBJ? Hit Upload to bring it in as a custom bit. It appears in My Uploads and works just like any starter bit.",
+    target: 'import-custom-asset-btn',
+    title: 'Import a Custom Asset ⬆️',
+    body: "Have a GLB, FBX, or OBJ? Hit this button to bring it in as a custom bit. Click it now to see the upload window.",
+  },
+  {
+    target: 'bit-upload-modal',
+    title: 'The Upload Window 📂',
+    body: "Drop your 3D file here or click to browse. Give it a name, pick which body region it fits, then hit Upload. It lands in My Uploads and works just like any starter bit.",
   },
   {
     target: 'viewport',
@@ -126,7 +131,7 @@ export const COLLECTIONS_TOUR_STEPS: TourStep[] = [
   {
     target: 'save-collection-btn',
     title: 'Save Your Own 💾',
-    body: "Happy with your current outfit? Save it as a collection here. Apply it to future avatars in one click.",
+    body: "Place the bits you want on the skeleton, select the bits you want in the collection, then hit this Save button — that's it, you have a collection. Apply it to any future avatar in one click.",
   },
   {
     target: null,
@@ -151,6 +156,7 @@ const PANEL_TAB_FOR_TARGET: Partial<Record<string, 'library' | 'editor' | 'outli
   'outliner-tab': 'outliner',
   'collections-tab': 'library',
   'upload-bit-btn': 'library',
+  'import-custom-asset-btn': 'library',
   'save-collection-btn': 'library',
 }
 
@@ -158,6 +164,17 @@ const LIBRARY_VIEW_FOR_TARGET: Partial<Record<string, 'my-bits' | 'collections'>
   'collections-tab': 'collections',
   'save-collection-btn': 'collections',
   'upload-bit-btn': 'my-bits',
+  'import-custom-asset-btn': 'my-bits',
+}
+
+// Custom events dispatched when entering a step, beyond panel/tab switching
+const ACTION_FOR_TARGET: Partial<Record<string, string>> = {
+  'bit-upload-modal': 'tourOpenBitUploadModal',
+}
+
+// Custom events dispatched when leaving a step
+const LEAVE_ACTION_FOR_TARGET: Partial<Record<string, string>> = {
+  'bit-upload-modal': 'tourCloseBitUploadModal',
 }
 
 // ── Spotlight rect type ──────────────────────────────────────────────────────
@@ -237,8 +254,12 @@ export default function OnboardingTour({ onRegisterStart, steps, tourId = 'intro
 
     const tab = PANEL_TAB_FOR_TARGET[tourTarget]
     const libraryView = LIBRARY_VIEW_FOR_TARGET[tourTarget]
+    const actionEvent = ACTION_FOR_TARGET[tourTarget]
     if (tab !== undefined || libraryView !== undefined) {
       window.dispatchEvent(new CustomEvent('tourSwitchPanel', { detail: { tab, libraryView } }))
+    }
+    if (actionEvent) {
+      window.dispatchEvent(new CustomEvent(actionEvent))
     }
 
     const measure = () => {
@@ -251,32 +272,44 @@ export default function OnboardingTour({ onRegisterStart, steps, tourId = 'intro
       setTargetRect({ top: rect.top, left: rect.left, width: rect.width, height: rect.height })
     }
 
-    if (tab !== undefined || libraryView !== undefined) {
+    if (tab !== undefined || libraryView !== undefined || actionEvent !== undefined) {
       const timer = setTimeout(measure, 60)
       return () => clearTimeout(timer)
     }
     measure()
   }, [step, activeSteps])
 
+  const dispatchLeaveAction = useCallback((fromStep: number) => {
+    const leavingTarget = activeSteps[fromStep]?.target
+    if (leavingTarget) {
+      const leaveEvent = LEAVE_ACTION_FOR_TARGET[leavingTarget]
+      if (leaveEvent) window.dispatchEvent(new CustomEvent(leaveEvent))
+    }
+  }, [activeSteps])
+
   const completeTour = useCallback(() => {
+    if (step !== null) dispatchLeaveAction(step)
     if (typeof window !== 'undefined') {
       localStorage.setItem(storageKey, '1')
     }
     setStep(null)
-  }, [storageKey])
+  }, [step, storageKey, dispatchLeaveAction])
 
   const next = useCallback(() => {
     if (step === null) return
+    dispatchLeaveAction(step)
     if (step >= activeSteps.length - 1) {
       completeTour()
       return
     }
     setStep(step + 1)
-  }, [step, activeSteps, completeTour])
+  }, [step, activeSteps, completeTour, dispatchLeaveAction])
 
   const back = useCallback(() => {
-    if (step !== null && step > 0) setStep(step - 1)
-  }, [step])
+    if (step === null || step <= 0) return
+    dispatchLeaveAction(step)
+    setStep(step - 1)
+  }, [step, dispatchLeaveAction])
 
   if (step === null) return null
 
@@ -428,8 +461,19 @@ export default function OnboardingTour({ onRegisterStart, steps, tourId = 'intro
             border: '1px solid rgba(255,255,255,0.1)',
           }}
         >
-          {/* Title */}
-          <h3 className="text-base font-bold text-white mb-2 leading-snug">{currentStep.title}</h3>
+          {/* Title row with X close button */}
+          <div className="flex items-start justify-between gap-2 mb-2">
+            <h3 className="text-base font-bold text-white leading-snug">{currentStep.title}</h3>
+            <button
+              onClick={completeTour}
+              className="flex-shrink-0 text-slate-500 hover:text-slate-200 transition-colors mt-0.5"
+              aria-label="Close tour"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
 
           {/* Body */}
           <p className="text-sm text-slate-300 leading-relaxed">{currentStep.body}</p>

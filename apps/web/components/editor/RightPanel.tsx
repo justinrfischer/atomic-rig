@@ -258,6 +258,7 @@ export default function RightPanel({
         >
           {activeTab === 'library' && !isStoreTab && (
             <button
+              data-tour="import-custom-asset-btn"
               onClick={() => onOpenBitUpload()}
               className="blue-glow-btn w-full py-3.5 rounded-2xl text-[11px] font-bold uppercase tracking-widest text-indigo-deep border border-blue-200/40 flex items-center justify-center gap-2 transition-all"
               style={{ background: 'var(--color-soft-blue-btn)' }}

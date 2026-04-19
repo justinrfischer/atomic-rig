@@ -72,8 +72,8 @@ describe('OnboardingTour', () => {
     expect(localStorage.getItem('robomill_tour_complete_collections')).toBe('1')
   })
 
-  it('BITS_TOUR_STEPS has 7 steps', () => {
-    expect(BITS_TOUR_STEPS).toHaveLength(7)
+  it('BITS_TOUR_STEPS has 8 steps', () => {
+    expect(BITS_TOUR_STEPS).toHaveLength(8)
   })
 
   it('COLLECTIONS_TOUR_STEPS has 6 steps', () => {

@@ -48,6 +48,18 @@ export default function EditorContent() {
 
   useAutoSave()
 
+  // Open/close BitUploadModal when tour steps request it
+  useEffect(() => {
+    const open = () => setShowBitUploadModal(true)
+    const close = () => { setShowBitUploadModal(false); setPendingBitFile(null) }
+    window.addEventListener('tourOpenBitUploadModal', open)
+    window.addEventListener('tourCloseBitUploadModal', close)
+    return () => {
+      window.removeEventListener('tourOpenBitUploadModal', open)
+      window.removeEventListener('tourCloseBitUploadModal', close)
+    }
+  }, [])
+
   // Handle avatarId URL parameter for loading avatars
   useEffect(() => {
     const avatarId = searchParams.get('avatarId') ?? searchParams.get('loadAvatar')

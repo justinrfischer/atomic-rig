@@ -356,7 +356,7 @@ export default function BitUploadModal({
   if (!open) return null
   
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-blue-950/20 backdrop-blur-sm">
+    <div data-tour="bit-upload-modal" className="fixed inset-0 z-50 flex items-center justify-center bg-blue-950/20 backdrop-blur-sm">
       <div className="glass-panel rounded-[2rem] w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4 shadow-xl">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-blue-100/40">
