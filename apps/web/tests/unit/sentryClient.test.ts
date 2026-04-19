@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { fetchSentryIssues } from '@/lib/sentryClient'
 
 const MOCK_RAW = [
@@ -36,6 +36,10 @@ beforeEach(() => {
   )
 })
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe('fetchSentryIssues', () => {
   it('calls the correct Sentry API URL', async () => {
     await fetchSentryIssues('24h', 'test-token', 'myorg', 'my-project')
@@ -49,6 +53,14 @@ describe('fetchSentryIssues', () => {
     await fetchSentryIssues('7d', 'test-token', 'myorg', 'my-project')
     expect(vi.mocked(fetch)).toHaveBeenCalledWith(
       expect.stringContaining('statsPeriod=7d'),
+      expect.anything()
+    )
+  })
+
+  it('encodes org with special characters in the URL', async () => {
+    await fetchSentryIssues('24h', 'test-token', 'my org/name', 'proj')
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      expect.stringContaining('/organizations/my%20org%2Fname/issues/'),
       expect.anything()
     )
   })
