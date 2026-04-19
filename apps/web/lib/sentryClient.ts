@@ -37,7 +37,7 @@ export async function fetchSentryIssues(
   org: string,
   project: string
 ): Promise<SentryData> {
-  const url = `${SENTRY_BASE}/organizations/${org}/issues/?project=${encodeURIComponent(project)}&query=is:unresolved&statsPeriod=${period}&limit=100&sort=date`
+  const url = `${SENTRY_BASE}/organizations/${encodeURIComponent(org)}/issues/?project=${encodeURIComponent(project)}&query=is:unresolved&statsPeriod=${period}&limit=100&sort=date`
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${authToken}` },
     next: { revalidate: 300 },
