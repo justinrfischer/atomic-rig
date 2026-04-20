@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { NextResponse } from 'next/server'
 import { requireAdminAuth } from '@/lib/adminAuth'
 import { fetchSentryIssues } from '@/lib/sentryClient'
 import ErrorsClient from './ErrorsClient'
@@ -8,7 +9,7 @@ export const metadata = { title: 'Error Logs — Atomic Rig Admin' }
 
 export default async function ErrorsPage() {
   const result = await requireAdminAuth()
-  if (result instanceof Response) return redirect('/')
+  if (result instanceof NextResponse) return redirect('/')
 
   const authToken = process.env.SENTRY_AUTH_TOKEN
   const org = process.env.SENTRY_ORG

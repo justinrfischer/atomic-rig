@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { ExternalLink, AlertTriangle, Bug, Info, Zap } from 'lucide-react'
 import type { SentryData, SentryIssue, SentryLevel, SentryPeriod } from '@/lib/sentryClient'
@@ -74,7 +74,7 @@ export default function ErrorsClient({
   const [loading, setLoading] = useState(false)
   const [fetchError, setFetchError] = useState<string | null>(null)
 
-  const changePeriod = useCallback(async (p: SentryPeriod) => {
+  const changePeriod = async (p: SentryPeriod) => {
     if (p === period) return
     setPeriod(p)
     setLoading(true)
@@ -87,11 +87,12 @@ export default function ErrorsClient({
       }
       setData(await res.json())
     } catch (err) {
+      setData(null)
       setFetchError(err instanceof Error ? err.message : 'Failed to load')
     } finally {
       setLoading(false)
     }
-  }, [period])
+  }
 
   const btnBase = 'px-3 py-1 rounded-lg text-sm font-semibold transition-colors'
   const active = 'bg-slate-900 text-white'
@@ -169,10 +170,10 @@ export default function ErrorsClient({
           <>
             {/* Stats row */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-              <StatCard label="Total Events" value={data.stats.total} />
+              <StatCard label="All-Time Events" value={data.stats.total} />
               <StatCard label="Unique Issues" value={data.stats.uniqueIssues} />
               <StatCard label="Users Affected" value={data.stats.totalUsers} />
-              <StatCard label="Fatal Events" value={data.stats.fatal} accent={data.stats.fatal > 0 ? 'text-red-600' : undefined} />
+              <StatCard label="Fatal (all-time)" value={data.stats.fatal} accent={data.stats.fatal > 0 ? 'text-red-600' : undefined} />
             </div>
 
             {/* Level breakdown */}
@@ -245,7 +246,7 @@ export default function ErrorsClient({
                       {/* Stats */}
                       <div className="shrink-0 text-right hidden sm:block">
                         <p className="text-sm font-bold text-slate-900">{issue.count.toLocaleString()}</p>
-                        <p className="text-xs text-slate-400">events</p>
+                        <p className="text-xs text-slate-400">all-time</p>
                       </div>
                       <div className="shrink-0 text-right hidden sm:block">
                         <p className="text-sm font-bold text-slate-900">{issue.userCount}</p>

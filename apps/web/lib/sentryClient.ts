@@ -6,7 +6,7 @@ export interface SentryIssue {
   title: string
   culprit: string
   level: SentryLevel
-  count: number       // total events in queried period
+  count: number       // all-time event count (Sentry count is lifetime, not period-scoped)
   userCount: number
   firstSeen: string   // ISO 8601
   lastSeen: string    // ISO 8601
@@ -14,7 +14,7 @@ export interface SentryIssue {
 }
 
 export interface SentryStats {
-  total: number       // sum of all issue event counts
+  total: number       // sum of all-time event counts across returned issues
   uniqueIssues: number
   totalUsers: number  // sum of userCount across issues
   fatal: number
