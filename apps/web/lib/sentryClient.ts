@@ -31,22 +31,34 @@ export interface SentryData {
 
 const SENTRY_BASE = 'https://sentry.io/api/0'
 
+const PERIOD_HOURS: Record<SentryPeriod, number> = { '24h': 24, '7d': 168, '30d': 720 }
+
 export async function fetchSentryIssues(
   period: SentryPeriod,
   authToken: string,
   org: string,
   project: string
 ): Promise<SentryData> {
-  // Use the project-scoped endpoint — org+project slugs go in the path, avoiding
-  // the numeric-ID requirement of the ?project= query param on the org endpoint.
-  const url = `${SENTRY_BASE}/projects/${encodeURIComponent(org)}/${encodeURIComponent(project)}/issues/?query=is:unresolved&statsPeriod=${period}&limit=100&sort=date`
+  // Use start/end params — universally supported by both org and project endpoints,
+  // avoids the limited statsPeriod enum on the project-scoped endpoint.
+  const end = new Date()
+  const start = new Date(end.getTime() - PERIOD_HOURS[period] * 60 * 60 * 1000)
+  const params = new URLSearchParams({
+    query: 'is:unresolved',
+    start: start.toISOString(),
+    end: end.toISOString(),
+    limit: '100',
+    sort: 'date',
+  })
+  const url = `${SENTRY_BASE}/projects/${encodeURIComponent(org)}/${encodeURIComponent(project)}/issues/?${params}`
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${authToken}` },
     next: { revalidate: 300 },
   })
 
   if (!res.ok) {
-    throw new Error(`Sentry API error: ${res.status} ${res.statusText}`)
+    const body = await res.text().catch(() => '')
+    throw new Error(`Sentry API error: ${res.status} ${res.statusText} — ${body}`)
   }
 
   // Sentry returns an array at the top level

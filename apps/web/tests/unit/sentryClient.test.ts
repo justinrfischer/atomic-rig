@@ -49,12 +49,19 @@ describe('fetchSentryIssues', () => {
     )
   })
 
-  it('includes statsPeriod in the URL', async () => {
+  it('includes start/end params in the URL for the requested period', async () => {
+    const before = Date.now()
     await fetchSentryIssues('7d', 'test-token', 'myorg', 'my-project')
-    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
-      expect.stringContaining('statsPeriod=7d'),
-      expect.anything()
-    )
+    const after = Date.now()
+    const [[url]] = vi.mocked(fetch).mock.calls as [[string, unknown]][]
+    const params = new URL(url).searchParams
+    const start = new Date(params.get('start')!).getTime()
+    const end = new Date(params.get('end')!).getTime()
+    // 7d = 168 hours; allow 5s tolerance for test execution time
+    expect(end - start).toBeGreaterThanOrEqual(168 * 60 * 60 * 1000 - 5000)
+    expect(end - start).toBeLessThanOrEqual(168 * 60 * 60 * 1000 + 5000)
+    expect(end).toBeGreaterThanOrEqual(before)
+    expect(end).toBeLessThanOrEqual(after + 1000)
   })
 
   it('encodes org with special characters in the URL', async () => {
@@ -84,7 +91,7 @@ describe('fetchSentryIssues', () => {
   it('throws on non-200 response', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({ ok: false, status: 403, statusText: 'Forbidden' })
+      vi.fn().mockResolvedValue({ ok: false, status: 403, statusText: 'Forbidden', text: async () => '' })
     )
     await expect(fetchSentryIssues('24h', 'bad-token', 'org', 'proj')).rejects.toThrow(
       'Sentry API error: 403'
