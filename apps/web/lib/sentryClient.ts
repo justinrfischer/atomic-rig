@@ -37,7 +37,9 @@ export async function fetchSentryIssues(
   org: string,
   project: string
 ): Promise<SentryData> {
-  const url = `${SENTRY_BASE}/organizations/${encodeURIComponent(org)}/issues/?project=${encodeURIComponent(project)}&query=is:unresolved&statsPeriod=${period}&limit=100&sort=date`
+  // Use the project-scoped endpoint — org+project slugs go in the path, avoiding
+  // the numeric-ID requirement of the ?project= query param on the org endpoint.
+  const url = `${SENTRY_BASE}/projects/${encodeURIComponent(org)}/${encodeURIComponent(project)}/issues/?query=is:unresolved&statsPeriod=${period}&limit=100&sort=date`
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${authToken}` },
     next: { revalidate: 300 },

@@ -17,7 +17,10 @@ export default async function ErrorsPage() {
 
   let initialData: SentryData | null = null
   if (authToken && org && project) {
-    initialData = await fetchSentryIssues('24h', authToken, org, project).catch(() => null)
+    initialData = await fetchSentryIssues('24h', authToken, org, project).catch((err) => {
+      console.error('[admin/errors] Sentry fetch failed:', err)
+      return null
+    })
   }
 
   return <ErrorsClient initialData={initialData} sentryOrg={org ?? null} sentryProject={project ?? null} />

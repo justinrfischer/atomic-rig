@@ -44,7 +44,7 @@ describe('fetchSentryIssues', () => {
   it('calls the correct Sentry API URL', async () => {
     await fetchSentryIssues('24h', 'test-token', 'myorg', 'my-project')
     expect(vi.mocked(fetch)).toHaveBeenCalledWith(
-      expect.stringContaining('/organizations/myorg/issues/'),
+      expect.stringContaining('/projects/myorg/my-project/issues/'),
       expect.objectContaining({ headers: { Authorization: 'Bearer test-token' } })
     )
   })
@@ -60,7 +60,7 @@ describe('fetchSentryIssues', () => {
   it('encodes org with special characters in the URL', async () => {
     await fetchSentryIssues('24h', 'test-token', 'my org/name', 'proj')
     expect(vi.mocked(fetch)).toHaveBeenCalledWith(
-      expect.stringContaining('/organizations/my%20org%2Fname/issues/'),
+      expect.stringContaining('/projects/my%20org%2Fname/'),
       expect.anything()
     )
   })
