@@ -50,6 +50,7 @@ function StatCard({ label, value, accent }: { label: string; value: number; acce
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime()
   const m = Math.floor(diff / 60_000)
+  if (m < 1) return 'just now'
   if (m < 60) return `${m}m ago`
   const h = Math.floor(m / 60)
   if (h < 24) return `${h}h ago`
@@ -58,7 +59,15 @@ function relativeTime(iso: string): string {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function ErrorsClient({ initialData }: { initialData: SentryData | null }) {
+export default function ErrorsClient({
+  initialData,
+  sentryOrg,
+  sentryProject,
+}: {
+  initialData: SentryData | null
+  sentryOrg: string | null
+  sentryProject: string | null
+}) {
   const [data, setData] = useState<SentryData | null>(initialData)
   const [period, setPeriod] = useState<SentryPeriod>('24h')
   const [sortKey, setSortKey] = useState<SortKey>('count')
@@ -66,6 +75,7 @@ export default function ErrorsClient({ initialData }: { initialData: SentryData 
   const [fetchError, setFetchError] = useState<string | null>(null)
 
   const changePeriod = useCallback(async (p: SentryPeriod) => {
+    if (p === period) return
     setPeriod(p)
     setLoading(true)
     setFetchError(null)
@@ -81,7 +91,7 @@ export default function ErrorsClient({ initialData }: { initialData: SentryData 
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [period])
 
   const btnBase = 'px-3 py-1 rounded-lg text-sm font-semibold transition-colors'
   const active = 'bg-slate-900 text-white'
@@ -122,7 +132,11 @@ export default function ErrorsClient({ initialData }: { initialData: SentryData 
           <p className="text-slate-500">
             Sentry issues — {period} window.{' '}
             <a
-              href={`https://robomill.sentry.io/issues/?project=javascript-nextjs&statsPeriod=${period}`}
+              href={
+                sentryOrg && sentryProject
+                  ? `https://${sentryOrg}.sentry.io/issues/?project=${encodeURIComponent(sentryProject)}&statsPeriod=${period}`
+                  : 'https://sentry.io'
+              }
               target="_blank"
               rel="noopener noreferrer"
               className="text-blue-600 hover:underline inline-flex items-center gap-1"

@@ -19,5 +19,5 @@ export default async function ErrorsPage() {
     initialData = await fetchSentryIssues('24h', authToken, org, project).catch(() => null)
   }
 
-  return <ErrorsClient initialData={initialData} />
+  return <ErrorsClient initialData={initialData} sentryOrg={org ?? null} sentryProject={project ?? null} />
 }
