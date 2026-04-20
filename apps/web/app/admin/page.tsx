@@ -14,6 +14,12 @@ const ADMIN_PAGES = [
     description: 'Daily activity: avatars built, collections created, bits uploaded.',
   },
   {
+    href: '/admin/errors',
+    emoji: '🚨',
+    title: 'Error Logs',
+    description: 'Daily Sentry triage — severity stats and issue table for the previous 24 hours.',
+  },
+  {
     href: '/admin/beta-signups',
     emoji: '🧪',
     title: 'Beta Signups',
