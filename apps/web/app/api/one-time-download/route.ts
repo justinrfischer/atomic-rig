@@ -42,29 +42,35 @@ export async function POST(request: NextRequest) {
   const stripe = getStripe()
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
 
-  const session = await stripe.checkout.sessions.create({
-    mode: 'payment',
-    line_items: [
-      {
-        price_data: {
-          currency: 'usd',
-          product_data: {
-            name: 'Atomic Rig — One-Time Download',
-            description: 'Single 2048px GLB export, personal use',
+  let session: Stripe.Checkout.Session
+  try {
+    session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      line_items: [
+        {
+          price_data: {
+            currency: 'usd',
+            product_data: {
+              name: 'Atomic Rig — One-Time Download',
+              description: 'Single 2048px GLB export, personal use',
+            },
+            unit_amount: 500, // $5.00
           },
-          unit_amount: 500, // $5.00
+          quantity: 1,
         },
-        quantity: 1,
+      ],
+      metadata: {
+        type: 'one_time_download',
+        userId,
+        avatarId,
       },
-    ],
-    metadata: {
-      type: 'one_time_download',
-      userId,
-      avatarId,
-    },
-    success_url: `${appUrl}/editor?avatarId=${avatarId}&otd_session={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${appUrl}/editor?avatarId=${avatarId}`,
-  })
+      success_url: `${appUrl}/editor?avatarId=${avatarId}&otd_session={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${appUrl}/editor?avatarId=${avatarId}`,
+    })
+  } catch (err) {
+    console.error('[one-time-download POST] Stripe error:', err)
+    return NextResponse.json({ success: false, error: 'Failed to create checkout session' }, { status: 500 })
+  }
 
   return NextResponse.json({ success: true, checkoutUrl: session.url })
 }
