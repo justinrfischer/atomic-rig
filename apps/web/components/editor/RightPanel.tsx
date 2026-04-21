@@ -10,6 +10,7 @@ import {
   Search,
   X,
   Crown,
+  Bot,
 } from 'lucide-react'
 import { useState as useLibraryViewState } from 'react'
 import BitLibrary from '@/components/editor/BitLibrary'
@@ -17,9 +18,12 @@ import SceneOutliner from '@/components/editor/SceneOutliner'
 import PropertiesPanelNew from '@/components/editor/PropertiesPanelNew'
 import ImageTo3DPanel from '@/components/editor/ImageTo3DPanel'
 import UpgradePanel from '@/components/editor/UpgradePanel'
+import { AvatarAssistantPanel } from '@/components/editor/AvatarAssistantPanel'
 import { useAvatarStore } from '@/lib/avatarStore'
+import { getBit } from '@/lib/bitCatalog'
+import type { AssistantAction } from '@/lib/ai/types'
 
-type PanelTab = 'library' | 'editor' | 'outliner' | 'upgrade'
+type PanelTab = 'library' | 'editor' | 'outliner' | 'upgrade' | 'assistant'
 
 interface RightPanelProps {
   showGeneratePanel: boolean
@@ -86,10 +90,11 @@ export default function RightPanel({
   }, [setShowGeneratePanel])
 
   const tabs: { id: PanelTab; label: string; Icon: typeof LayoutGrid }[] = [
-    { id: 'library',  label: 'Library',  Icon: LayoutGrid },
-    { id: 'editor',   label: 'Editor',   Icon: SlidersHorizontal },
-    { id: 'outliner', label: 'Outliner', Icon: Network },
-    { id: 'upgrade',  label: 'Upgrade',  Icon: Crown },
+    { id: 'library',   label: 'Library',    Icon: LayoutGrid },
+    { id: 'editor',    label: 'Editor',     Icon: SlidersHorizontal },
+    { id: 'outliner',  label: 'Outliner',   Icon: Network },
+    { id: 'assistant', label: 'Assistant',  Icon: Bot },
+    { id: 'upgrade',   label: 'Upgrade',    Icon: Crown },
   ]
 
   /* ── Collapsed icon rail ── */
@@ -245,6 +250,36 @@ export default function RightPanel({
           <PropertiesPanelNew />
         ) : activeTab === 'upgrade' ? (
           <UpgradePanel />
+        ) : activeTab === 'assistant' ? (
+          <div className="flex-1 overflow-y-auto min-h-0">
+            <AvatarAssistantPanel
+              currentAvatarBits={placedBits.map((b) => ({
+                instanceId: b.id,
+                bitId: b.bitId,
+                bitName: getBit(b.bitId)?.name ?? b.bitId,
+                boneName: b.jointId,
+                material: typeof (b.material as any) === 'string' ? (b.material as any) : undefined,
+              }))}
+              onResult={(result) => {
+                const store = useAvatarStore.getState()
+                for (const action of result.actions as AssistantAction[]) {
+                  if (action.action === 'add_bit') {
+                    store.placeBit(action.bitId, action.boneName)
+                    if (action.material) {
+                      const newId = useAvatarStore.getState().selectedInstanceId
+                      if (newId) store.updateBitMaterial(newId, action.material)
+                    }
+                  } else if (action.action === 'change_material') {
+                    store.updateBitMaterial(action.instanceId, action.material)
+                  } else if (action.action === 'remove_bit') {
+                    store.removeBit(action.instanceId)
+                  } else if (action.action === 'clear_avatar') {
+                    store.clearAvatar()
+                  }
+                }
+              }}
+            />
+          </div>
         ) : (
           <SceneOutliner externalSearchQuery={searchQuery} />
         )}
