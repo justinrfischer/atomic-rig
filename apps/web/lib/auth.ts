@@ -50,7 +50,7 @@ export function getSessionTier(
  * Returns true if the user identified by `sessionClaims` has at least the
  * required tier level.
  *
- * Tier order: dev >= pro >= free
+ * Tier order: studio >= dev >= pro >= beta >= free
  */
 export function hasRequiredTier(
   sessionClaims: Record<string, unknown> | null | undefined,

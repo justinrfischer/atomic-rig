@@ -85,11 +85,14 @@ export async function searchBitsForPrompt(prompt: string): Promise<BitContext[]>
 }
 
 function rowToBitContext(row: any): BitContext {
+  if (!row?.id || !row?.name) {
+    throw new Error(`Malformed bit row from search_bits_fts: ${JSON.stringify(row)}`)
+  }
   return {
     id: row.id,
     name: row.name,
-    category: row.category,
+    category: row.category ?? '',
     description: row.description ?? '',
-    tags: row.tags ?? [],
+    tags: Array.isArray(row.tags) ? row.tags : [],
   }
 }

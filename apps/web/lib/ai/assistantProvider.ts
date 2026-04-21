@@ -59,7 +59,10 @@ USER REQUEST: ${prompt}`
 
 function parseAssistantResponse(text: string): AssistantResult {
   // Strip markdown code fences if Claude wraps the JSON
-  const cleaned = text.replace(/^```(?:json)?\n?/m, '').replace(/\n?```$/m, '').trim()
+  const cleaned = text
+    .replace(/^```(?:json)?\n?/, '')
+    .replace(/\n?```$/, '')
+    .trim()
   const parsed = JSON.parse(cleaned)
   if (!Array.isArray(parsed.actions) || typeof parsed.explanation !== 'string') {
     throw new Error('Invalid assistant response shape')
@@ -69,11 +72,12 @@ function parseAssistantResponse(text: string): AssistantResult {
 
 export interface AssistantProviderCallOptions {
   request: AssistantRequest
-  relevantBits: BitContext[]
+  /** Only used in build mode; pass [] or omit for bulk_change */
+  relevantBits?: BitContext[]
 }
 
 export async function callAssistant(options: AssistantProviderCallOptions): Promise<AssistantResult> {
-  const { request, relevantBits } = options
+  const { request, relevantBits = [] } = options
   const client = getClient()
 
   const userContent =
