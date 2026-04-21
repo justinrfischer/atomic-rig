@@ -42,6 +42,7 @@ export default function RightPanel({
   const [isStoreTab, setIsStoreTab] = useLibraryViewState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const isMouseInsideRef = useRef(false)
+  const tabsScrollRef = useRef<HTMLDivElement>(null)
 
   const placedBits = useAvatarStore((s) => s.placedBits)
 
@@ -96,6 +97,14 @@ export default function RightPanel({
     { id: 'assistant', label: 'Assistant',  Icon: Bot },
     { id: 'upgrade',   label: 'Upgrade',    Icon: Crown },
   ]
+
+  // Scroll active tab into view when it changes
+  useEffect(() => {
+    const container = tabsScrollRef.current
+    if (!container) return
+    const activeBtn = container.querySelector<HTMLButtonElement>(`[data-tab-id="${activeTab}"]`)
+    activeBtn?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+  }, [activeTab])
 
   /* ── Collapsed icon rail ── */
   if (collapsed) {
@@ -170,46 +179,54 @@ export default function RightPanel({
       {/* ── Tab bar ── */}
       {/* pt-12/sm:pt-14 clears the floating navbar; panel and navbar share the same top-2/top-6 offset */}
       <div className="px-4 sm:px-5 pt-12 sm:pt-14 pb-3 sm:pb-4 flex-shrink-0">
-        <div className="flex items-center gap-1 p-1 rounded-2xl border border-blue-100/60 mb-3 sm:mb-4"
+        <div className="flex items-center gap-1 p-1 rounded-2xl border border-blue-100/60 mb-3 sm:mb-4 overflow-hidden"
              style={{ background: 'rgba(219,234,254,0.6)' }}>
 
-          {tabs.map(({ id, label, Icon }) => {
-            const isActive = activeTab === id && !showGeneratePanel
-            return (
-              <button
-                key={id}
-                data-tour={`${id}-tab`}
-                onClick={() => { setActiveTab(id); setShowGeneratePanel(false) }}
-                className={`flex-1 py-2 px-2 rounded-xl text-[11px] flex items-center justify-center gap-1.5 transition-all duration-200 ${
-                  isActive ? 'tab-active' : 'text-slate-600 hover:text-slate-800'
-                }`}
-              >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'neon-icon-sm' : ''}`} />
-                <span>{label}</span>
-              </button>
-            )
-          })}
-
-          {/* AI tab */}
-          <button
-            data-tour="generate-btn"
-            onClick={() => setShowGeneratePanel(!showGeneratePanel)}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 ${
-              showGeneratePanel ? 'tab-active' : 'text-slate-500 hover:text-slate-700'
-            }`}
-            title="Image to 3D"
+          {/* Scrollable named tabs */}
+          <div
+            ref={tabsScrollRef}
+            className="flex-1 flex items-center gap-1 overflow-x-auto min-w-0"
+            style={{ scrollbarWidth: 'none' }}
           >
-            <Sparkles className={`w-3.5 h-3.5 ${showGeneratePanel ? 'neon-icon-sm' : ''}`} />
-          </button>
+            {tabs.map(({ id, label, Icon }) => {
+              const isActive = activeTab === id && !showGeneratePanel
+              return (
+                <button
+                  key={id}
+                  data-tab-id={id}
+                  data-tour={`${id}-tab`}
+                  onClick={() => { setActiveTab(id); setShowGeneratePanel(false) }}
+                  className={`shrink-0 py-2 px-2.5 rounded-xl text-[11px] flex items-center justify-center gap-1.5 transition-all duration-200 ${
+                    isActive ? 'tab-active' : 'text-slate-600 hover:text-slate-800'
+                  }`}
+                >
+                  <Icon className={`w-3.5 h-3.5 ${isActive ? 'neon-icon-sm' : ''}`} />
+                  <span>{label}</span>
+                </button>
+              )
+            })}
+          </div>
 
-          {/* Collapse button */}
-          <button
-            onClick={() => setCollapsed(true)}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-white/60 transition-colors"
-            title="Collapse panel"
-          >
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
+          {/* Fixed right: AI tab + collapse */}
+          <div className="flex items-center gap-0.5 flex-shrink-0 pl-1 border-l border-blue-200/50">
+            <button
+              data-tour="generate-btn"
+              onClick={() => setShowGeneratePanel(!showGeneratePanel)}
+              className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all duration-200 ${
+                showGeneratePanel ? 'tab-active' : 'text-slate-500 hover:text-slate-700'
+              }`}
+              title="Image to 3D"
+            >
+              <Sparkles className={`w-3.5 h-3.5 ${showGeneratePanel ? 'neon-icon-sm' : ''}`} />
+            </button>
+            <button
+              onClick={() => setCollapsed(true)}
+              className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-white/60 transition-colors"
+              title="Collapse panel"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         {/* Contextual search (Library + Outliner) */}

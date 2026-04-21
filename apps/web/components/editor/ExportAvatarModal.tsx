@@ -58,8 +58,9 @@ const emptyValidation: ValidationState = {
 // ---------------------------------------------------------------------------
 
 export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }: ExportAvatarModalProps) {
-  const { maxExportResolution, atLeast } = useSubscription()
-  const exportEnabled = DEV_EXPORT_OVERRIDE || atLeast('pro')
+  const { maxExportResolution, atLeast, isSignedIn, isLoaded } = useSubscription()
+  // DEV_EXPORT_OVERRIDE bypasses the tier check but NOT the auth check
+  const exportEnabled = isSignedIn && (DEV_EXPORT_OVERRIDE || atLeast('pro'))
 
   const placedBits = useAvatarStore((state) => state.placedBits)
   const avatarName = useAvatarStore((state) => state.avatarName)
@@ -585,22 +586,61 @@ export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }
             </div>
           )}
 
-          {/* Paid gate notice */}
-          {!exportEnabled && (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl px-3 py-3">
-              <p className="text-sm font-medium text-amber-700">PRO Feature</p>
-              <p className="mt-0.5 text-xs text-amber-600">
-                Avatar export requires a paid plan. Upgrade to download your avatar as GLB or FBX — compatible with VRChat, Unity, Blender, and more.
-              </p>
-              <button
-                onClick={() => {
-                  window.dispatchEvent(new CustomEvent('openUpgradePanel'))
-                  onClose()
-                }}
-                className="mt-2.5 w-full py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
-              >
-                Upgrade to Pro →
-              </button>
+          {/* Gate notice — different messaging for signed-out vs free-tier */}
+          {isLoaded && !exportEnabled && (
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl px-3 py-3 space-y-2">
+              {!isSignedIn ? (
+                <>
+                  <p className="text-sm font-medium text-amber-700">Sign in to export</p>
+                  <p className="text-xs text-amber-600">
+                    Create a free account to save your work, or pay $5 for a one-time 2048px export — no subscription needed.
+                  </p>
+                  <div className="flex gap-2 mt-1">
+                    <a
+                      href="/sign-up"
+                      className="flex-1 py-2 rounded-xl text-xs font-semibold text-center bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                    >
+                      Create account →
+                    </a>
+                    {onOneTimeDownload && (
+                      <button
+                        type="button"
+                        onClick={onOneTimeDownload}
+                        className="flex-1 py-2 rounded-xl text-xs font-semibold border border-amber-300 text-amber-700 hover:bg-amber-100 transition-colors"
+                      >
+                        Pay $5 once
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-medium text-amber-700">Export requires Pro</p>
+                  <p className="text-xs text-amber-600">
+                    Upgrade for unlimited 2048px exports, or pay $5 for a single export right now.
+                  </p>
+                  <div className="flex gap-2 mt-1">
+                    <button
+                      onClick={() => {
+                        window.dispatchEvent(new CustomEvent('openUpgradePanel'))
+                        onClose()
+                      }}
+                      className="flex-1 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                    >
+                      Upgrade to Pro →
+                    </button>
+                    {onOneTimeDownload && (
+                      <button
+                        type="button"
+                        onClick={onOneTimeDownload}
+                        className="flex-1 py-2 rounded-xl text-xs font-semibold border border-amber-300 text-amber-700 hover:bg-amber-100 transition-colors"
+                      >
+                        Pay $5 once
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>

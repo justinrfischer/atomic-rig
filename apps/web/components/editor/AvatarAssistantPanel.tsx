@@ -16,7 +16,7 @@ export function AvatarAssistantPanel({ onResult, currentAvatarBits = [] }: Avata
   const [prompt, setPrompt] = useState('')
   const [mode, setMode] = useState<'build' | 'bulk_change'>('build')
   const { status, error, buildAvatar, bulkChange } = useAvatarAssistant()
-  const { atLeast, loading } = useSubscription()
+  const { atLeast, isLoaded } = useSubscription()
 
   const isProPlus = atLeast('pro')
 
@@ -35,7 +35,7 @@ export function AvatarAssistantPanel({ onResult, currentAvatarBits = [] }: Avata
     }
   }
 
-  if (loading) return null
+  if (!isLoaded) return null
 
   if (!isProPlus) {
     return (

@@ -127,7 +127,7 @@ export default function UpgradePanel() {
             <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 space-y-1.5">
               <p className="text-xs font-bold text-amber-700 uppercase tracking-wider">What you unlock</p>
               <p className="text-xs text-amber-700">
-                <span className="font-semibold">GLB Export</span> — download your avatar as a .glb ready for VRChat PC &amp; Quest.
+                <span className="font-semibold">Download</span> — export your avatar as a .glb, .fbx or .usdz ready for your personal use!
               </p>
               <p className="text-xs text-amber-700">
                 <span className="font-semibold">Unlimited Saves</span> — save as many avatar variations as you want.
@@ -143,7 +143,7 @@ export default function UpgradePanel() {
         <Link
           href="/upgrade"
           target="_blank"
-          className="flex items-center justify-center gap-1.5 text-xs text-slate-400 hover:text-blue-600 transition-colors py-1"
+          className="flex items-center justify-center gap-1.5 text-xs text-blue-500 hover:text-blue-700 underline transition-colors py-1"
         >
           View full plan details
           <ExternalLink className="w-3 h-3" />

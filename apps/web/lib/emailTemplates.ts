@@ -106,28 +106,52 @@ export function welcomeEmail(data: WelcomeEmailData): {
   html: string
 } {
   const html = emailWrapper(`
-    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#1e40af;">
-      The nucleus is yours.
+    <h2 style="margin:0 0 16px;font-size:24px;font-weight:700;color:#1e40af;">
+      You're in. Let's build something. ⚡
     </h2>
-    <p>Hi ${data.name},</p>
+    <p>Hey ${data.name}!</p>
     <p>
-      Welcome to <strong>Atomic Rig</strong>. Your build station is set up and ready to go.
-      Start assembling your avatar from bits, or explore what other builders have contributed
-      to the marketplace.
+      Welcome to <strong>Atomic Rig</strong> — the modular avatar builder where you snap
+      3D pieces together like atoms bonding into something greater. Your build station is
+      set up and ready to go.
     </p>
-    <div style="margin:20px 0;display:flex;gap:12px;">
-      <a href="${APP_URL}/editor" style="display:inline-block;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
+    <p>Here's what's waiting for you <strong>right now, free</strong>:</p>
+    <table cellpadding="0" cellspacing="0" style="margin:16px 0;width:100%;">
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
+          <span style="font-size:18px;">🧩</span>&nbsp;
+          <strong>Unlimited avatar saves</strong> — build as many rigs as you want, save them all
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
+          <span style="font-size:18px;">🛒</span>&nbsp;
+          <strong>Browse the marketplace</strong> — thousands of bits created by the community
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;">
+          <span style="font-size:18px;">🎨</span>&nbsp;
+          <strong>Full editor access</strong> — position, mirror, material-swap, animate
+        </td>
+      </tr>
+    </table>
+    <p style="color:#475569;">
+      When you're ready to export your masterpiece as a production-ready GLB, FBX, or USDZ —
+      that's when Pro comes in at <strong>$10/mo</strong>. But no pressure. Start building first.
+    </p>
+    <div style="margin:24px 0;">
+      <a href="${APP_URL}/editor" style="display:inline-block;background:#2563eb;color:#ffffff;font-size:14px;font-weight:700;padding:14px 28px;border-radius:12px;text-decoration:none;letter-spacing:-0.01em;">
         Open the editor →
       </a>
     </div>
-    <p style="color:#64748b;font-size:14px;">
-      Questions? Reach us at
-      <a href="mailto:justin@atomicrig.com" style="color:#3b82f6;">justin@atomicrig.com</a>.
+    <p style="color:#64748b;font-size:13px;border-top:1px solid #e2e8f0;padding-top:16px;margin-top:8px;">
+      Got a question, a wild idea, or just want to say hi? Reply to this email — we read every one.
     </p>
   `)
 
   return {
-    subject: `Your build station is ready — Atomic Rig`,
+    subject: `You're in ⚡ — Atomic Rig`,
     html,
   }
 }

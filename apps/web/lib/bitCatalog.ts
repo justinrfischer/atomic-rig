@@ -317,7 +317,9 @@ export async function loadUserBitsClient(): Promise<BitDefinition[]> {
     const response = await fetch('/api/user-bits')
     
     if (!response.ok) {
-      console.error('Failed to fetch user bits:', response.statusText)
+      if (response.status !== 401) {
+        console.error('Failed to fetch user bits:', response.statusText)
+      }
       return []
     }
     
