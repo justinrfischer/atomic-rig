@@ -448,7 +448,7 @@ export default function ExportDebugPage() {
   const [decimEnabled, setDecimEnabled] = useState(true)
   const [targetTris, setTargetTris] = useState(3000)
   const [atlasEnabled, setAtlasEnabled] = useState(true)
-  const [atlasRes, setAtlasRes] = useState<512 | 1024 | 2048>(512)
+  const [atlasRes, setAtlasRes] = useState<512 | 1024 | 2048 | 4096>(512)
   const [combineMode, setCombineMode] = useState<'full' | 'per-material' | 'per-bit'>('per-bit')
 
   const addLog = useCallback((msg: string) => {
@@ -669,13 +669,14 @@ export default function ExportDebugPage() {
                 <label className="text-xs text-gray-400 w-28">Resolution</label>
                 <select
                   value={atlasRes}
-                  onChange={(e) => { setAtlasRes(parseInt(e.target.value) as 512 | 1024 | 2048); rerun() }}
+                  onChange={(e) => { setAtlasRes(parseInt(e.target.value) as 512 | 1024 | 2048 | 4096); rerun() }}
                   disabled={!atlasEnabled}
                   className="px-2 py-1 bg-gray-800 border border-gray-700 rounded text-sm text-white disabled:opacity-40"
                 >
                   <option value={512}>512 × 512</option>
                   <option value={1024}>1024 × 1024</option>
                   <option value={2048}>2048 × 2048</option>
+                  <option value={4096}>4096 × 4096</option>
                 </select>
               </div>
             </div>

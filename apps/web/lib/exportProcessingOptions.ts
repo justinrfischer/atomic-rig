@@ -29,7 +29,7 @@ export interface ExportProcessingOptions {
   atlasing: {
     enabled: boolean
     /** Atlas texture resolution (square). */
-    resolution: 512 | 1024 | 2048
+    resolution: 512 | 1024 | 2048 | 4096
   }
 }
 

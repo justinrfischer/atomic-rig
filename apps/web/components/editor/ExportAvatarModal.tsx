@@ -445,13 +445,14 @@ export default function ExportAvatarModal({ isOpen, onClose }: ExportAvatarModal
                     disabled={!processingOptions.atlasing.enabled}
                     value={processingOptions.atlasing.resolution}
                     onChange={(e) => setProcessingOptions((p) => ({
-                      ...p, atlasing: { ...p.atlasing, resolution: Number(e.target.value) as 512 | 1024 | 2048 }
+                      ...p, atlasing: { ...p.atlasing, resolution: Number(e.target.value) as 512 | 1024 | 2048 | 4096 }
                     }))}
                     className="w-full text-xs bg-white/60 border border-blue-200 rounded-lg px-2 py-1 disabled:opacity-40"
                   >
                     <option value={512}>512 × 512 (Quest)</option>
                     <option value={1024}>1024 × 1024</option>
                     <option value={2048}>2048 × 2048</option>
+                    <option value={4096}>4096 × 4096</option>
                   </select>
                 </div>
 

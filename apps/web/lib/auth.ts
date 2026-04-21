@@ -33,6 +33,7 @@ export function getSessionTier(
 ): SubscriptionTier {
   if (!sessionClaims) return 'free'
   const tier = sessionClaims.tier
+  if (tier === 'studio') return 'studio'
   if (tier === 'dev') return 'dev'
   if (tier === 'beta') return 'beta'
   if (tier === 'pro') {
@@ -56,7 +57,7 @@ export function hasRequiredTier(
   sessionClaims: Record<string, unknown> | null | undefined,
   required: SubscriptionTier
 ): boolean {
-  const rank: Record<SubscriptionTier, number> = { free: 0, beta: 1, pro: 2, dev: 3 }
+  const rank: Record<SubscriptionTier, number> = { free: 0, beta: 1, pro: 2, dev: 3, studio: 4 }
   const actual = getSessionTier(sessionClaims)
   return rank[actual] >= rank[required]
 }

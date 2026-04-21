@@ -914,7 +914,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
   const [decimEnabled, setDecimEnabled] = useState(false)
   const [targetTris, setTargetTris] = useState(10000)
   const [atlasEnabled, setAtlasEnabled] = useState(false)
-  const [atlasRes, setAtlasRes] = useState<512 | 1024 | 2048>(1024)
+  const [atlasRes, setAtlasRes] = useState<512 | 1024 | 2048 | 4096>(1024)
 
   // Side states
   const [liveScene, setLiveScene] = useState<THREE.Object3D | null>(null)
@@ -1319,13 +1319,14 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
           </label>
           <select
             value={atlasRes}
-            onChange={(e) => setAtlasRes(parseInt(e.target.value) as 512 | 1024 | 2048)}
+            onChange={(e) => setAtlasRes(parseInt(e.target.value) as 512 | 1024 | 2048 | 4096)}
             disabled={!atlasEnabled}
             className="bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-white disabled:opacity-40"
           >
             <option value={512}>512px</option>
             <option value={1024}>1024px</option>
             <option value={2048}>2048px</option>
+            <option value={4096}>4096px</option>
           </select>
 
           {/* Run button */}

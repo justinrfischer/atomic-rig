@@ -3,11 +3,6 @@
  *
  * Defines subscription plan metadata and tier resolution helpers.
  * Mirrors the pattern of lib/creditManager.ts.
- *
- * NOTE: Stripe products for these plans have NOT been created yet (Pre-Phase S.1).
- *       The Stripe price IDs will be added to env vars once products are created.
- *       Tier display names (e.g. 'Pro', 'Dev') are pending a naming decision —
- *       update SUBSCRIPTION_PLANS[].name and the Stripe product names together.
  */
 
 import type { SubscriptionTier } from './types/marketplace'
@@ -17,36 +12,46 @@ export type { SubscriptionTier }
 // ---------------------------------------------------------------------------
 // Plan definitions
 // ---------------------------------------------------------------------------
-// TODO (Pre-Phase S.1): Create Stripe recurring products for these plans,
-//   copy the Price IDs, add to .env.local as STRIPE_PRICE_PRO_MONTHLY and
-//   STRIPE_PRICE_DEV_MONTHLY, and add to Vercel environment variables.
-//
-// TODO: Finalise display names before Stripe product creation.
 
 export const SUBSCRIPTION_PLANS = {
   pro: {
     id: 'pro' as const,
-    /** Display name shown in UI. Update once naming is finalised. */
     name: 'Pro',
     priceUsd: 10,
     stripePriceId: process.env.STRIPE_PRICE_PRO_MONTHLY || '',
-    /** Features surfaced on the upgrade / pricing page */
     features: [
-      'Commercial use license on all purchased items',
-      'VRChat avatar exports (PC + Quest)',
       'Unlimited avatar saves',
+      'GLB download at 2048px (personal use)',
+      '5 AI generation credits / month',
+      'AI assistant — build from prompt, bulk changes',
+      'Early access to new platform bits',
     ],
   },
   dev: {
     id: 'dev' as const,
-    /** Display name shown in UI. Update once naming is finalised. */
     name: 'Dev',
     priceUsd: 25,
     stripePriceId: process.env.STRIPE_PRICE_DEV_MONTHLY || '',
     features: [
       'Everything in Pro',
-      'Roblox R15 FBX exports (Phase 2)',
-      'Commercial use in published games',
+      'Commercial use license on all downloads and purchases',
+      'GLB export at 4096px option',
+      'Roblox R15 FBX export',
+      '"Send to Roblox" — 10 pushes/month',
+      '15 AI generation credits / month',
+    ],
+  },
+  studio: {
+    id: 'studio' as const,
+    name: 'Studio',
+    priceUsd: 100,
+    stripePriceId: process.env.STRIPE_PRICE_STUDIO_MONTHLY || '',
+    features: [
+      'Everything in Dev',
+      '5 team seats',
+      'Shared team library',
+      'API access',
+      '50 AI generation credits / month',
       'Priority support',
     ],
   },
@@ -88,9 +93,21 @@ export function getAllSubscriptionPlans() {
 /**
  * Returns true if tierA is at least as permissive as tierB.
  *
- * Order: dev >= pro >= free
+ * Order: studio >= dev >= pro >= beta >= free
  */
 export function tierAtLeast(tierA: SubscriptionTier, tierB: SubscriptionTier): boolean {
-  const rank: Record<SubscriptionTier, number> = { free: 0, beta: 1, pro: 2, dev: 3 }
+  const rank: Record<SubscriptionTier, number> = { free: 0, beta: 1, pro: 2, dev: 3, studio: 4 }
   return rank[tierA] >= rank[tierB]
+}
+
+/**
+ * Returns the maximum atlas texture resolution (px) for a given subscription tier.
+ * Free tier: 512px — visible quality ceiling, no watermark.
+ * Pro / beta: 2048px — production quality.
+ * Dev / Studio: 4096px — highest quality option.
+ */
+export function getMaxExportResolution(tier: SubscriptionTier): 512 | 2048 | 4096 {
+  if (tier === 'dev' || tier === 'studio') return 4096
+  if (tier === 'pro' || tier === 'beta') return 2048
+  return 512
 }
