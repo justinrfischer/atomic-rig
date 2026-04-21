@@ -11,7 +11,6 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { useUser } from '@clerk/nextjs'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { exportAvatar, downloadGLB } from '@/lib/glbExport'
 import { EXPORT_TARGETS } from '@/lib/exportTargets/index'
@@ -21,7 +20,7 @@ import { matchingPatches, applySkeletonPatches } from '@/lib/skeletonPatcher'
 import { getBoneObjects } from '@/lib/skeleton'
 import { POSE_DEFINITIONS, type PoseId } from '@/lib/skeletonPoser'
 import { isMeshoptReady, initMeshopt } from '@/lib/formatters/meshDecimator'
-import { tierAtLeast, type SubscriptionTier } from '@/lib/subscriptionManager'
+import { useSubscription } from '@/lib/hooks/useSubscription'
 
 // ---------------------------------------------------------------------------
 // Feature flag — bypass paid gate during development (env var takes precedence)
@@ -35,6 +34,7 @@ const DEV_EXPORT_OVERRIDE = process.env.NEXT_PUBLIC_ENABLE_GLB_EXPORT === 'true'
 interface ExportAvatarModalProps {
   isOpen: boolean
   onClose: () => void
+  onOneTimeDownload?: () => void
 }
 
 interface ValidationState {
@@ -57,10 +57,9 @@ const emptyValidation: ValidationState = {
 // Component
 // ---------------------------------------------------------------------------
 
-export default function ExportAvatarModal({ isOpen, onClose }: ExportAvatarModalProps) {
-  const { user } = useUser()
-  const subscriptionTier = (user?.publicMetadata?.tier as string | undefined) ?? 'free'
-  const exportEnabled = DEV_EXPORT_OVERRIDE || tierAtLeast(subscriptionTier as SubscriptionTier, 'pro')
+export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }: ExportAvatarModalProps) {
+  const { maxExportResolution, atLeast } = useSubscription()
+  const exportEnabled = DEV_EXPORT_OVERRIDE || atLeast('pro')
 
   const placedBits = useAvatarStore((state) => state.placedBits)
   const avatarName = useAvatarStore((state) => state.avatarName)
@@ -113,6 +112,16 @@ export default function ExportAvatarModal({ isOpen, onClose }: ExportAvatarModal
     setMeshoptLoading(true)
     initMeshopt().finally(() => setMeshoptLoading(false))
   }, [processingOptions.decimation.enabled])
+
+  // Clamp atlas resolution to the user's tier cap whenever their tier changes
+  useEffect(() => {
+    if (processingOptions.atlasing.resolution > maxExportResolution) {
+      setProcessingOptions(p => ({
+        ...p,
+        atlasing: { ...p.atlasing, resolution: maxExportResolution },
+      }))
+    }
+  }, [maxExportResolution]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Determine which currently-failing errors have an available auto-fix patch.
   const fixablePatches = (() => {
@@ -450,10 +459,37 @@ export default function ExportAvatarModal({ isOpen, onClose }: ExportAvatarModal
                     className="w-full text-xs bg-white/60 border border-blue-200 rounded-lg px-2 py-1 disabled:opacity-40"
                   >
                     <option value={512}>512 × 512 (Quest)</option>
-                    <option value={1024}>1024 × 1024</option>
-                    <option value={2048}>2048 × 2048</option>
-                    <option value={4096}>4096 × 4096</option>
+                    <option value={1024} disabled={maxExportResolution < 1024}>
+                      1024 × 1024{maxExportResolution < 1024 ? ' (Pro+)' : ''}
+                    </option>
+                    <option value={2048} disabled={maxExportResolution < 2048}>
+                      2048 × 2048{maxExportResolution < 2048 ? ' (Pro+)' : ''}
+                    </option>
+                    <option value={4096} disabled={maxExportResolution < 4096}>
+                      4096 × 4096{maxExportResolution < 4096 ? ' (Dev+)' : ''}
+                    </option>
                   </select>
+                  {!atLeast('pro') && (
+                    <p className="text-xs text-amber-600 mt-1">
+                      Free exports are capped at 512px.{' '}
+                      <a href="/upgrade" className="underline hover:text-amber-800">
+                        Upgrade to Pro
+                      </a>{' '}
+                      for 2048px{onOneTimeDownload ? (
+                        <>
+                          {', or '}
+                          <button
+                            type="button"
+                            className="underline hover:text-amber-800"
+                            onClick={onOneTimeDownload}
+                          >
+                            pay $5 for a single export
+                          </button>
+                        </>
+                      ) : null}
+                      .
+                    </p>
+                  )}
                 </div>
 
                 {/* Warning: full combine without atlasing */}
