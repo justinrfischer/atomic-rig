@@ -21,7 +21,7 @@ import { matchingPatches, applySkeletonPatches } from '@/lib/skeletonPatcher'
 import { getBoneObjects } from '@/lib/skeleton'
 import { POSE_DEFINITIONS, type PoseId } from '@/lib/skeletonPoser'
 import { isMeshoptReady, initMeshopt } from '@/lib/formatters/meshDecimator'
-import { tierAtLeast } from '@/lib/subscriptionManager'
+import { tierAtLeast, type SubscriptionTier } from '@/lib/subscriptionManager'
 
 // ---------------------------------------------------------------------------
 // Feature flag — bypass paid gate during development (env var takes precedence)
@@ -60,7 +60,7 @@ const emptyValidation: ValidationState = {
 export default function ExportAvatarModal({ isOpen, onClose }: ExportAvatarModalProps) {
   const { user } = useUser()
   const subscriptionTier = (user?.publicMetadata?.tier as string | undefined) ?? 'free'
-  const exportEnabled = DEV_EXPORT_OVERRIDE || tierAtLeast(subscriptionTier as 'free' | 'pro' | 'dev', 'pro')
+  const exportEnabled = DEV_EXPORT_OVERRIDE || tierAtLeast(subscriptionTier as SubscriptionTier, 'pro')
 
   const placedBits = useAvatarStore((state) => state.placedBits)
   const avatarName = useAvatarStore((state) => state.avatarName)
