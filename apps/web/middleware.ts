@@ -54,6 +54,7 @@ function getLimiters() {
     'browse':      new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60,  '1 m'), analytics: true }),
     'share':       new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(10,  '1 h'), analytics: true }),
     'collections': new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(120, '1 m'), analytics: true }),
+    'assistant':   new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20,  '1 m'), analytics: true }),
     'general':     new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(30,  '1 m'), analytics: true }),
   }
   return limiters
@@ -65,6 +66,7 @@ function pickLimiter(pathname: string, l: Record<string, Ratelimit>) {
   if (pathname.startsWith('/api/marketplace/browse')) return { limiter: l['browse'],      prefix: 'browse' }
   if (pathname === '/api/share')                      return { limiter: l['share'],       prefix: 'share' }
   if (pathname.startsWith('/api/bit-collections'))    return { limiter: l['collections'], prefix: 'coll' }
+  if (pathname.startsWith('/api/assistant'))          return { limiter: l['assistant'],   prefix: 'asst' }
   if (pathname.startsWith('/api/'))                   return { limiter: l['general'],     prefix: 'api' }
   return null
 }
