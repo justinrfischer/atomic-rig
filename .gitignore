@@ -56,3 +56,7 @@ coverage/
 *.glb.tmp
 *.gltf.tmp
 .worktrees/
+
+# Tool config
+.playwright-mcp/
+.superpowers/
