@@ -74,11 +74,11 @@ export async function searchBitsForPrompt(prompt: string): Promise<BitContext[]>
     return orBits.map(rowToBitContext)
   }
 
-  // Final fallback: return a random sample of active bits
+  // Final fallback: return a sample of approved bits
   const { data: fallbackBits } = await supabase
     .from('bits')
     .select('id, name, category, description, tags')
-    .eq('is_active', true)
+    .eq('is_approved', true)
     .limit(MAX_RESULTS)
 
   return ((fallbackBits ?? []) as any[]).map(rowToBitContext)

@@ -49,11 +49,11 @@ CREATE OR REPLACE FUNCTION search_bits_fts(query_text TEXT, max_results INT DEFA
 RETURNS TABLE(id TEXT, name TEXT, category TEXT, description TEXT, tags TEXT[], rank FLOAT4)
 LANGUAGE sql STABLE AS $$
   SELECT
-    id, name, category, description, tags,
+    id::TEXT, name, category, description, tags,
     ts_rank(search_vector, to_tsquery('english', query_text)) AS rank
   FROM bits
   WHERE
-    is_active = true
+    is_approved = true
     AND search_vector @@ to_tsquery('english', query_text)
   ORDER BY rank DESC
   LIMIT max_results;
