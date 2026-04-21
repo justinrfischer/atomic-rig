@@ -106,52 +106,28 @@ export function welcomeEmail(data: WelcomeEmailData): {
   html: string
 } {
   const html = emailWrapper(`
-    <h2 style="margin:0 0 16px;font-size:24px;font-weight:700;color:#1e40af;">
-      You're in. Let's build something. ⚡
+    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:#1e40af;">
+      The nucleus is yours.
     </h2>
-    <p>Hey ${data.name}!</p>
+    <p>Hi ${data.name},</p>
     <p>
-      Welcome to <strong>Atomic Rig</strong> — the modular avatar builder where you snap
-      3D pieces together like atoms bonding into something greater. Your build station is
-      set up and ready to go.
+      Welcome to <strong>Atomic Rig</strong>. Your build station is set up and ready to go.
+      Start assembling your avatar from bits, or explore what other builders have contributed
+      to the marketplace.
     </p>
-    <p>Here's what's waiting for you <strong>right now, free</strong>:</p>
-    <table cellpadding="0" cellspacing="0" style="margin:16px 0;width:100%;">
-      <tr>
-        <td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
-          <span style="font-size:18px;">🧩</span>&nbsp;
-          <strong>Unlimited avatar saves</strong> — build as many rigs as you want, save them all
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
-          <span style="font-size:18px;">🛒</span>&nbsp;
-          <strong>Browse the marketplace</strong> — thousands of bits created by the community
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:8px 0;">
-          <span style="font-size:18px;">🎨</span>&nbsp;
-          <strong>Full editor access</strong> — position, mirror, material-swap, animate
-        </td>
-      </tr>
-    </table>
-    <p style="color:#475569;">
-      When you're ready to export your masterpiece as a production-ready GLB, FBX, or USDZ —
-      that's when Pro comes in at <strong>$10/mo</strong>. But no pressure. Start building first.
-    </p>
-    <div style="margin:24px 0;">
-      <a href="${APP_URL}/editor" style="display:inline-block;background:#2563eb;color:#ffffff;font-size:14px;font-weight:700;padding:14px 28px;border-radius:12px;text-decoration:none;letter-spacing:-0.01em;">
+    <div style="margin:20px 0;display:flex;gap:12px;">
+      <a href="${APP_URL}/editor" style="display:inline-block;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:10px;text-decoration:none;">
         Open the editor →
       </a>
     </div>
-    <p style="color:#64748b;font-size:13px;border-top:1px solid #e2e8f0;padding-top:16px;margin-top:8px;">
-      Got a question, a wild idea, or just want to say hi? Reply to this email — we read every one.
+    <p style="color:#64748b;font-size:14px;">
+      Questions? Reach us at
+      <a href="mailto:justin@atomicrig.com" style="color:#3b82f6;">justin@atomicrig.com</a>.
     </p>
   `)
 
   return {
-    subject: `You're in ⚡ — Atomic Rig`,
+    subject: `Your build station is ready — Atomic Rig`,
     html,
   }
 }
@@ -419,6 +395,74 @@ export function listingRejectedEmail(data: ListingRejectedEmailData): {
     subject: `Unstable configuration — "${data.listingTitle}" needs changes`,
     html,
   }
+}
+
+// ---------------------------------------------------------------------------
+
+export interface SubscriptionConfirmationEmailData {
+  name: string
+  tier: 'pro' | 'dev'
+}
+
+export function subscriptionConfirmationEmail(data: SubscriptionConfirmationEmailData): {
+  subject: string
+  html: string
+} {
+  const isPro = data.tier === 'pro'
+
+  const headline = isPro ? 'You just went Pro. ⚡' : 'Dev tier activated. Let\'s ship something.'
+  const intro = isPro
+    ? `You're now on <strong>Atomic Rig Pro</strong> — and your build station just got a serious upgrade.`
+    : `You're now on <strong>Atomic Rig Dev</strong>. Commercial use, Roblox R15 export, and the full kit are unlocked.`
+
+  const features = isPro
+    ? [
+        '🔓 <strong>Unlimited 2048px exports</strong> — GLB, FBX, USDZ, all yours',
+        '🤖 <strong>AI assistant</strong> — build from a text prompt or bulk-change your rig in seconds',
+        '✨ <strong>5 AI generation credits / month</strong> — turn reference images into 3D bits',
+        '🧩 <strong>Early access to new bits</strong> — first look at everything added to the platform',
+      ]
+    : [
+        '🔓 <strong>Commercial use license</strong> on all downloads and marketplace purchases',
+        '📦 <strong>Roblox R15 FBX export</strong> — validated and ready to import',
+        '🚀 <strong>Send to Roblox</strong> — 10 platform pushes / month included',
+        '🖼️ <strong>4096px texture option</strong> for maximum quality exports',
+        '🤖 <strong>15 AI generation credits / month</strong>',
+      ]
+
+  const featureRows = features
+    .map(f => `<tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;font-size:14px;color:#1e293b;">${f}</td></tr>`)
+    .join('')
+
+  const ctaLabel = isPro ? 'Start building →' : 'Open the editor →'
+
+  const html = emailWrapper(`
+    <h2 style="margin:0 0 16px;font-size:24px;font-weight:700;color:#1e40af;">
+      ${headline}
+    </h2>
+    <p>Hi ${data.name},</p>
+    <p>${intro}</p>
+    <p style="font-weight:600;color:#475569;margin-bottom:4px;">What's unlocked:</p>
+    <table cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 20px;">
+      ${featureRows}
+    </table>
+    <div style="margin:20px 0;">
+      <a href="${APP_URL}/editor" style="display:inline-block;background:#2563eb;color:#ffffff;font-size:14px;font-weight:700;padding:14px 28px;border-radius:12px;text-decoration:none;">
+        ${ctaLabel}
+      </a>
+    </div>
+    <p style="color:#64748b;font-size:13px;border-top:1px solid #e2e8f0;padding-top:16px;margin-top:8px;">
+      You're billed monthly — cancel any time from your account settings. Questions?
+      Reply to this email or reach us at
+      <a href="mailto:justin@atomicrig.com" style="color:#3b82f6;">justin@atomicrig.com</a>.
+    </p>
+  `)
+
+  const subjectLine = isPro
+    ? `You're on Pro ⚡ — Atomic Rig`
+    : `Dev tier activated — Atomic Rig`
+
+  return { subject: subjectLine, html }
 }
 
 // ---------------------------------------------------------------------------

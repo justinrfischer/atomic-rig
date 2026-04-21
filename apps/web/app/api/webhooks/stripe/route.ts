@@ -13,7 +13,7 @@ import { clerkClient } from '@clerk/nextjs/server'
 import { getSupabaseAdmin, getSupabaseAdminAny } from '@/lib/supabase'
 import { getTierFromPriceId } from '@/lib/subscriptionManager'
 import { sendEmail } from '@/lib/emailClient'
-import { purchaseBuyerEmail, purchaseCreatorEmail } from '@/lib/emailTemplates'
+import { purchaseBuyerEmail, purchaseCreatorEmail, subscriptionConfirmationEmail } from '@/lib/emailTemplates'
 
 function getStripe() {
   if (!process.env.STRIPE_SECRET_KEY) {
@@ -292,6 +292,25 @@ export async function POST(request: NextRequest) {
           },
         })
         console.log(`[stripe-webhook] Set tier=${tier} for user ${subUserId} (sub: ${sub.id})`)
+
+        // Send confirmation email only on new subscriptions, not renewals/updates
+        if (event.type === 'customer.subscription.created' && (tier === 'pro' || tier === 'dev')) {
+          try {
+            const clerkUser = await client.users.getUser(subUserId)
+            const email = clerkUser.emailAddresses.find(
+              (e) => e.id === clerkUser.primaryEmailAddressId
+            )?.emailAddress
+            const name = clerkUser.firstName || email?.split('@')[0] || 'there'
+            if (email) {
+              const { subject, html } = subscriptionConfirmationEmail({ name, tier })
+              sendEmail({ to: email, subject, html }).catch((err) =>
+                console.error('[stripe-webhook] Failed to send subscription confirmation:', err),
+              )
+            }
+          } catch (err) {
+            console.error('[stripe-webhook] Failed to fetch user for confirmation email:', err)
+          }
+        }
         break
       }
 

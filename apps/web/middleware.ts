@@ -30,6 +30,7 @@ const isPublicRoute = createRouteMatcher([
   '/api/beta-signups',              // Beta signup endpoint — no auth needed
   '/sign-in(.*)',                   // Sign-in page — public (Clerk catch-all)
   '/sign-up(.*)',                   // Sign-up page — public (Clerk catch-all)
+  '/upgrade',                       // Pricing page — public so anyone can see plans before signing up
   '/editor',                        // Editor page — public for crawlers/link previews (auth enforced client-side)
 ])
 
