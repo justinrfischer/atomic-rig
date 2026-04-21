@@ -1,51 +1,28 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useAuth } from '@clerk/nextjs'
-import { getSessionTier, hasRequiredTier } from '@/lib/auth'
+import { useUser } from '@clerk/nextjs'
+import { tierAtLeast, getMaxExportResolution } from '@/lib/subscriptionManager'
 import type { SubscriptionTier } from '@/lib/types/marketplace'
 
-/**
- * Hook for reading the current user's subscription tier on the client.
- *
- * Reads from Clerk's session claims if available, falls back to free.
- * Returns the tier and utility methods for checking access.
- */
-export function useSubscription() {
-  const { isLoaded, isSignedIn, sessionClaims } = useAuth()
-  const [tier, setTier] = useState<SubscriptionTier>('free')
-  const [loading, setLoading] = useState(true)
+export interface UseSubscriptionResult {
+  tier: SubscriptionTier
+  isLoaded: boolean
+  atLeast: (required: SubscriptionTier) => boolean
+  maxExportResolution: 512 | 2048 | 4096
+}
 
-  useEffect(() => {
-    if (!isLoaded) return
-
-    if (!isSignedIn) {
-      setTier('free')
-      setLoading(false)
-      return
-    }
-
-    // Extract tier from session claims (baked in by Clerk token customisation)
-    const tier = getSessionTier(sessionClaims as Record<string, unknown> | null)
-    setTier(tier)
-    setLoading(false)
-  }, [isLoaded, isSignedIn, sessionClaims])
-
-  /**
-   * Returns true if the user's tier meets or exceeds the required tier.
-   * Tier order: dev >= pro >= beta >= free
-   */
-  function atLeast(required: SubscriptionTier): boolean {
-    return hasRequiredTier(
-      isSignedIn ? (sessionClaims as Record<string, unknown> | null) : null,
-      required
-    )
-  }
+export function useSubscription(): UseSubscriptionResult {
+  const { user, isLoaded } = useUser()
+  const raw = user?.publicMetadata?.tier
+  const tier: SubscriptionTier =
+    raw === 'dev' || raw === 'pro' || raw === 'studio' || raw === 'beta'
+      ? (raw as SubscriptionTier)
+      : 'free'
 
   return {
     tier,
-    loading,
-    isSignedIn,
-    atLeast,
+    isLoaded,
+    atLeast: (required: SubscriptionTier) => tierAtLeast(tier, required),
+    maxExportResolution: getMaxExportResolution(tier),
   }
 }
