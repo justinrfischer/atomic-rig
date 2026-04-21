@@ -63,6 +63,37 @@ export async function POST(request: NextRequest) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session
 
+        // ── One-time download ──────────────────────────────────────────────
+        if (session.metadata?.type === 'one_time_download') {
+          const { userId, avatarId } = session.metadata
+
+          if (!userId) {
+            console.error('[stripe-webhook] one_time_download missing userId:', session.metadata)
+            break
+          }
+
+          const supabaseAdmin = getSupabaseAdminAny()
+          const { error: insertErr } = await supabaseAdmin
+            .from('one_time_downloads' as any)
+            .insert({
+              user_id: userId,
+              avatar_id: avatarId || null,
+              stripe_session_id: session.id,
+              status: 'pending',
+            })
+
+          if (insertErr) {
+            if (insertErr.code === '23505') {
+              console.log('[stripe-webhook] one_time_download already processed:', session.id)
+            } else {
+              console.error('[stripe-webhook] Failed to record one_time_download:', insertErr)
+            }
+          } else {
+            console.log(`[stripe-webhook] one_time_download recorded for user ${userId}, avatar ${avatarId}`)
+          }
+          break
+        }
+
         // ── Marketplace purchase ─────────────────────────────────────────────
         if (session.metadata?.type === 'marketplace_purchase') {
           const { listingId, buyerId, creatorId, priceUsd, platformFee, creatorPayout } =
