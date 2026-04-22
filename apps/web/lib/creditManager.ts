@@ -13,7 +13,6 @@ export const CREDIT_PACKS = {
     credits: 25,
     priceUsd: 5.00,
     pricePerGeneration: 0.20,
-    stripePriceId: process.env.STRIPE_PRICE_STARTER || '',
   },
   recommended: {
     id: 'recommended',
@@ -21,7 +20,6 @@ export const CREDIT_PACKS = {
     credits: 60,
     priceUsd: 10.00,
     pricePerGeneration: 0.17,
-    stripePriceId: process.env.STRIPE_PRICE_RECOMMENDED || '',
     recommended: true,
   },
   pro: {
@@ -30,7 +28,6 @@ export const CREDIT_PACKS = {
     credits: 175,
     priceUsd: 25.00,
     pricePerGeneration: 0.14,
-    stripePriceId: process.env.STRIPE_PRICE_PRO || '',
   },
 } as const
 
@@ -57,15 +54,6 @@ export const RATE_LIMITS = {
   MAX_DAILY_GENERATIONS: 50,
   FREE_TRIAL_CREDITS: 5,
 } as const
-
-/**
- * Get a credit pack by its Stripe price ID
- */
-export function getCreditPackByPriceId(stripePriceId: string) {
-  return Object.values(CREDIT_PACKS).find(
-    (pack) => pack.stripePriceId === stripePriceId
-  )
-}
 
 /**
  * Get a credit pack by its ID
