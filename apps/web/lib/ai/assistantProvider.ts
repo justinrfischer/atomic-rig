@@ -1,11 +1,12 @@
 /**
  * AI Assistant Provider
  *
- * Abstracts the LLM backend so it can be swapped (Haiku → Gemma) without
- * changing assistant logic. Current implementation: Claude Haiku 4.5
- * with prompt caching on the static system prompt.
+ * Abstracts the LLM backend so it can be swapped without changing assistant
+ * logic. Current implementation: Claude Sonnet 4.6 with prompt caching on the
+ * static system prompt. Sonnet handles aesthetic composition (picking bits
+ * that cohere into a recognizable style) meaningfully better than Haiku for
+ * this task.
  *
- * Cost: ~$0.005/interaction at RAG scale (see monetization spec).
  * Cache hit verification: check usage.cache_read_input_tokens > 0.
  */
 
@@ -26,14 +27,19 @@ function getClient(): Anthropic {
  */
 function buildUserMessage(prompt: string, bits: BitContext[]): string {
   const bitList = bits
-    .map(
-      (b) =>
-        `- ID: ${b.id} | Name: ${b.name} | Category: ${b.category} | Tags: ${b.tags.join(', ')}${b.description ? ` | ${b.description}` : ''}`
-    )
+    .map((b) => {
+      const preferred =
+        b.preferredBones && b.preferredBones.length > 0
+          ? ` | Preferred bones: ${b.preferredBones.join(', ')}`
+          : ''
+      const tags = b.tags.length > 0 ? ` | Tags: ${b.tags.join(', ')}` : ''
+      const desc = b.description ? ` | ${b.description}` : ''
+      return `- ID: ${b.id} | Name: ${b.name} | Category: ${b.category}${preferred}${tags}${desc}`
+    })
     .join('\n')
 
   return `MODE: BUILD
-AVAILABLE BITS (select from these only):
+AVAILABLE BITS (select from these only — prefer placing each bit on one of its listed Preferred bones):
 ${bitList}
 
 USER REQUEST: ${prompt}`
@@ -86,7 +92,7 @@ export async function callAssistant(options: AssistantProviderCallOptions): Prom
       : buildBulkChangeMessage(request.prompt, request.currentAvatar ?? [])
 
   const response = await client.messages.create({
-    model: 'claude-haiku-4-5',
+    model: 'claude-sonnet-4-6',
     max_tokens: 2048,
     system: [
       {

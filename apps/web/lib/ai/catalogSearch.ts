@@ -77,7 +77,7 @@ export async function searchBitsForPrompt(prompt: string): Promise<BitContext[]>
   // Final fallback: return a sample of approved bits
   const { data: fallbackBits } = await supabase
     .from('bits')
-    .select('id, name, category, description, tags')
+    .select('id, name, category, description, tags, preferred_joint_types')
     .eq('is_approved', true)
     .limit(MAX_RESULTS)
 
@@ -94,5 +94,6 @@ function rowToBitContext(row: any): BitContext {
     category: row.category ?? '',
     description: row.description ?? '',
     tags: Array.isArray(row.tags) ? row.tags : [],
+    preferredBones: Array.isArray(row.preferred_joint_types) ? row.preferred_joint_types : [],
   }
 }
