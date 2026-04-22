@@ -23,11 +23,6 @@ import { isMeshoptReady, initMeshopt } from '@/lib/formatters/meshDecimator'
 import { useSubscription } from '@/lib/hooks/useSubscription'
 
 // ---------------------------------------------------------------------------
-// Feature flag — bypass paid gate during development (env var takes precedence)
-// ---------------------------------------------------------------------------
-const DEV_EXPORT_OVERRIDE = process.env.NEXT_PUBLIC_ENABLE_GLB_EXPORT === 'true'
-
-// ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
@@ -35,6 +30,8 @@ interface ExportAvatarModalProps {
   isOpen: boolean
   onClose: () => void
   onOneTimeDownload?: () => void
+  hasOtdCredit?: boolean
+  onOtdConsumed?: () => void
 }
 
 interface ValidationState {
@@ -57,10 +54,12 @@ const emptyValidation: ValidationState = {
 // Component
 // ---------------------------------------------------------------------------
 
-export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }: ExportAvatarModalProps) {
-  const { maxExportResolution, atLeast, isSignedIn, isLoaded } = useSubscription()
-  // DEV_EXPORT_OVERRIDE bypasses the tier check but NOT the auth check
-  const exportEnabled = isSignedIn && (DEV_EXPORT_OVERRIDE || atLeast('pro'))
+export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload, hasOtdCredit = false, onOtdConsumed }: ExportAvatarModalProps) {
+  const { maxExportResolution: tierMaxResolution, atLeast, isSignedIn, isLoaded } = useSubscription()
+  // OTD credit unlocks a single 2048px export regardless of tier
+  const maxExportResolution = hasOtdCredit ? 2048 : tierMaxResolution
+  // Free tier is gated — must pay ($5 OTD or Pro subscription) to download
+  const exportEnabled = hasOtdCredit || atLeast('beta')
 
   const placedBits = useAvatarStore((state) => state.placedBits)
   const avatarName = useAvatarStore((state) => state.avatarName)
@@ -96,16 +95,24 @@ export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }
 
   const selectedTarget = EXPORT_TARGETS.find((t) => t.id === selectedTargetId) ?? EXPORT_TARGETS[0]
 
-  // Reset processing options and format to the new target's defaults when target changes
+  // Reset processing options and format to the new target's defaults when target changes.
+  // Always apply the tier resolution cap so switching targets never silently upgrades quality.
   useEffect(() => {
     const t = EXPORT_TARGETS.find((t) => t.id === selectedTargetId)
     if (t) {
-      setProcessingOptions(t.defaultProcessing)
+      const clampedResolution = Math.min(
+        t.defaultProcessing.atlasing.resolution,
+        maxExportResolution
+      ) as 512 | 1024 | 2048 | 4096
+      setProcessingOptions({
+        ...t.defaultProcessing,
+        atlasing: { ...t.defaultProcessing.atlasing, resolution: clampedResolution },
+      })
       const supported = t.supportedFormats ?? ['glb', 'fbx']
       const def = t.defaultFormat ?? 'glb'
       setFormat((supported.includes(def) ? def : supported[0]) as 'glb' | 'fbx' | 'usdz')
     }
-  }, [selectedTargetId])
+  }, [selectedTargetId, maxExportResolution])
 
   // Preload meshoptimizer wasm when decimation is enabled (avoids blocking mid-export)
   useEffect(() => {
@@ -113,16 +120,6 @@ export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }
     setMeshoptLoading(true)
     initMeshopt().finally(() => setMeshoptLoading(false))
   }, [processingOptions.decimation.enabled])
-
-  // Clamp atlas resolution to the user's tier cap whenever their tier changes
-  useEffect(() => {
-    if (processingOptions.atlasing.resolution > maxExportResolution) {
-      setProcessingOptions(p => ({
-        ...p,
-        atlasing: { ...p.atlasing, resolution: maxExportResolution },
-      }))
-    }
-  }, [maxExportResolution]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Determine which currently-failing errors have an available auto-fix patch.
   const fixablePatches = (() => {
@@ -210,16 +207,28 @@ export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }
     setExportError(null)
 
     try {
+      // Enforce tier resolution cap — clamp regardless of what the UI state holds
+      const enforcedProcessing = {
+        ...processingOptions,
+        atlasing: {
+          ...processingOptions.atlasing,
+          resolution: Math.min(processingOptions.atlasing.resolution, maxExportResolution) as 512 | 1024 | 2048 | 4096,
+        },
+      }
       const result = await exportAvatar(placedBitsRef.current, {
         targetId: selectedTargetId,
         avatarName: avatarNameRef.current,
         poseId,
-        processing: processingOptions,
+        processing: enforcedProcessing,
         format,
       })
 
       if (result.success && result.blob) {
         downloadGLB(result.blob, result.filename ?? `${avatarName}.${format}`)
+        if (hasOtdCredit) {
+          fetch('/api/one-time-download', { method: 'PATCH' }).catch(() => {})
+          onOtdConsumed?.()
+        }
         onClose()
       } else {
         setExportError(result.errors.map((e) => e.message).join('\n') || 'Export failed for an unknown reason.')
@@ -235,8 +244,8 @@ export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }
   // Render
   // -------------------------------------------------------------------------
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-blue-950/20 backdrop-blur-sm">
-      <div className="glass-panel rounded-[2rem] w-full max-w-lg mx-4 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-blue-950/20 backdrop-blur-sm pt-14 sm:pt-24 pb-20 sm:pb-24">
+      <div className="glass-panel rounded-[2rem] w-full max-w-lg mx-4 shadow-xl flex flex-col overflow-hidden max-h-full">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-blue-100/40">
           <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2">
@@ -256,7 +265,7 @@ export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }
           </button>
         </div>
 
-        <div className="px-5 py-4 space-y-5">
+        <div className="px-5 py-4 space-y-5 overflow-y-auto flex-1 min-h-0">
           {/* Target selector */}
           <div>
             <label className="block text-sm font-medium text-slate-600 mb-1.5">
@@ -350,6 +359,22 @@ export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }
               })}
             </div>
           </div>
+
+          {/* Quality cap nudge — always visible for non-Pro users */}
+          {isLoaded && !atLeast('pro') && !hasOtdCredit && (
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2.5 text-xs text-amber-700">
+              Export resolution is capped at 512px on the free tier.{' '}
+              {onOneTimeDownload && (
+                <button type="button" className="underline font-medium hover:text-amber-900" onClick={onOneTimeDownload}>
+                  Pay $5
+                </button>
+              )}{onOneTimeDownload ? ' for a single 2048px export, or ' : ' '}
+              <a href="/upgrade" target="_blank" rel="noopener noreferrer" className="underline font-medium hover:text-amber-900">
+                upgrade to Pro
+              </a>{' '}
+              for unlimited exports.
+            </div>
+          )}
 
           {/* Advanced processing options */}
           <div>
@@ -451,46 +476,34 @@ export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }
                       <span className="text-xs text-slate-500">Enabled</span>
                     </label>
                   </div>
-                  <select
-                    disabled={!processingOptions.atlasing.enabled}
-                    value={processingOptions.atlasing.resolution}
-                    onChange={(e) => setProcessingOptions((p) => ({
-                      ...p, atlasing: { ...p.atlasing, resolution: Number(e.target.value) as 512 | 1024 | 2048 | 4096 }
-                    }))}
-                    className="w-full text-xs bg-white/60 border border-blue-200 rounded-lg px-2 py-1 disabled:opacity-40"
-                  >
-                    <option value={512}>512 × 512 (Quest)</option>
-                    <option value={1024} disabled={maxExportResolution < 1024}>
-                      1024 × 1024{maxExportResolution < 1024 ? ' (Pro+)' : ''}
-                    </option>
-                    <option value={2048} disabled={maxExportResolution < 2048}>
-                      2048 × 2048{maxExportResolution < 2048 ? ' (Pro+)' : ''}
-                    </option>
-                    <option value={4096} disabled={maxExportResolution < 4096}>
-                      4096 × 4096{maxExportResolution < 4096 ? ' (Dev+)' : ''}
-                    </option>
-                  </select>
-                  {!atLeast('pro') && (
-                    <p className="text-xs text-amber-600 mt-1">
-                      Free exports are capped at 512px.{' '}
-                      <a href="/upgrade" className="underline hover:text-amber-800">
-                        Upgrade to Pro
-                      </a>{' '}
-                      for 2048px{onOneTimeDownload ? (
-                        <>
-                          {', or '}
-                          <button
-                            type="button"
-                            className="underline hover:text-amber-800"
-                            onClick={onOneTimeDownload}
-                          >
-                            pay $5 for a single export
-                          </button>
-                        </>
-                      ) : null}
-                      .
-                    </p>
-                  )}
+                  <div className="relative">
+                    <select
+                      disabled={!processingOptions.atlasing.enabled}
+                      value={processingOptions.atlasing.resolution}
+                      onChange={(e) => setProcessingOptions((p) => ({
+                        ...p, atlasing: { ...p.atlasing, resolution: Number(e.target.value) as 512 | 1024 | 2048 | 4096 }
+                      }))}
+                      className="w-full text-xs bg-white/60 border border-blue-200 rounded-lg px-2 py-1 disabled:opacity-40"
+                    >
+                      <option value={512}>512 × 512 (Quest)</option>
+                      <option value={1024} disabled={maxExportResolution < 1024}>
+                        1024 × 1024{maxExportResolution < 1024 ? ' (Pro+)' : ''}
+                      </option>
+                      <option value={2048} disabled={maxExportResolution < 2048}>
+                        2048 × 2048{maxExportResolution < 2048 ? ' (Pro+)' : ''}
+                      </option>
+                      <option value={4096} disabled={maxExportResolution < 4096}>
+                        4096 × 4096{maxExportResolution < 4096 ? ' (Dev+)' : ''}
+                      </option>
+                    </select>
+                    {!atLeast('pro') && (
+                      <span className="pointer-events-none absolute inset-y-0 right-6 flex items-center text-slate-400">
+                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Warning: full combine without atlasing */}
@@ -586,28 +599,62 @@ export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }
             </div>
           )}
 
-          {/* Gate notice — different messaging for signed-out vs free-tier */}
+          {/* OTD credit banner */}
+          {hasOtdCredit && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl px-3 py-2.5 flex items-start gap-2">
+              <svg className="w-4 h-4 mt-0.5 shrink-0 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              <p className="text-xs text-emerald-700">
+                <span className="font-semibold">Download credit active.</span> Your 2048px export is ready — click Download when validation passes.
+              </p>
+            </div>
+          )}
+
+          {/* Gate notice — free-tier signed-in users */}
+          {isLoaded && isSignedIn && !exportEnabled && (
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl px-3 py-3 space-y-2">
+              <p className="text-sm font-medium text-amber-700">Upgrade to download</p>
+              <p className="text-xs text-amber-600">
+                Free accounts can build and preview avatars, but exporting requires a plan or a one-time purchase.
+              </p>
+              <div className="flex gap-2 mt-1">
+                <a
+                  href="/upgrade"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 py-2 rounded-xl text-xs font-semibold text-center bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+                >
+                  View plans →
+                </a>
+                {onOneTimeDownload && (
+                  <button
+                    type="button"
+                    onClick={onOneTimeDownload}
+                    className="flex-1 py-2 rounded-xl text-xs font-semibold border border-amber-300 text-amber-700 hover:bg-amber-100 transition-colors"
+                  >
+                    Pay $5 once
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Gate notice — free and signed-out users */}
           {isLoaded && !exportEnabled && (
             <div className="bg-amber-50 border border-amber-200 rounded-2xl px-3 py-3 space-y-2">
               {!isSignedIn ? (
                 <>
                   <p className="text-sm font-medium text-amber-700">Sign in to export</p>
                   <p className="text-xs text-amber-600">
-                    Create a free account to save your work, or pay $5 for a one-time 2048px export — no subscription needed.
+                    Create a free account, pay $5 for a one-time 2048px export, or subscribe to Pro.
                   </p>
-                  <div className="flex gap-2 mt-1">
-                    <a
-                      href="/sign-up"
-                      className="flex-1 py-2 rounded-xl text-xs font-semibold text-center bg-blue-600 hover:bg-blue-700 text-white transition-colors"
-                    >
+                  <div className="flex gap-2">
+                    <a href="/sign-up" className="flex-1 py-2 rounded-xl text-xs font-semibold text-center bg-blue-600 hover:bg-blue-700 text-white transition-colors">
                       Create account →
                     </a>
                     {onOneTimeDownload && (
-                      <button
-                        type="button"
-                        onClick={onOneTimeDownload}
-                        className="flex-1 py-2 rounded-xl text-xs font-semibold border border-amber-300 text-amber-700 hover:bg-amber-100 transition-colors"
-                      >
+                      <button type="button" onClick={onOneTimeDownload} className="flex-1 py-2 rounded-xl text-xs font-semibold border border-amber-300 text-amber-700 hover:bg-amber-100 transition-colors">
                         Pay $5 once
                       </button>
                     )}
@@ -615,29 +662,19 @@ export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }
                 </>
               ) : (
                 <>
-                  <p className="text-sm font-medium text-amber-700">Export requires Pro</p>
+                  <p className="text-sm font-medium text-amber-700">Export requires a paid plan</p>
                   <p className="text-xs text-amber-600">
-                    Upgrade for unlimited 2048px exports, or pay $5 for a single export right now.
+                    Pay $5 for a single 2048px export, or subscribe to Pro for unlimited exports.
                   </p>
-                  <div className="flex gap-2 mt-1">
-                    <button
-                      onClick={() => {
-                        window.dispatchEvent(new CustomEvent('openUpgradePanel'))
-                        onClose()
-                      }}
-                      className="flex-1 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
-                    >
-                      Upgrade to Pro →
-                    </button>
+                  <div className="flex gap-2">
                     {onOneTimeDownload && (
-                      <button
-                        type="button"
-                        onClick={onOneTimeDownload}
-                        className="flex-1 py-2 rounded-xl text-xs font-semibold border border-amber-300 text-amber-700 hover:bg-amber-100 transition-colors"
-                      >
-                        Pay $5 once
+                      <button type="button" onClick={onOneTimeDownload} className="flex-1 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors">
+                        Pay $5 — one-time export
                       </button>
                     )}
+                    <a href="/upgrade" target="_blank" rel="noopener noreferrer" className="flex-1 py-2 rounded-xl text-xs font-semibold text-center border border-amber-300 text-amber-700 hover:bg-amber-100 transition-colors">
+                      Subscribe to Pro →
+                    </a>
                   </div>
                 </>
               )}
@@ -656,7 +693,7 @@ export default function ExportAvatarModal({ isOpen, onClose, onOneTimeDownload }
           <button
             onClick={handleDownload}
             disabled={!canDownload}
-            className="blue-glow-btn px-4 py-2 text-sm font-medium rounded-full disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+            className="px-4 py-2 text-sm font-medium rounded-full transition-colors flex items-center gap-2 disabled:cursor-not-allowed bg-blue-600 hover:bg-blue-700 text-white disabled:bg-slate-200 disabled:text-slate-400"
           >
             {isExporting ? (
               <>

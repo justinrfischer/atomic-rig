@@ -49,6 +49,13 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const subscriptionTier = (user?.publicMetadata?.tier as string | undefined) ?? 'free'
   const { isCreator } = useCreatorStatus()
 
+  // Reload the Clerk user object on mount so publicMetadata (tier) is always
+  // fresh from the server — guards against stale cached values after server-
+  // side metadata changes (e.g. Stripe webhook downgrade).
+  useEffect(() => {
+    user?.reload()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const avatarName = useAvatarStore((state) => state.avatarName)
   const setAvatarName = useAvatarStore((state) => state.setAvatarName)
   const isDirty = useAvatarStore((state) => state.isDirty)
@@ -89,6 +96,41 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
   const [showUnpurchasedModal, setShowUnpurchasedModal] = useState(false)
   const [showShareModal, setShowShareModal] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
+  const [hasOtdCredit, setHasOtdCredit] = useState(false)
+
+  // On return from Stripe (same tab) — detect otd_session param, confirm pending credit
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (!params.has('otd_session')) return
+    fetch('/api/one-time-download')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.hasPending) {
+          setHasOtdCredit(true)
+          setShowExportModal(true)
+          // Clean the URL without a page reload
+          window.history.replaceState({}, '', window.location.pathname)
+        }
+      })
+      .catch(() => {})
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function handleOneTimeDownload() {
+    if (!avatarId) return
+    try {
+      const res = await fetch('/api/one-time-download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ avatarId }),
+      })
+      const data = await res.json()
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl
+      }
+    } catch {
+      // silent — user stays on the modal
+    }
+  }
   
   const fileInputRef = useRef<HTMLInputElement>(null)
   
@@ -385,7 +427,10 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
       {/* Export Avatar Modal */}
       <ExportAvatarModal
         isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}
+        onClose={() => { setShowExportModal(false); setHasOtdCredit(false) }}
+        onOneTimeDownload={isSignedIn ? handleOneTimeDownload : undefined}
+        hasOtdCredit={hasOtdCredit}
+        onOtdConsumed={() => setHasOtdCredit(false)}
       />
 
       {/* Skeleton Download Modal */}
@@ -450,6 +495,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
           isSavingToCollection={isSavingToCollection}
           onExportGLB={() => setShowExportModal(true)}
           glbExportEnabled={process.env.NEXT_PUBLIC_ENABLE_GLB_EXPORT === 'true'}
+          otdCreditReady={hasOtdCredit}
           onShare={() => setShowShareModal(true)}
           shareDisabled={placedBits.length === 0}
           onExportQualityDebug={process.env.NODE_ENV === 'development' ? () => setShowExportQualityDebug(true) : undefined}
@@ -485,6 +531,7 @@ export default function Navbar({ isSaving = false, lastSaveTime = null, storageU
             {subscriptionTier !== 'free' && (
               <Link
                 href="/upgrade"
+                target="_blank"
                 className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                   subscriptionTier === 'dev'
                     ? 'bg-violet-100 text-violet-700 ring-1 ring-violet-300'

@@ -1,7 +1,7 @@
 import { auth } from '@clerk/nextjs/server'
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
-import { getSupabaseAdmin } from '@/lib/supabase'
+import { getSupabaseAdmin, getSupabaseAdminAny } from '@/lib/supabase'
 
 function getStripe() {
   if (!process.env.STRIPE_SECRET_KEY) throw new Error('STRIPE_SECRET_KEY is not set')
@@ -73,6 +73,46 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ success: true, checkoutUrl: session.url })
+}
+
+export async function PATCH() {
+  const { userId } = await auth()
+  if (!userId) {
+    return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 })
+  }
+
+  const supabase = getSupabaseAdminAny()
+
+  // Find the oldest pending credit for this user
+  const { data: pending, error: fetchError } = await supabase
+    .from('one_time_downloads')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('status', 'pending')
+    .order('purchased_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
+
+  if (fetchError) {
+    console.error('[one-time-download PATCH]', fetchError)
+    return NextResponse.json({ success: false, error: 'Failed to fetch credits' }, { status: 500 })
+  }
+
+  if (!pending) {
+    return NextResponse.json({ success: false, error: 'No pending download credit found' }, { status: 404 })
+  }
+
+  const { error: updateError } = await supabase
+    .from('one_time_downloads')
+    .update({ status: 'consumed', consumed_at: new Date().toISOString() })
+    .eq('id', pending.id)
+
+  if (updateError) {
+    console.error('[one-time-download PATCH] update error:', updateError)
+    return NextResponse.json({ success: false, error: 'Failed to consume credit' }, { status: 500 })
+  }
+
+  return NextResponse.json({ success: true })
 }
 
 export async function GET() {

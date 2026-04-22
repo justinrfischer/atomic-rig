@@ -20,6 +20,7 @@ export interface NavMenuProps {
   isSavingToCollection: boolean
   onExportGLB: () => void
   glbExportEnabled: boolean
+  otdCreditReady?: boolean
   onShare: () => void
   shareDisabled?: boolean
   onSellAvatar?: () => void
@@ -374,7 +375,9 @@ export default function NavMenu(props: NavMenuProps) {
               onClick={wrap(props.onExportGLB)}
               data-testid="menu-item-export-glb"
               badge={
-                !props.glbExportEnabled ? (
+                props.otdCreditReady ? (
+                  <span className="text-[10px] bg-emerald-500 text-white px-1.5 py-0.5 rounded font-semibold">1 credit</span>
+                ) : !props.glbExportEnabled ? (
                   <span className="text-[10px] bg-yellow-500 text-black px-1 rounded font-semibold">PRO</span>
                 ) : undefined
               }

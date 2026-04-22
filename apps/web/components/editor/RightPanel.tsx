@@ -182,7 +182,7 @@ export default function RightPanel({
         <div className="flex items-center gap-1 p-1 rounded-2xl border border-blue-100/60 mb-3 sm:mb-4 overflow-hidden"
              style={{ background: 'rgba(219,234,254,0.6)' }}>
 
-          {/* Scrollable named tabs */}
+          {/* Scrollable tabs + AI sparkles */}
           <div
             ref={tabsScrollRef}
             className="flex-1 flex items-center gap-1 overflow-x-auto min-w-0"
@@ -205,20 +205,21 @@ export default function RightPanel({
                 </button>
               )
             })}
-          </div>
 
-          {/* Fixed right: AI tab + collapse */}
-          <div className="flex items-center gap-0.5 flex-shrink-0 pl-1 border-l border-blue-200/50">
             <button
               data-tour="generate-btn"
               onClick={() => setShowGeneratePanel(!showGeneratePanel)}
-              className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all duration-200 ${
+              className={`shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all duration-200 ${
                 showGeneratePanel ? 'tab-active' : 'text-slate-500 hover:text-slate-700'
               }`}
               title="Image to 3D"
             >
               <Sparkles className={`w-3.5 h-3.5 ${showGeneratePanel ? 'neon-icon-sm' : ''}`} />
             </button>
+          </div>
+
+          {/* Fixed right: collapse only */}
+          <div className="flex-shrink-0 pl-1 border-l border-blue-200/50">
             <button
               onClick={() => setCollapsed(true)}
               className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-white/60 transition-colors"
