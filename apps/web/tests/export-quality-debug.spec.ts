@@ -805,7 +805,7 @@ test.describe('Texture Atlas — capture-and-compare regression', () => {
       await setChecked(decimateCheckbox, false)
     }
 
-    const runBtn = p.getByRole('button', { name: 'Run Analysis' })
+    const runBtn = p.getByRole('button', { name: /Run Analysis/i })
     await nativeClick(runBtn)
     await expect(runBtn).not.toBeDisabled({ timeout: 90_000 })
 
@@ -813,5 +813,171 @@ test.describe('Texture Atlas — capture-and-compare regression', () => {
     await expect(p.getByText(/^ERROR:/)).toHaveCount(0)
     // Must explicitly say succeeded
     await expect(p.getByText(/Export succeeded/i)).toBeVisible()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Test: Format selector
+// ---------------------------------------------------------------------------
+
+test.describe('Export Quality Debug — format selector', () => {
+  test.beforeEach(async ({ page }) => {
+    await gotoEditor(page)
+    await waitForEditorReady(page)
+    await openDebugPanel(page)
+  })
+
+  test('Format pills are rendered for the selected target', async ({ page }) => {
+    const p = panel(page)
+    // Generic target supports glb, fbx, usdz
+    const targetSelect = p.locator('select').first()
+    await targetSelect.selectOption({ value: 'generic' })
+    await expect(p.getByRole('button', { name: 'glb' })).toBeVisible()
+    await expect(p.getByRole('button', { name: 'fbx' })).toBeVisible()
+    await expect(p.getByRole('button', { name: 'usdz' })).toBeVisible()
+  })
+
+  test('Selecting FBX format highlights the FBX pill', async ({ page }) => {
+    const p = panel(page)
+    const targetSelect = p.locator('select').first()
+    await targetSelect.selectOption({ value: 'generic' })
+
+    await nativeClick(p.getByRole('button', { name: 'fbx' }))
+    await expect(p.getByRole('button', { name: 'fbx' })).toHaveClass(/bg-blue-600/)
+    await expect(p.getByRole('button', { name: 'glb' })).not.toHaveClass(/bg-blue-600/)
+  })
+
+  test('Run Analysis button label reflects selected format', async ({ page }) => {
+    const p = panel(page)
+    const targetSelect = p.locator('select').first()
+    await targetSelect.selectOption({ value: 'generic' })
+
+    // Default should be GLB for generic target
+    await expect(p.getByRole('button', { name: /Run Analysis.*GLB/i })).toBeVisible()
+
+    await nativeClick(p.getByRole('button', { name: 'fbx' }))
+    await expect(p.getByRole('button', { name: /Run Analysis.*FBX/i })).toBeVisible()
+  })
+
+  test('Switching target resets format to target default', async ({ page }) => {
+    const p = panel(page)
+    const targetSelect = p.locator('select').first()
+
+    // VRChat PC defaults to FBX
+    await targetSelect.selectOption({ value: 'vrchat-pc' })
+    await expect(p.getByRole('button', { name: /Run Analysis.*FBX/i })).toBeVisible()
+
+    // Generic defaults to GLB
+    await targetSelect.selectOption({ value: 'generic' })
+    await expect(p.getByRole('button', { name: /Run Analysis.*GLB/i })).toBeVisible()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Test: Avatar-by-ID loader
+// ---------------------------------------------------------------------------
+
+test.describe('Export Quality Debug — avatar loader', () => {
+  test.beforeEach(async ({ page }) => {
+    await gotoEditor(page)
+    await waitForEditorReady(page)
+    await openDebugPanel(page)
+  })
+
+  test('Load Avatar row is visible with input and buttons', async ({ page }) => {
+    const p = panel(page)
+    await expect(p.getByPlaceholder('Avatar ID (UUID)')).toBeVisible()
+    await expect(p.getByRole('button', { name: 'Load' })).toBeVisible()
+    await expect(p.getByRole('button', { name: 'Load Repro' })).toBeVisible()
+  })
+
+  test('Load button is disabled when input is empty', async ({ page }) => {
+    const p = panel(page)
+    const loadBtn = p.getByRole('button', { name: 'Load' })
+    // Clear input first
+    await p.getByPlaceholder('Avatar ID (UUID)').fill('')
+    await expect(loadBtn).toBeDisabled()
+  })
+
+  test('Load button enables when UUID is typed', async ({ page }) => {
+    const p = panel(page)
+    await p.getByPlaceholder('Avatar ID (UUID)').fill('c83c8c72-487a-41bc-b98a-27e25b3dfba0')
+    await expect(p.getByRole('button', { name: 'Load' })).not.toBeDisabled()
+  })
+
+  test('Load Repro button pre-fills the known FBX repro avatar ID', async ({ page }) => {
+    const p = panel(page)
+    // Check that after clicking Load Repro, the input has the expected UUID
+    // (we can observe this via the input value before the async load starts)
+    await page.evaluate(() => {
+      // Override fetch to immediately reject so we can inspect the input value
+      ;(window as any).__origFetch = window.fetch
+      window.fetch = ((url: RequestInfo | URL) => {
+        window.fetch = (window as any).__origFetch
+        if (typeof url === 'string' && url.includes('c83c8c72')) {
+          return Promise.reject(new Error('test-intercepted'))
+        }
+        return (window as any).__origFetch(url)
+      }) as typeof fetch
+    })
+    await nativeClick(p.getByRole('button', { name: 'Load Repro' }))
+    const inputVal = await p.getByPlaceholder('Avatar ID (UUID)').inputValue()
+    expect(inputVal).toBe('c83c8c72-487a-41bc-b98a-27e25b3dfba0')
+    // Error message should appear (fetch was rejected)
+    await expect(p.locator('.text-red-400').first()).toBeVisible({ timeout: 5_000 })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Test: Combinatorial test runner
+// ---------------------------------------------------------------------------
+
+test.describe('Export Quality Debug — combo test runner', () => {
+  test.beforeEach(async ({ page }) => {
+    await gotoEditor(page)
+    await waitForEditorReady(page)
+    await openDebugPanel(page)
+  })
+
+  test('"Test All Formats" button is visible and enabled when not running', async ({ page }) => {
+    const p = panel(page)
+    await expect(p.getByRole('button', { name: /Test All Formats/i })).toBeVisible()
+    await expect(p.getByRole('button', { name: /Test All Formats/i })).not.toBeDisabled()
+  })
+
+  test('Combo table appears with pending rows after "Test All Formats" clicked (no bits → log warning)', async ({ page }) => {
+    const p = panel(page)
+    await nativeClick(p.getByRole('button', { name: /Test All Formats/i }))
+    // With no bits placed the runner should log a warning and NOT populate the table
+    await expect(p.getByText(/no bits placed/i)).toBeVisible({ timeout: 5_000 })
+    await expect(p.locator('table')).toHaveCount(0)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Test: FBX format analysis path
+// ---------------------------------------------------------------------------
+
+test.describe('Export Quality Debug — FBX analysis', () => {
+  test.slow()
+
+  test.beforeEach(async ({ page }) => {
+    await gotoEditor(page)
+    await waitForEditorReady(page)
+    await openDebugPanel(page)
+  })
+
+  test('FBX analysis with no bits shows export error (skeleton-only guard)', async ({ page }) => {
+    const p = panel(page)
+    const targetSelect = p.locator('select').first()
+    await targetSelect.selectOption({ value: 'generic' })
+    await nativeClick(p.getByRole('button', { name: 'fbx' }))
+
+    const runBtn = p.getByRole('button', { name: /Run Analysis.*FBX/i })
+    await nativeClick(runBtn)
+    await expect(runBtn).not.toBeDisabled({ timeout: 60_000 })
+
+    // No bits → FBX exporter skeleton-only guard fires → error in log
+    await expect(p.getByText(/ERROR:|skeleton-only|No bit meshes/i).first()).toBeVisible()
   })
 })

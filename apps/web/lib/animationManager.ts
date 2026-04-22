@@ -282,6 +282,39 @@ export function blendBackFromPlacementPose(fadeTime: number = 0.35): void {
 }
 
 /**
+ * Seek the mixer to time = 0 (first frame) without stopping playback state.
+ * Forces all animated bones to the clip's first frame, then updates the
+ * mixer so bone matrixWorld values reflect that pose immediately.
+ * Useful before capturing a snapshot so the result is deterministic.
+ *
+ * Returns the time the mixer was at before seeking so the caller can restore it.
+ */
+export function seekToFirstFrame(): number {
+  if (!state.mixer) return 0
+  const prevTime = state.mixer.time
+  // Reset all active actions to t=0 without changing their play/pause state
+  state.actions.forEach((action) => {
+    if (action.isRunning() || action.paused) {
+      action.time = 0
+    }
+  })
+  // Update mixer with delta=0 so bone matrices are pushed through the hierarchy
+  state.mixer.setTime(0)
+  state.mixer.update(0)
+  return prevTime
+}
+
+/**
+ * Seek the mixer to an explicit time value and flush bone matrices.
+ * Use `seekToFirstFrame` for the common frame-0 case.
+ */
+export function seekToTime(timeSeconds: number): void {
+  if (!state.mixer) return
+  state.mixer.setTime(timeSeconds)
+  state.mixer.update(0)
+}
+
+/**
  * Cleanup animation manager
  * Call this when disposing the skeleton
  */

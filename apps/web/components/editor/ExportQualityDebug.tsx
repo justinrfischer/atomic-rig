@@ -29,9 +29,12 @@ import { computeSkeletonQualityMetrics, type SkeletonDebugCapture, type Skeleton
 import SkeletonDebugTab from '@/components/editor/SkeletonDebugTab'
 import { EXPORT_TARGETS } from '@/lib/exportTargets/index'
 import { mergeProcessingOptions } from '@/lib/exportProcessingOptions'
+import type { MeshCombiningMode } from '@/lib/exportProcessingOptions'
 import { initMeshopt } from '@/lib/formatters/meshDecimator'
 import type { ExportProcessingOptions } from '@/lib/exportProcessingOptions'
 import type { PoseId } from '@/lib/skeletonPoser'
+import { hydrateStoreAsync, deserializeAvatar } from '@/lib/avatarSerializer'
+import { seekToFirstFrame, seekToTime, isPlaying as animIsPlaying, pauseAnimation, resumeAnimation } from '@/lib/animationManager'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -363,6 +366,173 @@ interface StepComparison {
   stepIdx: number
   /** 0–100 % similarity vs live scene */
   similarity: number
+}
+
+// ---------------------------------------------------------------------------
+// Texture thumbnails — per-mesh material maps extracted after export
+// ---------------------------------------------------------------------------
+
+interface TextureThumbnail {
+  meshName: string
+  diffuse?: string   // data URL (albedo / base colour)
+  normal?: string    // data URL (normal map)
+  emissive?: string  // data URL (emissive)
+  orm?: string       // data URL (packed ORM — roughness map slot)
+}
+
+// ---------------------------------------------------------------------------
+// Combinatorial test matrix — types and config
+// ---------------------------------------------------------------------------
+
+/** One row in the combo sweep results table. */
+interface ComboTestResult {
+  id: string
+  targetId: string
+  targetLabel: string
+  format: 'glb' | 'fbx' | 'usdz'
+  meshCombine: MeshCombiningMode
+  decimEnabled: boolean
+  targetTriangles: number           // -1 = target default; 0 = off
+  atlasEnabled: boolean
+  atlasResolution: 512 | 1024 | 2048 | 4096
+  status: 'pending' | 'running' | 'pass' | 'fail'
+  error?: string
+  sizeKb?: number
+  /** Data URL — rendered snapshot of the exported / last-pipeline-step scene */
+  snapshot?: string
+  /** 0–100 % similarity vs editor goal snapshot */
+  similarity?: number
+  /** Data URL — pixel diff overlay of goal vs export */
+  diffUrl?: string
+}
+
+/** Pre-set decimation level for the matrix config. */
+interface DecimPreset {
+  label: string
+  triangles: number   // 0 = decimation off
+  enabled: boolean
+}
+
+/** Configures which combinations the sweep runner tests. */
+interface ComboMatrixConfig {
+  /** Enable/disable each export target */
+  targets: Record<string, boolean>
+  /** Enable/disable each format */
+  formats: { glb: boolean; fbx: boolean; usdz: boolean }
+  /** Enable/disable each mesh combine mode */
+  combine: { full: boolean; 'per-material': boolean; 'per-bit': boolean }
+  /** Decimation presets to include in the sweep */
+  decimPresets: DecimPreset[]
+  /** Atlas resolution presets to include (0 = atlasing disabled) */
+  atlasPresets: Array<{ label: string; resolution: 512 | 1024 | 2048 | 4096; enabled: boolean }>
+  /** Whether to include an "atlasing off" column */
+  atlasOff: boolean
+}
+
+const DEFAULT_COMBO_MATRIX: ComboMatrixConfig = {
+  targets: { generic: true, 'vrchat-pc': true, 'vrchat-quest': true, 'vrchat-quest-parented': false },
+  formats: { glb: true, fbx: true, usdz: false },
+  combine: { full: true, 'per-material': true, 'per-bit': true },
+  decimPresets: [
+    { label: 'off',  triangles: 0,     enabled: true  },
+    { label: '20k',  triangles: 20000, enabled: true  },
+    { label: '10k',  triangles: 10000, enabled: true  },
+    { label: '5k',   triangles: 5000,  enabled: false },
+  ],
+  atlasPresets: [
+    { label: '512',  resolution: 512,  enabled: true  },
+    { label: '1024', resolution: 1024, enabled: true  },
+    { label: '2048', resolution: 2048, enabled: false },
+  ],
+  atlasOff: true,
+}
+
+/** Build the flat list of combinations from a matrix config. */
+function buildComboTests(cfg: ComboMatrixConfig): Omit<ComboTestResult, 'status' | 'id'>[] {
+  const out: Omit<ComboTestResult, 'status' | 'id'>[] = []
+  const enabledTargets = EXPORT_TARGETS.filter((t) => cfg.targets[t.id])
+  const enabledFormats = (['glb', 'fbx', 'usdz'] as const).filter((f) => cfg.formats[f])
+  const enabledCombine = (['full', 'per-material', 'per-bit'] as const).filter((c) => cfg.combine[c])
+
+  for (const target of enabledTargets) {
+    for (const fmt of enabledFormats) {
+      // Skip format if not supported by this target
+      if (target.supportedFormats && !target.supportedFormats.includes(fmt)) continue
+      for (const combine of enabledCombine) {
+        // Decimate sweep
+        for (const decim of cfg.decimPresets) {
+          if (!decim.enabled) continue
+          // Atlas sweep
+          if (cfg.atlasOff) {
+            out.push({
+              targetId: target.id, targetLabel: target.label, format: fmt,
+              meshCombine: combine,
+              decimEnabled: decim.triangles > 0, targetTriangles: decim.triangles > 0 ? decim.triangles : -1,
+              atlasEnabled: false, atlasResolution: 512,
+            })
+          }
+          for (const atlas of cfg.atlasPresets) {
+            if (!atlas.enabled) continue
+            // 'full' combine without atlasing is fine; atlasing mandatory for full+multi-material
+            out.push({
+              targetId: target.id, targetLabel: target.label, format: fmt,
+              meshCombine: combine,
+              decimEnabled: decim.triangles > 0, targetTriangles: decim.triangles > 0 ? decim.triangles : -1,
+              atlasEnabled: true, atlasResolution: atlas.resolution,
+            })
+          }
+        }
+      }
+    }
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------
+// Texture thumbnail extractor — pull data URLs from mesh materials
+// ---------------------------------------------------------------------------
+
+function extractTextureThumbnailsFromScene(scene: THREE.Object3D): TextureThumbnail[] {
+  const result: TextureThumbnail[] = []
+  scene.traverse((obj) => {
+    const m = obj as THREE.SkinnedMesh
+    if (!m.isMesh) return
+    const rawMat = Array.isArray(m.material) ? m.material[0] : m.material
+    if (!rawMat) return
+    const std = rawMat as THREE.MeshStandardMaterial
+
+    const toDataUrl = (tex: THREE.Texture | null | undefined): string | undefined => {
+      if (!tex?.image) return undefined
+      const img = tex.image
+      if (typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
+        return img.toDataURL('image/png')
+      }
+      const c = document.createElement('canvas')
+      if (typeof HTMLImageElement !== 'undefined' && img instanceof HTMLImageElement) {
+        c.width = img.naturalWidth || img.width
+        c.height = img.naturalHeight || img.height
+        c.getContext('2d')?.drawImage(img, 0, 0)
+      } else if (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap) {
+        c.width = img.width; c.height = img.height
+        c.getContext('2d')?.drawImage(img, 0, 0)
+      } else if (typeof OffscreenCanvas !== 'undefined' && img instanceof OffscreenCanvas) {
+        c.width = img.width; c.height = img.height
+        c.getContext('2d')?.drawImage(img as unknown as CanvasImageSource, 0, 0)
+      } else {
+        return undefined
+      }
+      return c.toDataURL('image/png')
+    }
+
+    result.push({
+      meshName: m.name || '(unnamed)',
+      diffuse:  toDataUrl(std.map),
+      normal:   toDataUrl(std.normalMap),
+      emissive: toDataUrl(std.emissiveMap),
+      orm:      toDataUrl(std.roughnessMap ?? std.metalnessMap),
+    })
+  })
+  return result
 }
 
 // ---------------------------------------------------------------------------
@@ -908,13 +1078,28 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
   const [displayMode, setDisplayMode] = useState<DisplayMode>('textured')
   const [uvChecker, setUVChecker] = useState<THREE.Texture | null>(null)
 
-  // Export settings (mirrors ExportGLBModal)
+  // Export settings (mirrors ExportAvatarModal)
+  const [format, setFormat] = useState<'glb' | 'fbx' | 'usdz'>('glb')
   const [targetId, setTargetId] = useState('generic')
   const [poseId, setPoseId] = useState<PoseId | undefined>(undefined)
   const [decimEnabled, setDecimEnabled] = useState(false)
   const [targetTris, setTargetTris] = useState(10000)
   const [atlasEnabled, setAtlasEnabled] = useState(false)
   const [atlasRes, setAtlasRes] = useState<512 | 1024 | 2048 | 4096>(1024)
+
+  // Avatar-by-ID loader
+  const [loadAvatarIdInput, setLoadAvatarIdInput] = useState('')
+  const [isLoadingAvatar, setIsLoadingAvatar] = useState(false)
+  const [loadAvatarError, setLoadAvatarError] = useState<string | null>(null)
+
+  // Texture thumbnails + combo test
+  const [textureThumbnails, setTextureThumbnails] = useState<TextureThumbnail[]>([])
+  const [comboResults, setComboResults] = useState<ComboTestResult[]>([])
+  const [isRunningCombos, setIsRunningCombos] = useState(false)
+  const [comboMatrixConfig, setComboMatrixConfig] = useState<ComboMatrixConfig>(DEFAULT_COMBO_MATRIX)
+  const [showMatrixConfig, setShowMatrixConfig] = useState(false)
+  /** Goal snapshot captured from the live scene at the start of each combo run */
+  const [goalCapture, setGoalCapture] = useState<string | null>(null)
 
   // Side states
   const [liveScene, setLiveScene] = useState<THREE.Object3D | null>(null)
@@ -964,7 +1149,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
   const [comparison, setComparison] = useState<ComparisonResult | null>(null)
   const [isComparing, setIsComparing] = useState(false)
 
-  // Reset export target defaults when targetId changes
+  // Reset export target defaults (including format) when targetId changes
   useEffect(() => {
     const t = EXPORT_TARGETS.find((t) => t.id === targetId)
     if (!t) return
@@ -974,10 +1159,12 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
       : t.limits.triangles)
     setAtlasEnabled(t.defaultProcessing.atlasing.enabled)
     setAtlasRes(t.defaultProcessing.atlasing.resolution)
+    setFormat(t.defaultFormat ?? 'glb')
   }, [targetId])
 
-  const runAnalysis = useCallback(async (poseOverride?: PoseId) => {
+  const runAnalysis = useCallback(async (poseOverride?: PoseId, formatOverride?: 'glb' | 'fbx' | 'usdz') => {
     const effectivePoseId = poseOverride ?? poseId
+    const effectiveFormat = formatOverride ?? format
     setIsRunning(true)
     setLiveScene(null)
     setExportedScene(null)
@@ -992,12 +1179,26 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
     setSkeletonDebugFbx(null)
     setSkeletonMetricsGlb(null)
     setSkeletonMetricsFbx(null)
-    addLog('--- Starting quality analysis ---')
+    setTextureThumbnails([])
+    addLog(`--- Starting quality analysis (${effectiveFormat.toUpperCase()}) ---`)
 
     try {
-      // --- Left: live editor quality ---
-      addLog('Collecting live scene meshes…')
+      // --- Left: live editor quality — always captured at frame 0 ---
+      // Pause animation and seek to frame 0 so the live scene snapshot is
+      // consistent with the exported scene (which is also baked at frame 0).
+      addLog('Collecting live scene meshes (frame 0)…')
+      const wasPlayingAnalysis = animIsPlaying()
+      let prevAnimTimeAnalysis = 0
+      if (wasPlayingAnalysis) pauseAnimation()
+      prevAnimTimeAnalysis = seekToFirstFrame()
+      getSkeletonGLTFScene()?.parent?.updateMatrixWorld(true)
+
       const live = collectLiveScene()
+
+      // Restore animation immediately — exporter doesn't need it frozen
+      seekToTime(prevAnimTimeAnalysis)
+      if (wasPlayingAnalysis) resumeAnimation()
+
       const ls = collectStats(live)
       if (ls.meshes.length === 0) {
         addLog('⚠ No bit meshes found in live scene — bits may still be loading or not yet parented to bones.')
@@ -1007,7 +1208,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
       setLiveStats(ls)
 
       // --- Right: run export pipeline, parse back ---
-      addLog(`Running export pipeline: target=${targetId}, decim=${decimEnabled}, atlas=${atlasEnabled}…`)
+      addLog(`Running export pipeline: target=${targetId}, format=${effectiveFormat}, decim=${decimEnabled}, atlas=${atlasEnabled}…`)
 
       const processingOverride: Partial<ExportProcessingOptions> = {
         decimation: { enabled: decimEnabled, targetTriangles: targetTris },
@@ -1019,8 +1220,9 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
         avatarName: avatarNameRef.current,
         poseId: effectivePoseId,
         processing: processingOverride,
+        format: effectiveFormat,
         captureSteps: true,
-        debugSkeletonCapture: true,
+        debugSkeletonCapture: effectiveFormat !== 'usdz',
       })
 
       if (!result.success || !result.blob) {
@@ -1035,12 +1237,54 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
         result.warnings.forEach((w) => addLog(`⚠ ${w.message}`))
       }
 
-      addLog(`Export succeeded (${(result.blob.size / 1024).toFixed(1)} KB). Storing blob & parsing back…`)
+      addLog(`Export succeeded (${(result.blob.size / 1024).toFixed(1)} KB). Storing blob…`)
       // Store blob + pipeline step previews immediately.
       setExportBlob(result.blob)
       if (result.steps?.length) {
         setPipelineSteps(result.steps)
         addLog(`Step previews ready: ${result.steps.map((s) => s.label).join(', ')}`)
+      }
+
+      // For non-GLB formats: skip GLTFLoader — use last pipeline step as the right panel preview
+      if (effectiveFormat !== 'glb') {
+        const lastStep = result.steps && result.steps.length > 0
+          ? result.steps[result.steps.length - 1]
+          : null
+        if (lastStep) {
+          const es = collectStats(lastStep.scene)
+          setExportedScene(lastStep.scene)
+          setExportedStats(es)
+          setSelectedStepIdx(result.steps!.length - 1)
+          addLog(`${effectiveFormat.toUpperCase()} right panel: "${lastStep.label}" step preview (${es.totalTris.toLocaleString()} tris)`)
+          const thumbs = extractTextureThumbnailsFromScene(lastStep.scene)
+          setTextureThumbnails(thumbs)
+          addLog(`Texture thumbnails: ${thumbs.length} mesh(es), ${thumbs.filter(t => t.diffuse).length} with diffuse`)
+        } else {
+          addLog(`⚠ No pipeline steps captured — right panel will be empty`)
+        }
+
+        // Still run degradation comparisons for non-GLB pipeline steps
+        if (result.steps && result.steps.length > 0) {
+          addLog('Running degradation comparisons…')
+          try {
+            const liveSnapNonGlb = captureSceneSnapshot(live)
+            const comparisonsNonGlb: StepComparison[] = []
+            for (let i = 0; i < result.steps.length; i++) {
+              const step = result.steps[i]
+              const stepSnap = captureSceneSnapshot(step.scene)
+              const cmp = await doImageComparison(liveSnapNonGlb, stepSnap, 0)
+              comparisonsNonGlb.push({ stepIdx: i, similarity: cmp.similarity })
+              addLog(`${step.label}: ${cmp.similarity.toFixed(1)}% vs live`)
+            }
+            setStepComparisons(comparisonsNonGlb)
+          } catch (cmpErr) {
+            addLog(`Degradation comparison error: ${cmpErr instanceof Error ? cmpErr.message : String(cmpErr)}`)
+          }
+        }
+
+        addLog('Analysis complete.')
+        setIsRunning(false)
+        return
       }
 
       // Process GLB skeleton debug capture
@@ -1056,7 +1300,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
         )
       }
 
-      // Run FBX export for skeleton debug (no GLTFLoader parse needed)
+      // For GLB-format runs: also capture FBX skeleton debug
       addLog('Running FBX skeleton capture…')
       try {
         const fbxResult = await exportAvatar(placedBitsRef.current, {
@@ -1119,6 +1363,13 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
       setExportedScene(gltf.scene)
       setExportedStats(es)
 
+      // Extract texture thumbnails from the parsed GLB scene
+      const glbThumbs = extractTextureThumbnailsFromScene(gltf.scene)
+      setTextureThumbnails(glbThumbs)
+      if (glbThumbs.length > 0) {
+        addLog(`Texture thumbnails: ${glbThumbs.length} mesh(es), ${glbThumbs.filter(t => t.diffuse).length} with diffuse`)
+      }
+
       // Auto-run degradation comparisons: capture live scene once, then compare
       // each pipeline step and the final GLB against it.
       if (result.steps && result.steps.length > 0) {
@@ -1154,7 +1405,146 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
     }
 
     setIsRunning(false)
-  }, [targetId, poseId, decimEnabled, targetTris, atlasEnabled, atlasRes, addLog])
+  }, [targetId, format, poseId, decimEnabled, targetTris, atlasEnabled, atlasRes, addLog])
+
+  // ---------------------------------------------------------------------------
+  // Load avatar by ID from the API
+  // ---------------------------------------------------------------------------
+  const loadAvatarById = useCallback(async (avatarId: string) => {
+    const id = avatarId.trim()
+    if (!id) return
+    setIsLoadingAvatar(true)
+    setLoadAvatarError(null)
+    addLog(`Loading avatar ${id}…`)
+    try {
+      const res = await fetch(`/api/avatars/${id}`)
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`)
+      const json = await res.json()
+      const row = json.avatar
+      if (!row?.data) throw new Error('No avatar.data in response')
+      // row.data is the serialized Avatar JSONB — parse through deserializeAvatar for normalization
+      const avatarObj = deserializeAvatar(JSON.stringify(row.data))
+      const result = await hydrateStoreAsync(avatarObj)
+      addLog(`Avatar loaded: ${row.name ?? row.id} (${result.warnings.length ? result.warnings.join(', ') : 'no warnings'})`)
+      if (result.missingBits?.length) addLog(`⚠ Missing bits: ${result.missingBits.join(', ')}`)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      setLoadAvatarError(msg)
+      addLog(`Load avatar failed: ${msg}`)
+    } finally {
+      setIsLoadingAvatar(false)
+    }
+  }, [addLog])
+
+  // ---------------------------------------------------------------------------
+  // Combinatorial test — runs all (target × format) combinations
+  // ---------------------------------------------------------------------------
+  const runAllCombinations = useCallback(async () => {
+    if (placedBitsRef.current.length === 0) {
+      addLog('⚠ No bits placed — load an avatar or place bits before running combo test')
+      return
+    }
+    setIsRunningCombos(true)
+    setComboResults([])
+
+    // --- Capture goal image from the live scene at frame 0 ---
+    addLog('--- Combo matrix: capturing goal snapshot (frame 0) ---')
+    let goalUrl: string | null = null
+    const wasPlaying = animIsPlaying()
+    let prevAnimTime = 0
+    try {
+      // Pause and seek to frame 0 so every snapshot in this run is deterministic
+      if (wasPlaying) pauseAnimation()
+      prevAnimTime = seekToFirstFrame()
+      // Force bone matrices to propagate to the static bit meshes
+      const skeletonScene = getSkeletonGLTFScene()
+      skeletonScene?.parent?.updateMatrixWorld(true)
+
+      const liveForCapture = collectLiveScene()
+      goalUrl = captureSceneSnapshot(liveForCapture)
+      setGoalCapture(goalUrl)
+      addLog(`Goal captured at frame 0 (${goalUrl.length} bytes)`)
+    } catch (e) {
+      addLog(`⚠ Goal capture failed: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    // NOTE: we keep animation paused at frame 0 for the entire combo run so
+    // every export and snapshot sees the same skeleton pose. We restore below.
+
+    // --- Build combo list ---
+    const comboDefs = buildComboTests(comboMatrixConfig)
+    const initial: ComboTestResult[] = comboDefs.map((def, i) => ({
+      ...def,
+      id: `combo-${i}`,
+      status: 'pending' as const,
+    }))
+    setComboResults(initial)
+    const results = [...initial]
+
+    addLog(`--- Running ${results.length} combinations ---`)
+
+    for (let i = 0; i < results.length; i++) {
+      const r = results[i]
+      results[i] = { ...r, status: 'running' }
+      setComboResults([...results])
+      const label = `${r.targetId}×${r.format} [${r.meshCombine}${r.decimEnabled ? ` ${r.targetTriangles}tri` : ''}${r.atlasEnabled ? ` atlas${r.atlasResolution}` : ''}]`
+      addLog(`Testing ${label}…`)
+      try {
+        const processingOverride: Partial<ExportProcessingOptions> = {
+          meshCombining: r.meshCombine,
+          decimation: { enabled: r.decimEnabled, targetTriangles: r.targetTriangles },
+          atlasing: { enabled: r.atlasEnabled, resolution: r.atlasResolution },
+        }
+        const exportResult = await exportAvatar(placedBitsRef.current, {
+          targetId: r.targetId,
+          avatarName: avatarNameRef.current,
+          format: r.format,
+          captureSteps: true,
+          processing: processingOverride,
+        })
+
+        if (exportResult.success && exportResult.blob) {
+          const sizeKb = Math.round(exportResult.blob.size / 1024)
+
+          // --- Visual comparison against goal ---
+          let snapshot: string | undefined
+          let similarity: number | undefined
+          let diffUrl: string | undefined
+
+          if (goalUrl && exportResult.steps && exportResult.steps.length > 0) {
+            try {
+              const lastStep = exportResult.steps[exportResult.steps.length - 1]
+              snapshot = captureSceneSnapshot(lastStep.scene)
+              const cmp = await doImageComparison(goalUrl, snapshot, SIMILARITY_THRESHOLD)
+              similarity = cmp.similarity
+              diffUrl = cmp.diffUrl
+            } catch (e) {
+              addLog(`  ⚠ Visual comparison failed: ${e instanceof Error ? e.message : String(e)}`)
+            }
+          }
+
+          results[i] = { ...results[i], status: 'pass', sizeKb, snapshot, similarity, diffUrl }
+          addLog(`  ✓ ${label}: ${sizeKb} KB${similarity != null ? ` · ${similarity.toFixed(1)}% sim` : ''}`)
+        } else {
+          const errMsg = exportResult.errors.map((e) => e.message).join('; ') || 'Unknown error'
+          results[i] = { ...results[i], status: 'fail', error: errMsg }
+          addLog(`  ✗ ${label}: ${errMsg}`)
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        results[i] = { ...results[i], status: 'fail', error: msg }
+        addLog(`  ✗ ${label}: ${msg}`)
+      }
+      setComboResults([...results])
+    }
+
+    const passed = results.filter((r) => r.status === 'pass').length
+    addLog(`Combo matrix complete: ${passed}/${results.length} passed`)
+    setIsRunningCombos(false)
+
+    // Restore animation state now that all exports + snapshots are done
+    seekToTime(prevAnimTime)
+    if (wasPlaying) resumeAnimation()
+  }, [addLog, comboMatrixConfig])
 
   const compareSnapshots = useCallback(async () => {
     const leftUrl = leftCaptureRef.current?.()
@@ -1194,7 +1584,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
           <h1 className="text-base font-bold text-white">Export Quality Debug</h1>
           <span className="text-[10px] bg-amber-900 text-amber-300 px-1.5 py-0.5 rounded font-semibold">DEV</span>
         </div>
-        <span className="text-xs text-gray-500">A/B compare editor quality vs downloaded GLB</span>
+        <span className="text-xs text-gray-500">A/B compare editor quality vs downloaded file &mdash; all formats &amp; targets</span>
         <div className="ml-auto flex items-center gap-2">
           {/* Display mode */}
           <div className="flex rounded-lg overflow-hidden border border-gray-700 text-xs">
@@ -1254,6 +1644,38 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
 
       {/* ─── Scrollable body ─────────────────────────────────────────────── */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
+
+        {/* ─── Avatar-by-ID Loader ─────────────────────────────────────── */}
+        <div className="flex items-center gap-3 bg-gray-900 border border-gray-800 rounded-xl px-4 py-2.5 flex-wrap">
+          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider shrink-0">Load Avatar</span>
+          <input
+            type="text"
+            value={loadAvatarIdInput}
+            onChange={(e) => setLoadAvatarIdInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') loadAvatarById(loadAvatarIdInput) }}
+            placeholder="Avatar ID (UUID)"
+            className="flex-1 min-w-48 px-2.5 py-1.5 bg-gray-800 border border-gray-700 rounded text-sm text-white font-mono placeholder-gray-600 focus:outline-none focus:border-blue-500"
+          />
+          <button
+            onClick={() => loadAvatarById(loadAvatarIdInput)}
+            disabled={isLoadingAvatar || !loadAvatarIdInput.trim()}
+            className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-600 disabled:bg-gray-700 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition-colors"
+          >
+            {isLoadingAvatar ? 'Loading…' : 'Load'}
+          </button>
+          <button
+            onClick={() => { setLoadAvatarIdInput('c83c8c72-487a-41bc-b98a-27e25b3dfba0'); loadAvatarById('c83c8c72-487a-41bc-b98a-27e25b3dfba0') }}
+            disabled={isLoadingAvatar}
+            title="Load avatar c83c8c72 (FBX scrambled texture repro case)"
+            className="px-3 py-1.5 bg-amber-800 hover:bg-amber-700 disabled:bg-gray-700 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition-colors"
+          >
+            Load Repro
+          </button>
+          {loadAvatarError && (
+            <span className="text-xs text-red-400 font-mono">{loadAvatarError}</span>
+          )}
+        </div>
+
         {/* Settings + Run row */}
         <div className="flex flex-wrap items-end gap-4 bg-gray-900 border border-gray-800 rounded-xl px-4 py-3">
           {/* Target */}
@@ -1282,6 +1704,28 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
               <option value="t-pose">T-Pose</option>
               <option value="a-pose">A-Pose</option>
             </select>
+          </div>
+
+          {/* Format */}
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-gray-500">Format</label>
+            <div className="flex rounded-lg overflow-hidden border border-gray-700 text-xs">
+              {(() => {
+                const t = EXPORT_TARGETS.find((t) => t.id === targetId)
+                const supported = t?.supportedFormats ?? ['glb', 'fbx']
+                return supported.map((fmt) => (
+                  <button
+                    key={fmt}
+                    onClick={() => setFormat(fmt)}
+                    className={`px-3 py-1.5 uppercase font-semibold transition-colors ${
+                      format === fmt ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-gray-200'
+                    }`}
+                  >
+                    {fmt}
+                  </button>
+                ))
+              })()}
+            </div>
           </div>
 
           {/* Decimation */}
@@ -1329,15 +1773,190 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
             <option value={4096}>4096px</option>
           </select>
 
-          {/* Run button */}
-          <button
-            onClick={() => runAnalysis()}
-            disabled={isRunning}
-            className="ml-auto px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-gray-700 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors"
-          >
-            {isRunning ? 'Running…' : 'Run Analysis'}
-          </button>
+          {/* Run + Combo buttons */}
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              onClick={() => setShowMatrixConfig((v) => !v)}
+              title="Configure combo test matrix — targets, formats, mesh combine, decimation, atlas"
+              className={`px-3 py-2 text-sm font-semibold rounded-lg border transition-colors ${
+                showMatrixConfig
+                  ? 'bg-teal-900 border-teal-600 text-teal-200'
+                  : 'bg-gray-800 border-gray-700 text-gray-400 hover:text-gray-200'
+              }`}
+            >
+              Matrix {showMatrixConfig ? '▲' : '▼'}
+            </button>
+            <button
+              onClick={() => runAllCombinations()}
+              disabled={isRunning || isRunningCombos}
+              title="Run the configured combo matrix — capture goal snapshot and compare each export visually"
+              className="px-4 py-2 bg-teal-700 hover:bg-teal-600 disabled:bg-gray-700 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors"
+            >
+              {isRunningCombos ? 'Testing…' : `Test Matrix (${buildComboTests(comboMatrixConfig).length})`}
+            </button>
+            <button
+              onClick={() => runAnalysis()}
+              disabled={isRunning || isRunningCombos}
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-gray-700 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors"
+            >
+              {isRunning ? 'Running…' : `Run Analysis (${format.toUpperCase()})`}
+            </button>
+          </div>
         </div>
+
+        {/* ─── Combo Matrix Config ──────────────────────────────────────── */}
+        {showMatrixConfig && (
+          <div className="bg-gray-900 border border-teal-900 rounded-xl p-4 space-y-3 text-xs">
+            <div className="flex items-center gap-2">
+              <h3 className="font-semibold text-teal-300 uppercase tracking-wider">Combo Matrix Config</h3>
+              <span className="text-gray-500 ml-auto">{buildComboTests(comboMatrixConfig).length} combinations</span>
+              <button
+                onClick={() => setComboMatrixConfig(DEFAULT_COMBO_MATRIX)}
+                className="text-gray-500 hover:text-gray-300 transition-colors"
+              >reset</button>
+            </div>
+
+            {/* Targets */}
+            <div className="flex items-start gap-3 flex-wrap">
+              <span className="text-gray-400 w-20 shrink-0 mt-0.5">Targets</span>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                {EXPORT_TARGETS.map((t) => (
+                  <label key={t.id} className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={comboMatrixConfig.targets[t.id] ?? false}
+                      onChange={(e) => setComboMatrixConfig((prev) => ({
+                        ...prev,
+                        targets: { ...prev.targets, [t.id]: e.target.checked },
+                      }))}
+                      className="accent-teal-500"
+                    />
+                    <span className="text-gray-300">{t.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* Formats */}
+            <div className="flex items-start gap-3 flex-wrap">
+              <span className="text-gray-400 w-20 shrink-0 mt-0.5">Formats</span>
+              <div className="flex gap-4">
+                {(['glb', 'fbx', 'usdz'] as const).map((f) => (
+                  <label key={f} className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={comboMatrixConfig.formats[f]}
+                      onChange={(e) => setComboMatrixConfig((prev) => ({
+                        ...prev,
+                        formats: { ...prev.formats, [f]: e.target.checked },
+                      }))}
+                      className="accent-teal-500"
+                    />
+                    <span className="text-gray-300 uppercase font-mono">{f}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* Mesh Combine */}
+            <div className="flex items-start gap-3 flex-wrap">
+              <span className="text-gray-400 w-20 shrink-0 mt-0.5">Combine</span>
+              <div className="flex gap-4">
+                {(['full', 'per-material', 'per-bit'] as const).map((c) => (
+                  <label key={c} className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={comboMatrixConfig.combine[c]}
+                      onChange={(e) => setComboMatrixConfig((prev) => ({
+                        ...prev,
+                        combine: { ...prev.combine, [c]: e.target.checked },
+                      }))}
+                      className="accent-teal-500"
+                    />
+                    <span className="text-gray-300 font-mono">{c}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* Decimation presets */}
+            <div className="flex items-start gap-3 flex-wrap">
+              <span className="text-gray-400 w-20 shrink-0 mt-0.5">Decimation</span>
+              <div className="flex flex-wrap gap-x-3 gap-y-1.5 items-center">
+                {comboMatrixConfig.decimPresets.map((preset, i) => (
+                  <div key={i} className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={preset.enabled}
+                      onChange={(e) => setComboMatrixConfig((prev) => {
+                        const decimPresets = [...prev.decimPresets]
+                        decimPresets[i] = { ...decimPresets[i], enabled: e.target.checked }
+                        return { ...prev, decimPresets }
+                      })}
+                      className="accent-teal-500"
+                    />
+                    {preset.triangles === 0 ? (
+                      <span className="text-gray-300 font-mono">off</span>
+                    ) : (
+                      <input
+                        type="number"
+                        value={preset.triangles}
+                        onChange={(e) => setComboMatrixConfig((prev) => {
+                          const decimPresets = [...prev.decimPresets]
+                          decimPresets[i] = { ...decimPresets[i], triangles: Math.max(4, parseInt(e.target.value) || 4) }
+                          return { ...prev, decimPresets }
+                        })}
+                        className="w-16 px-1.5 py-0.5 bg-gray-800 border border-gray-700 rounded text-gray-200 font-mono text-xs"
+                        min={4}
+                        step={1000}
+                      />
+                    )}
+                    {preset.triangles > 0 && <span className="text-gray-500">tris</span>}
+                  </div>
+                ))}
+                <button
+                  onClick={() => setComboMatrixConfig((prev) => ({
+                    ...prev,
+                    decimPresets: [...prev.decimPresets, { label: 'custom', triangles: 7500, enabled: true }],
+                  }))}
+                  className="text-gray-500 hover:text-teal-400 transition-colors ml-1"
+                  title="Add custom decimation preset"
+                >+ add</button>
+              </div>
+            </div>
+
+            {/* Atlas presets */}
+            <div className="flex items-start gap-3 flex-wrap">
+              <span className="text-gray-400 w-20 shrink-0 mt-0.5">Atlas</span>
+              <div className="flex flex-wrap gap-x-3 gap-y-1.5 items-center">
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={comboMatrixConfig.atlasOff}
+                    onChange={(e) => setComboMatrixConfig((prev) => ({ ...prev, atlasOff: e.target.checked }))}
+                    className="accent-teal-500"
+                  />
+                  <span className="text-gray-300 font-mono">off</span>
+                </label>
+                {comboMatrixConfig.atlasPresets.map((preset, i) => (
+                  <label key={i} className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={preset.enabled}
+                      onChange={(e) => setComboMatrixConfig((prev) => {
+                        const atlasPresets = [...prev.atlasPresets]
+                        atlasPresets[i] = { ...atlasPresets[i], enabled: e.target.checked }
+                        return { ...prev, atlasPresets }
+                      })}
+                      className="accent-teal-500"
+                    />
+                    <span className="text-gray-300 font-mono">{preset.label}px</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ─── Skeleton tab content ─────────────────────────────────────── */}
         {activeTab === 'skeleton' && hasSkeletonData && (
@@ -1429,17 +2048,19 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
                     <span className="ml-1 opacity-50 text-[10px]">{step.triCount.toLocaleString()}</span>
                   </button>
                 ))}
-                <button
-                  onClick={() => setSelectedStepIdx(-1)}
-                  title="Show the final exported GLB (round-trip through GLTFExporter + GLTFLoader)"
-                  className={`px-2 py-0.5 rounded transition-colors ${
-                    selectedStepIdx === -1
-                      ? 'bg-green-700 text-white'
-                      : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                  }`}
-                >
-                  Final GLB
-                </button>
+                {format === 'glb' && (
+                  <button
+                    onClick={() => setSelectedStepIdx(-1)}
+                    title="Show the final exported GLB (round-trip through GLTFExporter + GLTFLoader)"
+                    className={`px-2 py-0.5 rounded transition-colors ${
+                      selectedStepIdx === -1
+                        ? 'bg-green-700 text-white'
+                        : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                    }`}
+                  >
+                    Final GLB
+                  </button>
+                )}
               </div>
             )}
             <ViewportPanel
@@ -1460,7 +2081,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
                 : exportedStats}
               loading={isRunning && !exportedScene && !exportError && pipelineSteps.length === 0}
               error={selectedStepIdx === -1 ? exportError : undefined}
-              onDownload={selectedStepIdx === -1 && exportBlob ? () => downloadGLB(exportBlob, `${avatarNameRef.current}.glb`) : undefined}
+              onDownload={exportBlob ? () => downloadGLB(exportBlob, `${avatarNameRef.current}.${format}`) : undefined}
               displayMode={displayMode}
               uvChecker={uvChecker}
               syncRef={rightControlsRef}
@@ -1523,6 +2144,43 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
           </div>
         )}
 
+        {/* Texture thumbnails — shown after any format analysis */}
+        {textureThumbnails.length > 0 && (
+          <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Texture Maps</h3>
+              <span className="text-xs text-gray-600">{textureThumbnails.length} mesh(es) — inspect for scrambled/missing textures</span>
+              <button onClick={() => setTextureThumbnails([])} className="ml-auto text-xs text-gray-600 hover:text-gray-400">clear</button>
+            </div>
+            <div className="space-y-3">
+              {textureThumbnails.map((t, i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <div className="w-28 shrink-0">
+                    <div className="text-xs font-mono text-gray-300 truncate" title={t.meshName}>{t.meshName}</div>
+                    <div className="text-[10px] text-gray-600">mesh {i}</div>
+                  </div>
+                  {(['diffuse', 'normal', 'emissive', 'orm'] as const).map((channel) => (
+                    <div key={channel} className="flex flex-col items-center gap-1">
+                      <span className="text-[10px] text-gray-500 uppercase tracking-wide">{channel}</span>
+                      {t[channel] ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={t[channel]}
+                          alt={`${t.meshName} ${channel}`}
+                          className="w-16 h-16 object-cover rounded border border-gray-700 bg-gray-950"
+                          style={{ imageRendering: 'pixelated' }}
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded border border-gray-800 bg-gray-950 flex items-center justify-center text-[10px] text-gray-700">—</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Diff table — only when both sides have data */}
         {liveStats && exportedStats && (
           <DiffTable liveStats={liveStats} exportedStats={exportedStats} />
@@ -1553,20 +2211,163 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
           </div>
         )}
 
+        {/* Combinatorial test results */}
+        {comboResults.length > 0 && (
+          <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-3 flex-wrap">
+              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Combo Matrix Results</h3>
+              <span className="text-xs text-gray-600">
+                {comboResults.filter(r => r.status === 'pass').length}/{comboResults.length} passed
+              </span>
+              {goalCapture && (
+                <div className="flex items-center gap-1.5 ml-2">
+                  <span className="text-[10px] text-gray-500">goal:</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={goalCapture}
+                    alt="goal"
+                    className="w-8 h-8 rounded border border-green-800 bg-gray-950 object-cover"
+                    style={{ imageRendering: 'pixelated' }}
+                    title="Editor goal snapshot — all exports are compared against this"
+                  />
+                </div>
+              )}
+              {!isRunningCombos && (
+                <button onClick={() => { setComboResults([]); setGoalCapture(null) }} className="ml-auto text-xs text-gray-600 hover:text-gray-400">clear</button>
+              )}
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs font-mono border-collapse">
+                <thead>
+                  <tr className="text-gray-500 text-[10px]">
+                    <th className="text-left pb-1.5 pr-2">Target</th>
+                    <th className="text-left pb-1.5 px-1">Fmt</th>
+                    <th className="text-left pb-1.5 px-1">Combine</th>
+                    <th className="text-left pb-1.5 px-1">Decim</th>
+                    <th className="text-left pb-1.5 px-1">Atlas</th>
+                    <th className="text-center pb-1.5 px-1">Status</th>
+                    <th className="text-right pb-1.5 px-1">Size</th>
+                    <th className="text-center pb-1.5 px-1">Goal</th>
+                    <th className="text-center pb-1.5 px-1">Export</th>
+                    <th className="text-center pb-1.5 px-1">Diff</th>
+                    <th className="text-right pb-1.5 px-1">Sim%</th>
+                    <th className="text-left pb-1.5 pl-2">Error</th>
+                    <th className="pb-1.5"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {comboResults.map((r) => (
+                    <tr key={r.id} className="border-t border-gray-800 hover:bg-gray-800/30 align-middle">
+                      <td className="py-1.5 pr-2 text-gray-300 whitespace-nowrap">{r.targetLabel}</td>
+                      <td className="py-1.5 px-1 text-gray-400 uppercase">{r.format}</td>
+                      <td className="py-1.5 px-1 text-gray-400">{r.meshCombine}</td>
+                      <td className="py-1.5 px-1 text-gray-400">
+                        {r.decimEnabled ? `${(r.targetTriangles / 1000).toFixed(0)}k` : 'off'}
+                      </td>
+                      <td className="py-1.5 px-1 text-gray-400">
+                        {r.atlasEnabled ? `${r.atlasResolution}` : 'off'}
+                      </td>
+                      <td className="py-1.5 px-1 text-center">
+                        {r.status === 'pending' && <span className="text-gray-600">—</span>}
+                        {r.status === 'running' && <span className="text-blue-400 animate-pulse">⌛</span>}
+                        {r.status === 'pass'    && <span className="text-green-400">✓</span>}
+                        {r.status === 'fail'    && <span className="text-red-400">✗</span>}
+                      </td>
+                      <td className="py-1.5 px-1 text-right text-gray-400 whitespace-nowrap">
+                        {r.sizeKb != null ? `${r.sizeKb} KB` : '—'}
+                      </td>
+                      {/* Goal thumbnail */}
+                      <td className="py-1 px-1 text-center">
+                        {goalCapture ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={goalCapture}
+                            alt="goal"
+                            className="w-10 h-10 object-cover rounded border border-green-900 bg-gray-950 mx-auto"
+                            style={{ imageRendering: 'pixelated' }}
+                          />
+                        ) : <span className="text-gray-700">—</span>}
+                      </td>
+                      {/* Export snapshot */}
+                      <td className="py-1 px-1 text-center">
+                        {r.snapshot ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={r.snapshot}
+                            alt="export"
+                            className="w-10 h-10 object-cover rounded border border-gray-700 bg-gray-950 mx-auto"
+                            style={{ imageRendering: 'pixelated' }}
+                            title={`Export snapshot — ${r.similarity != null ? r.similarity.toFixed(1) + '% similar' : 'no comparison'}`}
+                          />
+                        ) : <span className="text-gray-700">—</span>}
+                      </td>
+                      {/* Diff thumbnail */}
+                      <td className="py-1 px-1 text-center">
+                        {r.diffUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={r.diffUrl}
+                            alt="diff"
+                            className="w-10 h-10 object-cover rounded border border-amber-900 bg-gray-950 mx-auto"
+                            style={{ imageRendering: 'pixelated' }}
+                            title="Green = matching pixels · Red = mismatching pixels"
+                          />
+                        ) : <span className="text-gray-700">—</span>}
+                      </td>
+                      {/* Similarity score */}
+                      <td className="py-1.5 px-1 text-right">
+                        {r.similarity != null ? (
+                          <span className={`font-semibold ${
+                            r.similarity >= SIMILARITY_THRESHOLD ? 'text-green-400' : 'text-red-400'
+                          }`}>
+                            {r.similarity.toFixed(1)}%
+                          </span>
+                        ) : <span className="text-gray-600">—</span>}
+                      </td>
+                      <td className="py-1.5 pl-2 text-red-400 text-[10px] max-w-[12rem] truncate" title={r.error}>
+                        {r.error ?? ''}
+                      </td>
+                      <td className="py-1.5 pl-1 text-right whitespace-nowrap">
+                        <button
+                          onClick={() => {
+                            setTargetId(r.targetId)
+                            setFormat(r.format)
+                            setDecimEnabled(r.decimEnabled)
+                            if (r.decimEnabled) setTargetTris(r.targetTriangles)
+                            setAtlasEnabled(r.atlasEnabled)
+                            setAtlasRes(r.atlasResolution)
+                            setTimeout(() => runAnalysis(undefined, r.format), 50)
+                          }}
+                          disabled={isRunning || isRunningCombos}
+                          title={`Run full analysis: ${r.targetLabel} × ${r.format}, ${r.meshCombine}, ${r.decimEnabled ? r.targetTriangles + ' tris' : 'no decim'}, atlas ${r.atlasEnabled ? r.atlasResolution : 'off'}`}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-gray-700 hover:bg-gray-600 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        >
+                          Inspect
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {/* Guidance card */}
-        {!liveStats && !isRunning && (
+        {!liveStats && !isRunning && comboResults.length === 0 && (
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 text-sm text-gray-400 space-y-2">
             <p className="font-semibold text-gray-300">How to use</p>
             <ol className="list-decimal list-inside space-y-1 text-xs">
-              <li>Select the export target and processing settings you want to test (they should match what you use in the Download GLB modal).</li>
-              <li>Click <span className="text-white font-semibold">Run Analysis</span>. The tool will export the avatar using those settings, parse the resulting GLB back, and render both scenes side-by-side.</li>
-              <li>Switch to <span className="text-white font-semibold">UV Check</span> mode to visually confirm that textures are mapping identically on both sides.</li>
-              <li>Switch to <span className="text-white font-semibold">Wireframe</span> to inspect decimation quality — look for overly thin or missing triangles.</li>
-              <li>The diff table shows per-mesh triangle counts. Large negative Δ% is expected with decimation; unexpected 0% means decimation is not running.</li>
+              <li>Paste an avatar ID or click <span className="text-white font-semibold">Load Repro</span> to load the known broken avatar into the editor.</li>
+              <li>Select the export target and format, then click <span className="text-white font-semibold">Run Analysis</span> to inspect pipeline steps + texture maps.</li>
+              <li>Click <span className="text-white font-semibold">Matrix ▼</span> to configure which targets, formats, mesh combine modes, decimation presets, and atlas resolutions to sweep.</li>
+              <li>Click <span className="text-white font-semibold">Test Matrix</span> to run every configured combination — each result shows a rendered snapshot, pixel diff overlay, and similarity % vs the editor goal.</li>
+              <li>Use <span className="text-white font-semibold">Inspect</span> to deep-dive any failing row: it applies that row&apos;s processing settings and runs a full pipeline analysis.</li>
+              <li>The <span className="text-white font-semibold">Texture Maps</span> panel shows per-mesh diffuse/normal/emissive/ORM thumbnails — a blank or wrong thumbnail indicates a scrambled texture.</li>
             </ol>
             <p className="text-xs text-gray-500">
-              Tip: if texture alignment is wrong only on the exported side, the bug is in the atlas UV remap
-              (<code className="text-gray-300">textureAtlas.ts</code>). If wrong on both, the issue is in the live scene UV data.
+              Tip: for FBX/USDZ the right panel shows the pre-serialization Three.js scene (last pipeline step).
+              If textures look correct there but are wrong in the imported file, the bug is in the serializer, not the pipeline.
             </p>
           </div>
         )}
