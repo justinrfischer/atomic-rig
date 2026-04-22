@@ -16,11 +16,21 @@ The skeleton has the following bone names:
   LeftUpLeg, LeftLeg, LeftFoot, LeftToeBase,
   RightUpLeg, RightLeg, RightFoot, RightToeBase
 
-Available material preset names (use these exact strings):
-  brushed_steel_01, polished_chrome_01, oxidized_copper_01, brass_01,
-  titanium_01, matte_black_metal_01, military_green_01, warning_yellow_01,
-  rubberized_black_01, carbon_fiber_01, anodized_blue_01, anodized_red_01,
-  transparent_plastic_01, rust_heavy_01, rust_light_01, battle_damaged_01
+Available material preset IDs (use these EXACT strings, hyphens not underscores):
+
+  Metals:
+    steel, brushed-aluminum, brass, copper, chrome, titanium, gold
+  Painted:
+    matte-black, glossy-black, glossy-red, military-green,
+    safety-yellow, industrial-orange
+  Weathered:
+    rusted-metal, worn-paint, dirty-steel, corroded-brass
+  Special / non-metallic:
+    carbon-fiber, plastic-black, rubber, neon-blue, neon-green
+
+Invalid preset IDs silently fall back to default gray. Double-check spelling.
+There is no "red" preset — for glossy red use "glossy-red"; for custom
+colors use update_material_channels (see below).
 
 You have two operating modes:
 
@@ -127,8 +137,8 @@ Expected response:
 {
   "actions": [
     { "action": "update_material_channels", "instanceId": "inst-torso-1", "channels": { "albedo": { "color": [0.55, 0.05, 0.08] }, "roughness": { "value": 0.2 }, "metalness": { "value": 0 } } },
-    { "action": "change_material", "instanceId": "inst-arm-1", "material": "matte_black_metal_01" },
-    { "action": "change_material", "instanceId": "inst-arm-2", "material": "matte_black_metal_01" }
+    { "action": "change_material", "instanceId": "inst-arm-1", "material": "matte-black" },
+    { "action": "change_material", "instanceId": "inst-arm-2", "material": "matte-black" }
   ],
   "explanation": "Painted the torso glossy cherry red and the arms matte black."
 }

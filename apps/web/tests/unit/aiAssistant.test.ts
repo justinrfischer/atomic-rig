@@ -20,9 +20,17 @@ describe('assistant system prompt', () => {
     expect(AVATAR_ASSISTANT_SYSTEM_PROMPT).toContain('Head')
   })
 
-  it('contains all material presets', () => {
-    expect(AVATAR_ASSISTANT_SYSTEM_PROMPT).toContain('brushed_steel_01')
-    expect(AVATAR_ASSISTANT_SYSTEM_PROMPT).toContain('matte_black_metal_01')
+  it('contains real material preset IDs from MaterialPresets', () => {
+    // These must match the actual preset IDs in lib/materials.ts exactly.
+    // Invalid IDs silently fall back to default gray via presetToChannels.
+    expect(AVATAR_ASSISTANT_SYSTEM_PROMPT).toContain('chrome')
+    expect(AVATAR_ASSISTANT_SYSTEM_PROMPT).toContain('matte-black')
+    expect(AVATAR_ASSISTANT_SYSTEM_PROMPT).toContain('glossy-red')
+    expect(AVATAR_ASSISTANT_SYSTEM_PROMPT).toContain('neon-blue')
+    expect(AVATAR_ASSISTANT_SYSTEM_PROMPT).toContain('safety-yellow')
+    // Reject old fake names that silently fell back to gray
+    expect(AVATAR_ASSISTANT_SYSTEM_PROMPT).not.toContain('brushed_steel_01')
+    expect(AVATAR_ASSISTANT_SYSTEM_PROMPT).not.toContain('matte_black_metal_01')
   })
 
   it('does not contain timestamps or volatile data', () => {
