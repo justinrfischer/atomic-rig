@@ -289,10 +289,16 @@ export default function RightPanel({
                     }
                   } else if (action.action === 'change_material') {
                     store.updateBitMaterial(action.instanceId, action.material)
+                  } else if (action.action === 'update_material_channels') {
+                    store.updateBitMaterialChannels(action.instanceId, action.channels as any)
                   } else if (action.action === 'remove_bit') {
                     store.removeBit(action.instanceId)
                   } else if (action.action === 'clear_avatar') {
                     store.clearAvatar()
+                  } else if (action.action === 'mirror') {
+                    store.mirrorAllBits(action.direction)
+                  } else if (action.action === 'duplicate_bit') {
+                    store.duplicateBit(action.instanceId)
                   }
                 }
               }}

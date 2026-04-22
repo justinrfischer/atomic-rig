@@ -4,7 +4,14 @@
  * the editor applies to the avatar store.
  */
 
-export type AssistantActionType = 'add_bit' | 'change_material' | 'remove_bit' | 'clear_avatar'
+export type AssistantActionType =
+  | 'add_bit'
+  | 'change_material'
+  | 'update_material_channels'
+  | 'remove_bit'
+  | 'clear_avatar'
+  | 'mirror'
+  | 'duplicate_bit'
 
 export interface AddBitAction {
   action: 'add_bit'
@@ -21,6 +28,26 @@ export interface ChangeMaterialAction {
   material: string
 }
 
+/**
+ * Partial PBR material override on a specific instance.
+ * Each field is optional and only the provided ones are applied (via
+ * avatarStore.updateBitMaterialChannels). Maps to MaterialChannels in
+ * lib/materialTypes.ts.
+ */
+export interface MaterialChannelOverrides {
+  albedo?: { color: [number, number, number] }
+  roughness?: { value: number }
+  metalness?: { value: number }
+  emission?: { color: [number, number, number]; intensity: number }
+  ao?: { intensity: number }
+}
+
+export interface UpdateMaterialChannelsAction {
+  action: 'update_material_channels'
+  instanceId: string
+  channels: MaterialChannelOverrides
+}
+
 export interface RemoveBitAction {
   action: 'remove_bit'
   instanceId: string
@@ -30,11 +57,24 @@ export interface ClearAvatarAction {
   action: 'clear_avatar'
 }
 
+export interface MirrorAction {
+  action: 'mirror'
+  direction: 'leftToRight' | 'rightToLeft'
+}
+
+export interface DuplicateBitAction {
+  action: 'duplicate_bit'
+  instanceId: string
+}
+
 export type AssistantAction =
   | AddBitAction
   | ChangeMaterialAction
+  | UpdateMaterialChannelsAction
   | RemoveBitAction
   | ClearAvatarAction
+  | MirrorAction
+  | DuplicateBitAction
 
 export interface AssistantResult {
   actions: AssistantAction[]
