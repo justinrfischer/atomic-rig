@@ -94,7 +94,7 @@ export default function RightPanel({
     { id: 'library',   label: 'Library',    Icon: LayoutGrid },
     { id: 'editor',    label: 'Editor',     Icon: SlidersHorizontal },
     { id: 'outliner',  label: 'Outliner',   Icon: Network },
-    { id: 'assistant', label: 'Assistant',  Icon: Bot, disabled: true },
+    { id: 'assistant', label: 'Assistant',  Icon: Bot, disabled: false },
     { id: 'upgrade',   label: 'Upgrade',    Icon: Crown },
   ]
 
@@ -304,7 +304,9 @@ export default function RightPanel({
                   } else if (action.action === 'clear_avatar') {
                     store.clearAvatar()
                   } else if (action.action === 'mirror') {
-                    store.mirrorAllBits(action.direction)
+                    // duplicate=true copies bits to the opposite side; without it,
+                    // mirrorAllBits MOVES bits (which would remove the original side).
+                    store.mirrorAllBits(action.direction, true)
                   } else if (action.action === 'duplicate_bit') {
                     store.duplicateBit(action.instanceId)
                   }

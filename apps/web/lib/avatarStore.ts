@@ -398,7 +398,14 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       jointWorldPosition = [jointPos.x, jointPos.y, jointPos.z]
     }
 
-    if (boneObj && bone && bone.children.length > 0) {
+    // Branching bones (Hips → Spine+UpLegs, Spine2 → Neck+Shoulders) have
+    // children going in multiple directions; averaging them collapses the
+    // bone direction and produces near-zero scale. For these we always use
+    // the canonical primary child from the T-pose, not the live average.
+    const BRANCHING_BONES = new Set(['Hips', 'Spine2'])
+    const useTPoseChild = BRANCHING_BONES.has(jointId)
+
+    if (!useTPoseChild && boneObj && bone && bone.children.length > 0) {
       // Collect live child bone positions and average them
       const childPositions: THREE.Vector3[] = []
       bone.children.forEach((childName) => {
@@ -432,9 +439,10 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       }
     }
 
-    // T-pose fallback for average child position — ensures TransformableBit's
-    // intelligent placement pass always has a bone direction and length to
-    // compute scale and rotation from, even during batch placement.
+    // T-pose fallback for average child position — applies when the live
+    // lookup didn't produce one, or when we've deliberately forced T-pose
+    // for a branching bone. Ensures TransformableBit's intelligent placement
+    // always has a valid bone direction and length.
     if (averageChildPosition === null) {
       averageChildPosition = getTPoseAverageChildPosition(jointId)
     }
