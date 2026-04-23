@@ -90,11 +90,11 @@ export default function RightPanel({
     return () => window.removeEventListener('keydown', handler)
   }, [setShowGeneratePanel])
 
-  const tabs: { id: PanelTab; label: string; Icon: typeof LayoutGrid }[] = [
+  const tabs: { id: PanelTab; label: string; Icon: typeof LayoutGrid; disabled?: boolean }[] = [
     { id: 'library',   label: 'Library',    Icon: LayoutGrid },
     { id: 'editor',    label: 'Editor',     Icon: SlidersHorizontal },
     { id: 'outliner',  label: 'Outliner',   Icon: Network },
-    { id: 'assistant', label: 'Assistant',  Icon: Bot },
+    { id: 'assistant', label: 'Assistant',  Icon: Bot, disabled: true },
     { id: 'upgrade',   label: 'Upgrade',    Icon: Crown },
   ]
 
@@ -131,23 +131,27 @@ export default function RightPanel({
 
         <div className="h-px w-6 bg-blue-200/60 my-1" />
 
-        {tabs.map(({ id, label, Icon }) => (
+        {tabs.map(({ id, label, Icon, disabled }) => (
           <button
             key={id}
             onClick={() => {
+              if (disabled) return
               setActiveTab(id)
               setCollapsed(false)
               setShowGeneratePanel(false)
             }}
             className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors rm-tooltip-parent relative ${
-              activeTab === id && !showGeneratePanel
-                ? 'bg-blue-100/80'
-                : 'hover:bg-blue-50'
+              disabled
+                ? 'opacity-40 cursor-not-allowed'
+                : activeTab === id && !showGeneratePanel
+                  ? 'bg-blue-100/80'
+                  : 'hover:bg-blue-50'
             }`}
-            title={label}
+            title={disabled ? `${label} (coming soon)` : label}
+            disabled={disabled}
           >
-            <Icon className={`w-4 h-4 ${activeTab === id && !showGeneratePanel ? 'neon-icon' : 'text-slate-400'}`} />
-            <span className="rm-tooltip">{label}</span>
+            <Icon className={`w-4 h-4 ${!disabled && activeTab === id && !showGeneratePanel ? 'neon-icon' : 'text-slate-400'}`} />
+            <span className="rm-tooltip">{disabled ? `${label} (coming soon)` : label}</span>
           </button>
         ))}
 
@@ -188,19 +192,23 @@ export default function RightPanel({
             className="flex-1 flex items-center gap-1 overflow-x-auto min-w-0"
             style={{ scrollbarWidth: 'none' }}
           >
-            {tabs.map(({ id, label, Icon }) => {
+            {tabs.map(({ id, label, Icon, disabled }) => {
               const isActive = activeTab === id && !showGeneratePanel
               return (
                 <button
                   key={id}
                   data-tab-id={id}
                   data-tour={`${id}-tab`}
-                  onClick={() => { setActiveTab(id); setShowGeneratePanel(false) }}
+                  onClick={() => { if (!disabled) { setActiveTab(id); setShowGeneratePanel(false) } }}
+                  disabled={disabled}
+                  title={disabled ? `${label} (coming soon)` : undefined}
                   className={`shrink-0 py-2 px-2.5 rounded-xl text-[11px] flex items-center justify-center gap-1.5 transition-all duration-200 ${
-                    isActive ? 'tab-active' : 'text-slate-600 hover:text-slate-800'
+                    disabled
+                      ? 'opacity-40 cursor-not-allowed text-slate-400'
+                      : isActive ? 'tab-active' : 'text-slate-600 hover:text-slate-800'
                   }`}
                 >
-                  <Icon className={`w-3.5 h-3.5 ${isActive ? 'neon-icon-sm' : ''}`} />
+                  <Icon className={`w-3.5 h-3.5 ${!disabled && isActive ? 'neon-icon-sm' : ''}`} />
                   <span>{label}</span>
                 </button>
               )
