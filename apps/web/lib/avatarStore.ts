@@ -11,6 +11,11 @@ import { type AvatarMetadata, type AppliedCollectionRef, createDefaultMetadata }
 import { type MaterialChannels, type SavedMaterial, defaultChannels } from './materialTypes'
 import { getBone, getBoneObject } from './skeleton'
 import { getBit } from './bitCatalog'
+import {
+  MIXAMO_TPOSE_WORLD_POSITIONS,
+  getTPoseAverageChildPosition,
+  type TPoseBoneName,
+} from './mixamoTPose'
 import { swapBoneName, mirrorBitData, getBoneSubtree, type MirrorDirection } from './mirrorUtils'
 import { 
   createHistoryManager, 
@@ -385,17 +390,18 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     let jointWorldPosition: [number, number, number] = [0, 0, 0]
     let averageChildPosition: [number, number, number] | null = null
     
-    if (boneObj && bone && bone.children.length > 0) {
-      // Get joint's actual world position from Three.js object
+    if (boneObj) {
+      // Prefer live Three.js world position
       const jointPos = new THREE.Vector3()
       boneObj.updateMatrixWorld(true)
       boneObj.getWorldPosition(jointPos)
       jointWorldPosition = [jointPos.x, jointPos.y, jointPos.z]
-      
-      // Get all child bone world positions from live Three.js objects
+    }
+
+    if (boneObj && bone && bone.children.length > 0) {
+      // Collect live child bone positions and average them
       const childPositions: THREE.Vector3[] = []
-      
-      bone.children.forEach(childName => {
+      bone.children.forEach((childName) => {
         const childBoneObj = getBoneObject(childName)
         if (childBoneObj) {
           const childWorldPos = new THREE.Vector3()
@@ -403,29 +409,34 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
           childPositions.push(childWorldPos)
         }
       })
-      
+
       if (childPositions.length > 0) {
-        // Calculate average of all children positions
         const avgChild = new THREE.Vector3()
-        childPositions.forEach(pos => avgChild.add(pos))
+        childPositions.forEach((pos) => avgChild.add(pos))
         avgChild.divideScalar(childPositions.length)
-        
         averageChildPosition = [avgChild.x, avgChild.y, avgChild.z]
-        
-        console.log(`[placeBit] Joint ${jointId}:`, {
-          jointPos: { x: jointPos.x, y: jointPos.y, z: jointPos.z },
-          avgChildPos: averageChildPosition
-        })
       }
-    } else if (boneObj) {
-      // No children - get world position from live object
-      const jointPos = new THREE.Vector3()
-      boneObj.updateMatrixWorld(true)
-      boneObj.getWorldPosition(jointPos)
-      jointWorldPosition = [jointPos.x, jointPos.y, jointPos.z]
-    } else if (bone) {
-      // Fallback to static skeleton data
-      jointWorldPosition = [bone.position.x, bone.position.y, bone.position.z]
+    }
+
+    // T-pose fallback for joint position — when the viewport hasn't mounted
+    // the skeleton refs yet (common during AI assistant batch placement),
+    // boneObj is null above and jointWorldPosition stays at [0,0,0].
+    const jointLookupFailed =
+      jointWorldPosition[0] === 0 && jointWorldPosition[1] === 0 && jointWorldPosition[2] === 0
+    if (jointLookupFailed) {
+      const tpose = MIXAMO_TPOSE_WORLD_POSITIONS[jointId as TPoseBoneName]
+      if (tpose) {
+        jointWorldPosition = [tpose[0], tpose[1], tpose[2]]
+      } else if (bone) {
+        jointWorldPosition = [bone.position.x, bone.position.y, bone.position.z]
+      }
+    }
+
+    // T-pose fallback for average child position — ensures TransformableBit's
+    // intelligent placement pass always has a bone direction and length to
+    // compute scale and rotation from, even during batch placement.
+    if (averageChildPosition === null) {
+      averageChildPosition = getTPoseAverageChildPosition(jointId)
     }
     
     const mktCtx = state.pendingMarketplaceContext

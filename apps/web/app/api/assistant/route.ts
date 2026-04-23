@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { hasRequiredTier } from '@/lib/auth'
 import { searchBitsForPrompt } from '@/lib/ai/catalogSearch'
 import { callAssistant } from '@/lib/ai/assistantProvider'
+import { validateAssistantResult } from '@/lib/ai/actionValidator'
 import type { AssistantRequest, AssistantApiResponse } from '@/lib/ai/types'
 
 const MAX_PROMPT_LENGTH = 500
@@ -78,10 +79,47 @@ export async function POST(request: NextRequest): Promise<NextResponse<Assistant
     const relevantBits =
       body.mode === 'build' ? await searchBitsForPrompt(body.prompt) : []
 
-    // Call Claude Haiku
-    const result = await callAssistant({ request: body, relevantBits })
+    // Call Claude
+    const rawResult = await callAssistant({ request: body, relevantBits })
 
-    return NextResponse.json({ success: true, result })
+    // Validate actions: drop unknown bitIds, unknown material presets,
+    // unknown instanceIds, unknown bones. Clamp channel values. This prevents
+    // silent failures like gray materials (invalid preset) or invisible bits
+    // (invalid bitId, placeBit no-ops).
+    const { actions, dropped } = validateAssistantResult(rawResult, {
+      relevantBits,
+      currentAvatar: body.currentAvatar ?? [],
+    })
+
+    if (dropped.length > 0) {
+      console.warn(
+        `[assistant] Dropped ${dropped.length}/${rawResult.actions.length} invalid actions:`,
+        dropped.map((d) => d.reason),
+      )
+    }
+
+    // If every action was dropped, that's an error — surface it clearly
+    // rather than returning a silent no-op.
+    if (actions.length === 0 && rawResult.actions.length > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'The assistant returned only invalid actions (unknown bits or materials). Try rephrasing your request.',
+        },
+        { status: 502 },
+      )
+    }
+
+    const explanation =
+      dropped.length > 0
+        ? `${rawResult.explanation} (Note: ${dropped.length} invalid action${dropped.length === 1 ? '' : 's'} skipped.)`
+        : rawResult.explanation
+
+    return NextResponse.json({
+      success: true,
+      result: { actions, explanation },
+    })
   } catch (error) {
     console.error('[assistant] Error:', error)
     const message = error instanceof Error ? error.message : 'Assistant unavailable'
