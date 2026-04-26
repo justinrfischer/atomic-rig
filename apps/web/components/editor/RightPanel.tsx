@@ -25,6 +25,34 @@ import type { AssistantAction } from '@/lib/ai/types'
 
 type PanelTab = 'library' | 'editor' | 'outliner' | 'upgrade' | 'assistant'
 
+/**
+ * Wait for TransformableBit's intelligent placement to settle on all
+ * newly-placed (isDirty) bits. Used by the assistant handler so that
+ * post-placement actions (mirror, material updates) see real transforms
+ * instead of the default (0,0,0)/scale-1 values that placeBit writes
+ * before the async runPlacement effect computes proper bone-fitted
+ * transforms.
+ *
+ * Resolves when no isDirty bits remain, or after MAX_WAIT_MS regardless
+ * (we don't want to hang forever if a bit's model fails to load).
+ */
+function waitForPlacementsToSettle(): Promise<void> {
+  const MAX_WAIT_MS = 5000
+  const POLL_MS = 50
+  const start = Date.now()
+  return new Promise((resolve) => {
+    const tick = () => {
+      const anyDirty = useAvatarStore.getState().placedBits.some((b) => b.isDirty)
+      if (!anyDirty || Date.now() - start > MAX_WAIT_MS) {
+        resolve()
+      } else {
+        setTimeout(tick, POLL_MS)
+      }
+    }
+    tick()
+  })
+}
+
 interface RightPanelProps {
   showGeneratePanel: boolean
   setShowGeneratePanel: (v: boolean) => void
@@ -286,29 +314,57 @@ export default function RightPanel({
                 boneName: b.jointId,
                 material: typeof (b.material as any) === 'string' ? (b.material as any) : undefined,
               }))}
-              onResult={(result) => {
+              onResult={async (result) => {
                 const store = useAvatarStore.getState()
-                for (const action of result.actions as AssistantAction[]) {
+                const actions = result.actions as AssistantAction[]
+
+                // Phase 1: synchronous placements only.
+                // We must NOT run mirror / change_material / update_material_channels
+                // in the same tick as add_bit, because TransformableBit's
+                // intelligent placement effect runs asynchronously (rAF + model
+                // load). Mirror would copy still-default transforms; material
+                // changes would race with auto-placement clobbering the material.
+                const placementActions = actions.filter(
+                  (a) => a.action === 'add_bit' || a.action === 'remove_bit' || a.action === 'clear_avatar' || a.action === 'duplicate_bit',
+                )
+                const postPlacementActions = actions.filter(
+                  (a) => a.action === 'mirror' || a.action === 'change_material' || a.action === 'update_material_channels',
+                )
+
+                for (const action of placementActions) {
                   if (action.action === 'add_bit') {
                     store.placeBit(action.bitId, action.boneName)
                     if (action.material) {
                       const newId = useAvatarStore.getState().selectedInstanceId
                       if (newId) store.updateBitMaterial(newId, action.material)
                     }
-                  } else if (action.action === 'change_material') {
-                    store.updateBitMaterial(action.instanceId, action.material)
-                  } else if (action.action === 'update_material_channels') {
-                    store.updateBitMaterialChannels(action.instanceId, action.channels as any)
                   } else if (action.action === 'remove_bit') {
                     store.removeBit(action.instanceId)
                   } else if (action.action === 'clear_avatar') {
                     store.clearAvatar()
-                  } else if (action.action === 'mirror') {
+                  } else if (action.action === 'duplicate_bit') {
+                    store.duplicateBit(action.instanceId)
+                  }
+                }
+
+                // Wait for runPlacement to settle on every newly-placed bit.
+                // TransformableBit dispatches `bitRunPlacementComplete` once
+                // it's computed transforms. We give it a generous window —
+                // models are loaded async via Suspense and large GLBs can take
+                // a moment.
+                if (postPlacementActions.length > 0) {
+                  await waitForPlacementsToSettle()
+                }
+
+                for (const action of postPlacementActions) {
+                  if (action.action === 'mirror') {
                     // duplicate=true copies bits to the opposite side; without it,
                     // mirrorAllBits MOVES bits (which would remove the original side).
                     store.mirrorAllBits(action.direction, true)
-                  } else if (action.action === 'duplicate_bit') {
-                    store.duplicateBit(action.instanceId)
+                  } else if (action.action === 'change_material') {
+                    store.updateBitMaterial(action.instanceId, action.material)
+                  } else if (action.action === 'update_material_channels') {
+                    store.updateBitMaterialChannels(action.instanceId, action.channels as any)
                   }
                 }
               }}

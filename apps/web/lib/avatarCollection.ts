@@ -94,9 +94,11 @@ export function saveAvatarToCollection(avatar: Avatar): {
   error?: string
 } {
   try {
-    // Save avatar to localStorage
+    // Save avatar to localStorage. Use compact JSON (no indent) — pretty-printing
+    // bloats the payload by ~1.5–2× and was hitting the 5MB origin quota for
+    // assistant-built avatars with many bits + procedural materials.
     const key = getAvatarKey(avatar.avatarId)
-    const json = JSON.stringify(avatar, null, 2)
+    const json = JSON.stringify(avatar)
     localStorage.setItem(key, json)
     
     // Update index

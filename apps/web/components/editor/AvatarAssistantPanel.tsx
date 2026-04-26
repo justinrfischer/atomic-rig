@@ -1,9 +1,22 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useAvatarAssistant } from '@/lib/hooks/useAvatarAssistant'
 import { useSubscription } from '@/lib/hooks/useSubscription'
 import type { AssistantResult } from '@/lib/ai/types'
+
+// Atomic-themed loading messages cycled while the assistant runs.
+// Keep them short enough to fit on the button without wrapping.
+const ATOMIC_LOADING_MESSAGES = [
+  'Splitting atoms…',
+  'Aligning isotopes…',
+  'Stabilising the reactor…',
+  'Calibrating the rig…',
+  'Charging neutron flux…',
+  'Forging mech parts…',
+  'Tuning the resonance…',
+  'Compiling cyber-DNA…',
+]
 
 interface AvatarAssistantPanelProps {
   /** Called with the result when the assistant responds; parent applies actions to the store */
@@ -15,8 +28,21 @@ interface AvatarAssistantPanelProps {
 export function AvatarAssistantPanel({ onResult, currentAvatarBits = [] }: AvatarAssistantPanelProps) {
   const [prompt, setPrompt] = useState('')
   const [mode, setMode] = useState<'build' | 'bulk_change'>('build')
+  const [loadingPhase, setLoadingPhase] = useState(0)
   const { status, error, buildAvatar, bulkChange } = useAvatarAssistant()
   const { atLeast, isLoaded } = useSubscription()
+
+  // Cycle through atomic-themed loading messages every ~1.6s while running
+  useEffect(() => {
+    if (status !== 'loading') {
+      setLoadingPhase(0)
+      return
+    }
+    const id = setInterval(() => {
+      setLoadingPhase((p) => (p + 1) % ATOMIC_LOADING_MESSAGES.length)
+    }, 1600)
+    return () => clearInterval(id)
+  }, [status])
 
   const isProPlus = atLeast('pro')
 
@@ -43,7 +69,7 @@ export function AvatarAssistantPanel({ onResult, currentAvatarBits = [] }: Avata
         <p className="mb-2 font-medium text-slate-700">AI Assistant</p>
         <p>
           The AI assistant requires a{' '}
-          <a href="/upgrade" className="underline text-blue-600 hover:text-blue-800">
+          <a href="/upgrade" target="_blank" rel="noopener noreferrer" className="underline text-blue-600 hover:text-blue-800">
             Pro subscription
           </a>
           .
@@ -100,11 +126,32 @@ export function AvatarAssistantPanel({ onResult, currentAvatarBits = [] }: Avata
         <button
           type="submit"
           disabled={!prompt.trim() || status === 'loading'}
-          className="py-2 px-4 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="py-2 px-4 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
         >
-          {status === 'loading' ? 'Thinking…' : mode === 'build' ? 'Build Avatar' : 'Apply Changes'}
+          {status === 'loading' ? (
+            <>
+              <span
+                className="inline-block w-3 h-3 rounded-full border-2 border-white/40 border-t-white animate-spin"
+                aria-hidden
+              />
+              <span>{ATOMIC_LOADING_MESSAGES[loadingPhase]}</span>
+            </>
+          ) : (
+            mode === 'build' ? 'Build Avatar' : 'Apply Changes'
+          )}
         </button>
       </form>
+
+      {/* Loading status banner — shows additional context while running */}
+      {status === 'loading' && (
+        <div className="text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 flex items-start gap-2">
+          <span aria-hidden className="text-base leading-none">⚛️</span>
+          <span>
+            The reactor is warm. {mode === 'build' ? 'Selecting bits and assembling the rig.' : 'Applying material adjustments.'}
+            {' '}This usually takes 5–15 seconds.
+          </span>
+        </div>
+      )}
 
       {/* Error display */}
       {error && (
