@@ -433,12 +433,15 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       })
       
       const size = new THREE.Vector3()
+      const centroidLocal = new THREE.Vector3()
       if (localBox.isEmpty()) {
         // Fallback: use world-space bbox (less accurate but better than nothing)
         const fallbackBox = new THREE.Box3().setFromObject(groupRef.current)
         fallbackBox.getSize(size)
+        fallbackBox.getCenter(centroidLocal)
       } else {
         localBox.getSize(size)
+        localBox.getCenter(centroidLocal)
       }
       
       // Step 2: Find the longest axis of the bounding box
@@ -486,19 +489,65 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
           }
         }
       } else if (isCenterJoint) {
-        // Still apply scale based on avg child distance if available
-        if (avgChildPos && longestLength > 0.0001) {
-          const distToChildren = new THREE.Vector3().subVectors(avgChildPos, jointWorldPos).length()
-          if (distToChildren > 0.0001) {
-            scaleFactor = distToChildren / longestLength
+        // avgChildPos is the average of all child positions. For joints like Hips whose children
+        // spread in multiple directions (Spine up, LeftUpLeg/RightUpLeg down), the vectors cancel
+        // and avgChildPos ≈ jointWorldPos → distToAvgChild ≈ 0 → scaleFactor stays 1.
+        // Instead: read each child from the live skeleton, compute the mean DISTANCE (always > 0),
+        // and place the centroid at the average of joint + all children positions.
+        const liveBone = getBone(instance.jointId)
+        if (liveBone && liveBone.children.length > 0) {
+          boneObject.updateMatrixWorld(true)
+          const liveJointPos = new THREE.Vector3()
+          boneObject.getWorldPosition(liveJointPos)
+
+          const childPositions: THREE.Vector3[] = []
+          for (const childName of liveBone.children) {
+            const childObj = getBoneObject(childName)
+            if (childObj) {
+              const pos = new THREE.Vector3()
+              childObj.getWorldPosition(pos)
+              childPositions.push(pos)
+            }
+          }
+
+          if (childPositions.length > 0) {
+            // Diameter of the joint cluster = max pairwise distance across [joint + all children].
+            // For single-child joints this is just boneLength (same as the limb case).
+            // For multi-child joints like Hips the largest pair is typically the two leg joints
+            // spanning the full hip width (e.g. LeftUpLeg↔RightUpLeg ≈ 0.3m), which gives a
+            // correct scale where avgChildDist (≈0.1m) would have been 3× too small.
+            const clusterNodes = [liveJointPos, ...childPositions]
+            let diameter = 0
+            for (let i = 0; i < clusterNodes.length; i++) {
+              for (let j = i + 1; j < clusterNodes.length; j++) {
+                diameter = Math.max(diameter, clusterNodes[i].distanceTo(clusterNodes[j]))
+              }
+            }
+            if (longestLength > 0.0001 && diameter > 0.0001) {
+              scaleFactor = diameter / longestLength
+            }
+
+            // Center at the average of joint + all children so the bit sits in the middle of
+            // the joint cluster rather than at the (possibly near-zero) avg child vector
+            const clusterCenter = liveJointPos.clone()
+            childPositions.forEach(cp => clusterCenter.add(cp))
+            clusterCenter.divideScalar(1 + childPositions.length)
+            desiredWorldPos = clusterCenter
           }
         }
       }
       
-      // Step 6: Build desired world matrix from computed transforms
+      // Step 6: Offset group origin so the bbox centroid lands at desiredWorldPos.
+      // After transform: centroidWorld = groupPos + rot(centroid * scale).
+      // We want centroidWorld = desiredWorldPos, so: groupPos = desiredWorldPos - rot(centroid * scale).
+      const scaledCentroid = centroidLocal.clone()
+        .multiplyScalar(scaleFactor)
+        .applyQuaternion(desiredWorldQuat)
+      const groupWorldPos = desiredWorldPos.clone().sub(scaledCentroid)
+
       const desiredWorldScale = new THREE.Vector3(scaleFactor, scaleFactor, scaleFactor)
       const desiredWorldMatrix = new THREE.Matrix4()
-      desiredWorldMatrix.compose(desiredWorldPos, desiredWorldQuat, desiredWorldScale)
+      desiredWorldMatrix.compose(groupWorldPos, desiredWorldQuat, desiredWorldScale)
       
       // Step 7: Convert desired world matrix to bone-local matrix
       // localMatrix = boneWorldMatrixInverse * desiredWorldMatrix
