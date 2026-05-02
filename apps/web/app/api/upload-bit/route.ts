@@ -9,6 +9,7 @@ import { auth } from '@clerk/nextjs/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { validateFile, type BitMetadata } from '@/lib/bitUpload'
 import { getSupabaseAdmin } from '@/lib/supabase'
+import { labelsToPreferredJointTypes } from '@/lib/constants/bitLabels'
 
 // Configure route to handle large file uploads
 export const runtime = 'nodejs'
@@ -57,8 +58,7 @@ export async function POST(request: NextRequest) {
     const name = formData.get('name') as string
     const description = formData.get('description') as string | null
     const category = formData.get('category') as string
-    const tagsString = formData.get('tags') as string | null
-    const preferredJointTypesString = formData.get('preferredJointTypes') as string | null
+    const labelsString = formData.get('labels') as string | null
     const boundingBoxString = formData.get('boundingBox') as string | null
     const vertexCountString = formData.get('vertexCount') as string | null
 
@@ -96,14 +96,13 @@ export async function POST(request: NextRequest) {
       )
     }
     
-    // 5. Parse tags and preferred joint types
-    const tags = tagsString
-      ? tagsString.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0)
-      : []
-    
-    const preferredJointTypes = preferredJointTypesString
-      ? preferredJointTypesString.split(',').map(type => type.trim()).filter(type => type.length > 0)
-      : []
+    // 5. Parse labels JSON and derive tags + preferred_joint_types
+    let labels: Record<string, string[]> = {}
+    if (labelsString) {
+      try { labels = JSON.parse(labelsString) } catch { /* ignore malformed */ }
+    }
+    const preferredJointTypes = labelsToPreferredJointTypes(labels)
+    const tags = Object.values(labels).flat()
     
     // 6. Check for duplicate name and auto-append timestamp if needed
     let finalName = name
@@ -192,6 +191,7 @@ export async function POST(request: NextRequest) {
         thumbnail_path: thumbnailUrlData?.publicUrl || null,
         category,
         tags,
+        labels,
         preferred_joint_types: preferredJointTypes,
         bounding_box: boundingBox,
         vertex_count: vertexCount,
@@ -216,6 +216,24 @@ export async function POST(request: NextRequest) {
       )
     }
     
+    // Record new user-created label values in the registry (non-critical)
+    const registryRows = Object.entries(labels).flatMap(([category, values]) =>
+      values.map((value) => ({
+        category,
+        value,
+        created_by: userId,
+        is_predefined: false,
+        is_approved: true,
+        use_count: 1,
+      }))
+    )
+    if (registryRows.length > 0) {
+      await (supabaseAdmin as any)
+        .from('bit_label_registry')
+        .upsert(registryRows, { onConflict: 'category,value', ignoreDuplicates: true })
+        .catch(() => {}) // non-critical — don't fail upload if registry write fails
+    }
+
     // 13. Return success response
     return NextResponse.json({
       success: true,
