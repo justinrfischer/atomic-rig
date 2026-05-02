@@ -79,7 +79,7 @@ SET labels = jsonb_set(
     ) sub
     WHERE region_label IS NOT NULL
   ),
-  true
+  true  -- create key if missing
 )
 WHERE preferred_joint_types IS NOT NULL
   AND array_length(preferred_joint_types, 1) > 0;
