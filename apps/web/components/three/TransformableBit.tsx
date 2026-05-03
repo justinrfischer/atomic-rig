@@ -500,7 +500,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
         // Instead: read each child from the live skeleton, compute the mean DISTANCE (always > 0),
         // and place the centroid at the average of joint + all children positions.
         const liveBone = getBone(instance.jointId)
-        if (liveBone && liveBone.children.length > 0) {
+        if (liveBone && liveBone.children.length > 0 && boneObject) {
           boneObject.updateMatrixWorld(true)
           const liveJointPos = new THREE.Vector3()
           boneObject.getWorldPosition(liveJointPos)
