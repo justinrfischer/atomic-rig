@@ -1,0 +1,133 @@
+'use client'
+
+import { useRef, useEffect, Suspense } from 'react'
+import { Canvas } from '@react-three/fiber'
+import { OrbitControls, TransformControls, useGLTF } from '@react-three/drei'
+import * as THREE from 'three'
+
+interface BitRotationPreviewProps {
+  modelUrl: string
+  euler: [number, number, number]       // radians, controlled by parent
+  onEulerChange: (e: [number, number, number]) => void
+  disabled?: boolean
+}
+
+export default function BitRotationPreview({ modelUrl, euler, onEulerChange, disabled = false }: BitRotationPreviewProps) {
+  const DEG = 180 / Math.PI
+
+  return (
+    <div className="space-y-3">
+      <div className="relative rounded-2xl overflow-hidden bg-slate-900" style={{ height: 320 }}>
+        <Canvas
+          camera={{ position: [0, 0, 2], fov: 45 }}
+          gl={{ preserveDrawingBuffer: true }}
+        >
+          <ambientLight intensity={0.6} />
+          <directionalLight position={[5, 5, 5]} intensity={1.2} />
+          <directionalLight position={[-3, 2, -3]} intensity={0.4} />
+          <Suspense fallback={null}>
+            <RotatableModel modelUrl={modelUrl} euler={euler} onEulerChange={onEulerChange} disabled={disabled} />
+          </Suspense>
+          <OrbitControls makeDefault enablePan={false} mouseButtons={{ LEFT: 2, MIDDLE: 1, RIGHT: 2 } as any} />
+        </Canvas>
+        {disabled && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <span className="text-xs text-slate-400 bg-slate-900/70 px-2 py-1 rounded">View only</span>
+          </div>
+        )}
+      </div>
+
+      {/* Euler degree inputs */}
+      <div className="grid grid-cols-3 gap-2">
+        {(['X', 'Y', 'Z'] as const).map((axis, i) => (
+          <label key={axis} className="flex flex-col gap-1">
+            <span className="text-xs text-slate-500 font-medium">{axis}</span>
+            <input
+              type="number"
+              disabled={disabled}
+              value={Math.round(euler[i] * DEG * 10) / 10}
+              onChange={(e) => {
+                const deg = parseFloat(e.target.value) || 0
+                const next = [...euler] as [number, number, number]
+                next[i] = deg / DEG
+                onEulerChange(next)
+              }}
+              className="w-full px-2 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-blue-400 disabled:opacity-50 disabled:cursor-not-allowed"
+              step={5}
+            />
+          </label>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// Inner component inside Canvas context.
+// Uses group.rotation for visual display — TransformControls fires 'objectChange'
+// while dragging; we read group.rotation and forward to parent each frame.
+// isDragging ref prevents Euler inputs from fighting TransformControls mid-drag.
+function RotatableModel({
+  modelUrl,
+  euler,
+  onEulerChange,
+  disabled,
+}: {
+  modelUrl: string
+  euler: [number, number, number]
+  onEulerChange: (e: [number, number, number]) => void
+  disabled: boolean
+}) {
+  const { scene: rawScene } = useGLTF(modelUrl)
+  const groupRef = useRef<THREE.Group>(null)
+  const transformRef = useRef<any>(null)
+  const isDragging = useRef(false)
+
+  // Sync euler prop → group.rotation when inputs change (not during drag)
+  useEffect(() => {
+    if (!groupRef.current || isDragging.current) return
+    groupRef.current.rotation.set(euler[0], euler[1], euler[2])
+  }, [euler])
+
+  // Sync group.rotation → parent while TransformControls is being dragged
+  useEffect(() => {
+    const controls = transformRef.current
+    if (!controls || disabled) return
+
+    const handleObjectChange = () => {
+      if (!groupRef.current) return
+      const r = groupRef.current.rotation
+      onEulerChange([r.x, r.y, r.z])
+    }
+    const handleDraggingChanged = (ev: { value: boolean }) => {
+      isDragging.current = ev.value
+    }
+
+    controls.addEventListener('objectChange', handleObjectChange)
+    controls.addEventListener('dragging-changed', handleDraggingChanged)
+    return () => {
+      controls.removeEventListener('objectChange', handleObjectChange)
+      controls.removeEventListener('dragging-changed', handleDraggingChanged)
+    }
+  }, [onEulerChange, disabled])
+
+  const cloned = rawScene.clone(true)
+
+  return (
+    <>
+      <group ref={groupRef}>
+        <primitive object={cloned} />
+      </group>
+      {!disabled && (
+        <TransformControls
+          ref={transformRef}
+          object={groupRef as React.RefObject<THREE.Group>}
+          mode="rotate"
+          showX
+          showY
+          showZ
+          size={1.1}
+        />
+      )}
+    </>
+  )
+}
