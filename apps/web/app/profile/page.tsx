@@ -19,6 +19,7 @@ import { AvatarGrid } from "@/components/avatars/AvatarGrid";
 import { BitGrid } from "@/components/bits/BitGrid";
 import BitCollectionGrid from "@/components/bits/BitCollectionGrid";
 import BitUploadModal from "@/components/editor/BitUploadModal";
+import BitEditorModal from "@/components/editor/BitEditorModal";
 import {
   listAvatars,
   loadAvatarFromCollection,
@@ -60,6 +61,7 @@ export default function ProfilePage() {
   const [bitSearchTerm, setBitSearchTerm] = useState("");
   const [isLoadingBits, setIsLoadingBits] = useState(true);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [editingBitId, setEditingBitId] = useState<string | null>(null);
 
   // Collections state
   const [collections, setCollections] = useState<BitCollectionSummary[]>([]);
@@ -280,6 +282,14 @@ export default function ProfilePage() {
   const handleUploadSuccess = (_bitId: string) => {
     loadBitsData();
     setShowUploadModal(false);
+  };
+
+  const handleEditBit = (bitId: string) => {
+    setEditingBitId(bitId);
+  };
+
+  const handleBitSaved = () => {
+    loadUserBitsClient().then(setBits).catch(() => {});
   };
 
   const handleDeleteCollection = async (collection: BitCollectionSummary) => {
@@ -794,7 +804,7 @@ export default function ProfilePage() {
                       )}
                     </div>
                   ) : (
-                    <BitGrid bits={sortedBits} onDelete={handleDeleteBit} onSell={user ? handleSellBit : undefined} />
+                    <BitGrid bits={sortedBits} onDelete={handleDeleteBit} onEdit={handleEditBit} onSell={user ? handleSellBit : undefined} />
                   )}
                 </div>
               )}
@@ -848,6 +858,12 @@ export default function ProfilePage() {
           </SignedIn>
         </main>
       </div>
+
+      <BitEditorModal
+        bitId={editingBitId}
+        onClose={() => setEditingBitId(null)}
+        onSaved={handleBitSaved}
+      />
 
       {/* Sell on Marketplace modal */}
       {sellModal && (
