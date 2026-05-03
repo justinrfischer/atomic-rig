@@ -199,7 +199,7 @@ export async function bakeRotation(
 ): Promise<ArrayBuffer> {
   const { THREE, GLTFLoader, GLTFExporter } = await loadThreeWithExporter()
 
-  const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+  const gltf = await new Promise<{ scene: InstanceType<typeof THREE.Group> }>((resolve, reject) => {
     const loader = new GLTFLoader()
     loader.parse(fileBuffer, '', resolve, reject)
   })
@@ -208,8 +208,8 @@ export async function bakeRotation(
     new THREE.Euler(euler[0], euler[1], euler[2], 'XYZ'),
   )
 
-  gltf.scene.traverse((child) => {
-    const mesh = child as THREE.Mesh
+  gltf.scene.traverse((child: InstanceType<typeof THREE.Object3D>) => {
+    const mesh = child as InstanceType<typeof THREE.Mesh>
     if (mesh.isMesh && mesh.geometry) {
       mesh.geometry = mesh.geometry.clone()
       mesh.geometry.applyMatrix4(rotMatrix)

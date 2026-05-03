@@ -72,10 +72,11 @@ export async function PATCH(
       values.map((value) => ({ category, value, is_predefined: false, is_approved: true, created_by: userId })),
     )
     if (registryRows.length > 0) {
-      await supabaseAdmin
-        .from('bit_label_registry')
-        .upsert(registryRows, { onConflict: 'category,value', ignoreDuplicates: true })
-        .catch(() => {})
+      try {
+        await (supabaseAdmin as any)
+          .from('bit_label_registry')
+          .upsert(registryRows, { onConflict: 'category,value', ignoreDuplicates: true })
+      } catch { /* non-critical */ }
     }
   }
 
@@ -105,7 +106,7 @@ export async function PATCH(
     return NextResponse.json({ success: true })
   }
 
-  const { error: updateError } = await supabaseAdmin
+  const { error: updateError } = await (supabaseAdmin as any)
     .from('bits')
     .update(updates)
     .eq('id', bitId)

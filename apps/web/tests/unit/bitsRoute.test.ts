@@ -40,7 +40,7 @@ describe('PATCH /api/bits/[bitId] ownership', () => {
       method: 'PATCH',
       body: new FormData(),
     })
-    const res = await PATCH(req as any, { params: { bitId: 'bit_1' } })
+    const res = await PATCH(req as any, { params: Promise.resolve({ bitId: 'bit_1' }) })
     expect(res.status).toBe(403)
   })
 })

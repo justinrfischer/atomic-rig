@@ -103,10 +103,14 @@ function RotatableModel({
       isDragging.current = ev.value
     }
 
+    // @ts-expect-error — TransformControls fires these events but they're not in Object3DEventMap
     controls.addEventListener('objectChange', handleObjectChange)
+    // @ts-expect-error
     controls.addEventListener('dragging-changed', handleDraggingChanged)
     return () => {
+      // @ts-expect-error
       controls.removeEventListener('objectChange', handleObjectChange)
+      // @ts-expect-error
       controls.removeEventListener('dragging-changed', handleDraggingChanged)
     }
   }, [onEulerChange, disabled])
