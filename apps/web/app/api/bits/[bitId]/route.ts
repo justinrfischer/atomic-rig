@@ -1,0 +1,126 @@
+import { auth } from '@clerk/nextjs/server'
+import { NextRequest, NextResponse } from 'next/server'
+import { getSupabaseAdmin } from '@/lib/supabase'
+import { labelsToPreferredJointTypes } from '@/lib/constants/bitLabels'
+
+export const runtime = 'nodejs'
+export const maxDuration = 60
+
+export async function GET(
+  _req: NextRequest,
+  { params }: { params: { bitId: string } },
+) {
+  const { userId } = await auth()
+  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const supabaseAdmin = getSupabaseAdmin()
+  const { data: bit, error } = await supabaseAdmin
+    .from('bits')
+    .select('id, name, description, labels, thumbnail_path, model_path, preferred_joint_types, user_id')
+    .eq('id', params.bitId)
+    .single()
+
+  if (error || !bit) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
+  return NextResponse.json({ ...bit, isOwner: bit.user_id === userId })
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: { bitId: string } },
+) {
+  const { userId } = await auth()
+  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const supabaseAdmin = getSupabaseAdmin()
+
+  // Ownership check
+  const { data: existing, error: fetchError } = await supabaseAdmin
+    .from('bits')
+    .select('id, user_id, model_path, thumbnail_path')
+    .eq('id', params.bitId)
+    .single()
+
+  if (fetchError || !existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  if (existing.user_id !== userId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+
+  const formData = await req.formData()
+  const updates: Record<string, unknown> = {}
+
+  const name = formData.get('name') as string | null
+  const description = formData.get('description') as string | null
+  const labelsString = formData.get('labels') as string | null
+  const thumbnailFile = formData.get('thumbnail') as File | null
+  const modelFile = formData.get('model') as File | null
+
+  if (name !== null) updates.name = name
+  if (description !== null) updates.description = description || null
+
+  if (labelsString !== null) {
+    let labels: Record<string, string[]> = {}
+    try { labels = JSON.parse(labelsString) } catch { /* ignore */ }
+    updates.labels = labels
+    updates.tags = Object.values(labels).flat()
+    updates.preferred_joint_types = labelsToPreferredJointTypes(labels)
+
+    // Upsert new label values into registry (non-critical)
+    const registryRows = Object.entries(labels).flatMap(([category, values]) =>
+      values.map((value) => ({ category, value, is_predefined: false, is_approved: true, created_by: userId })),
+    )
+    if (registryRows.length > 0) {
+      await supabaseAdmin
+        .from('bit_label_registry')
+        .upsert(registryRows, { onConflict: 'category,value', ignoreDuplicates: true })
+        .catch(() => {})
+    }
+  }
+
+  if (modelFile) {
+    const storagePath = extractStoragePath(existing.model_path)
+    if (storagePath) {
+      const { error: uploadError } = await supabaseAdmin.storage
+        .from('user-uploads')
+        .upload(storagePath, modelFile, { contentType: 'model/gltf-binary', upsert: true })
+      if (uploadError) {
+        return NextResponse.json({ error: `Model upload failed: ${uploadError.message}` }, { status: 500 })
+      }
+    }
+  }
+
+  if (thumbnailFile) {
+    const thumbPath = extractStoragePath(existing.thumbnail_path)
+    if (thumbPath) {
+      await supabaseAdmin.storage
+        .from('thumbnails')
+        .upload(thumbPath, thumbnailFile, { contentType: 'image/jpeg', upsert: true })
+        .catch(() => {})
+    }
+  }
+
+  if (Object.keys(updates).length === 0 && !modelFile && !thumbnailFile) {
+    return NextResponse.json({ success: true })
+  }
+
+  const { error: updateError } = await supabaseAdmin
+    .from('bits')
+    .update(updates)
+    .eq('id', params.bitId)
+
+  if (updateError) {
+    return NextResponse.json({ error: updateError.message }, { status: 500 })
+  }
+
+  return NextResponse.json({ success: true })
+}
+
+function extractStoragePath(publicUrl: string | null): string | null {
+  if (!publicUrl) return null
+  try {
+    const url = new URL(publicUrl)
+    // Format: /storage/v1/object/public/{bucket}/{path}
+    const match = url.pathname.match(/\/storage\/v1\/object\/public\/[^/]+\/(.+)/)
+    return match ? match[1] : null
+  } catch {
+    return null
+  }
+}
