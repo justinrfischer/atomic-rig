@@ -185,6 +185,54 @@ export async function computeNormals(fileBuffer: ArrayBuffer): Promise<ArrayBuff
   })
 }
 
+/**
+ * Bakes a rotation into GLB mesh vertex positions.
+ * Applies the given Euler angles (radians, XYZ order) to all BufferGeometry
+ * in the scene, then re-exports as GLB. This corrects the canonical orientation
+ * of the mesh so runPlacement() auto-aligns to the correct axis.
+ *
+ * Only call from browser — requires Three.js and GLTFExporter.
+ */
+export async function bakeRotation(
+  fileBuffer: ArrayBuffer,
+  euler: [number, number, number],
+): Promise<ArrayBuffer> {
+  const { THREE, GLTFLoader, GLTFExporter } = await loadThreeWithExporter()
+
+  const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+    const loader = new GLTFLoader()
+    loader.parse(fileBuffer, '', resolve, reject)
+  })
+
+  const rotMatrix = new THREE.Matrix4().makeRotationFromEuler(
+    new THREE.Euler(euler[0], euler[1], euler[2], 'XYZ'),
+  )
+
+  gltf.scene.traverse((child) => {
+    const mesh = child as THREE.Mesh
+    if (mesh.isMesh && mesh.geometry) {
+      mesh.geometry = mesh.geometry.clone()
+      mesh.geometry.applyMatrix4(rotMatrix)
+    }
+  })
+
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const exporter = new GLTFExporter()
+    exporter.parse(
+      gltf.scene,
+      (result) => {
+        if (result instanceof ArrayBuffer) {
+          resolve(result)
+        } else {
+          resolve(new TextEncoder().encode(JSON.stringify(result)).buffer)
+        }
+      },
+      reject,
+      { binary: true },
+    )
+  })
+}
+
 // ============================================
 // Model Analysis
 // ============================================
