@@ -13,11 +13,16 @@ import type { TransformControls as TransformControlsImpl } from 'three-stdlib'
 
 // Center/bilateral joints where auto-rotation makes no sense (multiple children
 // going in different directions). Auto-position and auto-scale still apply.
+// LeftHand/RightHand each have 5 finger-root children spreading in a fan — using
+// boneDirection on them rotates the centroid offset into a bad axis, pushing bits
+// far below the wrist. The cluster-centroid approach avoids that entirely.
 const CENTER_JOINTS = new Set([
   'mixamorig:Head', 'mixamorig:Neck',
   'mixamorig:Hips', 'mixamorig:Spine', 'mixamorig:Spine1', 'mixamorig:Spine2',
+  'mixamorig:LeftHand', 'mixamorig:RightHand',
   // Without prefix (used in some imported skeletons)
   'Head', 'Neck', 'Hips', 'Spine', 'Spine1', 'Spine2',
+  'LeftHand', 'RightHand',
 ])
 
 // ── Signed-URL refresh helpers ───────────────────────────────────────────────
