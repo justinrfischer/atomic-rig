@@ -4,6 +4,7 @@ import { useRef, useEffect, Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, TransformControls, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import type { TransformControls as TransformControlsImpl } from 'three-stdlib'
 
 interface BitRotationPreviewProps {
   modelUrl: string
@@ -79,7 +80,7 @@ function RotatableModel({
 }) {
   const { scene: rawScene } = useGLTF(modelUrl)
   const groupRef = useRef<THREE.Group>(null)
-  const transformRef = useRef<any>(null)
+  const transformRef = useRef<TransformControlsImpl>(null)
   const isDragging = useRef(false)
 
   // Sync euler prop → group.rotation when inputs change (not during drag)
