@@ -8,41 +8,45 @@ export const maxDuration = 60
 
 export async function GET(
   _req: NextRequest,
-  { params }: { params: { bitId: string } },
+  { params }: { params: Promise<{ bitId: string }> },
 ) {
   const { userId } = await auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  const { bitId } = await params
   const supabaseAdmin = getSupabaseAdmin()
   const { data: bit, error } = await supabaseAdmin
     .from('bits')
     .select('id, name, description, labels, thumbnail_path, model_path, preferred_joint_types, user_id')
-    .eq('id', params.bitId)
+    .eq('id', bitId)
     .single()
 
   if (error || !bit) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  return NextResponse.json({ ...bit, isOwner: bit.user_id === userId })
+  const bitAny = bit as any
+  return NextResponse.json({ ...bitAny, isOwner: bitAny.user_id === userId })
 }
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { bitId: string } },
+  { params }: { params: Promise<{ bitId: string }> },
 ) {
   const { userId } = await auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  const { bitId } = await params
   const supabaseAdmin = getSupabaseAdmin()
 
   // Ownership check
   const { data: existing, error: fetchError } = await supabaseAdmin
     .from('bits')
     .select('id, user_id, model_path, thumbnail_path')
-    .eq('id', params.bitId)
+    .eq('id', bitId)
     .single()
 
   if (fetchError || !existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  if (existing.user_id !== userId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const existingAny = existing as any
+  if (existingAny.user_id !== userId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const formData = await req.formData()
   const updates: Record<string, unknown> = {}
@@ -76,7 +80,7 @@ export async function PATCH(
   }
 
   if (modelFile) {
-    const storagePath = extractStoragePath(existing.model_path)
+    const storagePath = extractStoragePath(existingAny.model_path)
     if (storagePath) {
       const { error: uploadError } = await supabaseAdmin.storage
         .from('user-uploads')
@@ -88,7 +92,7 @@ export async function PATCH(
   }
 
   if (thumbnailFile) {
-    const thumbPath = extractStoragePath(existing.thumbnail_path)
+    const thumbPath = extractStoragePath(existingAny.thumbnail_path)
     if (thumbPath) {
       await supabaseAdmin.storage
         .from('thumbnails')
@@ -104,7 +108,7 @@ export async function PATCH(
   const { error: updateError } = await supabaseAdmin
     .from('bits')
     .update(updates)
-    .eq('id', params.bitId)
+    .eq('id', bitId)
 
   if (updateError) {
     return NextResponse.json({ error: updateError.message }, { status: 500 })
