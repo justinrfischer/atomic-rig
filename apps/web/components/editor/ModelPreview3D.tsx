@@ -22,8 +22,8 @@ function LoadedModel({ url }: { url: string }) {
 function ModelScene({ modelUrl }: { modelUrl: string }) {
   return (
     <>
-      <ambientLight intensity={0.5} />
-      <directionalLight position={[5, 5, 5]} intensity={1} />
+      <ambientLight intensity={10.5} />
+      <directionalLight position={[5, 5, 5]} intensity={100} />
       <Suspense fallback={null}>
         <LoadedModel url={modelUrl} />
         <Environment preset="studio" />
@@ -57,6 +57,7 @@ export default function ModelPreview3D({ modelUrl, className }: ModelPreview3DPr
       )}
       <Canvas
         camera={{ position: [0, 0, 2.5], fov: 45 }}
+        gl={{ toneMapping: 4, toneMappingExposure: 500 }}
         onCreated={() => setIsLoading(false)}
         style={{ background: '#111827' }}
       >

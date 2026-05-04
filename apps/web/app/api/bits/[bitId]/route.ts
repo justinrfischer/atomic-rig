@@ -24,7 +24,20 @@ export async function GET(
   if (error || !bit) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const bitAny = bit as any
-  return NextResponse.json({ ...bitAny, isOwner: bitAny.user_id === userId })
+
+  // Generate a short-lived signed URL for the model so the client can load it
+  // regardless of whether the bucket is public or private.
+  let signedModelUrl: string | null = null
+  if (bitAny.model_path) {
+    const publicMatch = (bitAny.model_path as string).match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)/)
+    if (publicMatch) {
+      const [, bucket, path] = publicMatch
+      const { data: signed } = await supabaseAdmin.storage.from(bucket).createSignedUrl(path, 3600)
+      signedModelUrl = signed?.signedUrl ?? null
+    }
+  }
+
+  return NextResponse.json({ ...bitAny, isOwner: bitAny.user_id === userId, signedModelUrl })
 }
 
 export async function PATCH(

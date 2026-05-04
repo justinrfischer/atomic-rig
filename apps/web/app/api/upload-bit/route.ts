@@ -80,9 +80,9 @@ export async function POST(request: NextRequest) {
       )
     }
     
-    if (!name || !category) {
+    if (!name) {
       return NextResponse.json(
-        { success: false, error: 'Name and category are required' },
+        { success: false, error: 'Name is required' },
         { status: 400 }
       )
     }
@@ -228,10 +228,11 @@ export async function POST(request: NextRequest) {
       }))
     )
     if (registryRows.length > 0) {
-      await (supabaseAdmin as any)
-        .from('bit_label_registry')
-        .upsert(registryRows, { onConflict: 'category,value', ignoreDuplicates: true })
-        .catch(() => {}) // non-critical — don't fail upload if registry write fails
+      try {
+        await (supabaseAdmin as any)
+          .from('bit_label_registry')
+          .upsert(registryRows, { onConflict: 'category,value', ignoreDuplicates: true })
+      } catch { /* non-critical */ }
     }
 
     // 13. Return success response

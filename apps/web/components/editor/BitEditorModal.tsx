@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, Component, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import LabelPicker, { type LabelCategoryDef } from './LabelPicker'
 import BitRotationPreview from './BitRotationPreview'
@@ -13,9 +13,25 @@ interface BitEditorData {
   labels: Record<string, string[]>
   thumbnail_path: string | null
   model_path: string
+  signedModelUrl: string | null
   preferred_joint_types: string[]
   user_id: string
   isOwner: boolean
+}
+
+class RotationPreviewErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    if (this.state.failed) {
+      return (
+        <div className="rounded-2xl bg-slate-900 flex items-center justify-center text-slate-400 text-xs" style={{ height: 320 }}>
+          Preview unavailable
+        </div>
+      )
+    }
+    return this.props.children
+  }
 }
 
 interface BitEditorModalProps {
@@ -95,7 +111,7 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
     if (!bit) return
     setRecapturing(true)
     try {
-      const modelResp = await fetch(bit.model_path)
+      const modelResp = await fetch(bit.signedModelUrl ?? bit.model_path)
       let modelBuffer = await modelResp.arrayBuffer()
       if (rotationDirty) {
         modelBuffer = await bakeRotation(modelBuffer, euler)
@@ -131,7 +147,7 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
       fd.append('labels', JSON.stringify(labels))
 
       if (rotationDirty || normalsRepaired) {
-        const modelResp = await fetch(bit.model_path)
+        const modelResp = await fetch(bit.signedModelUrl ?? bit.model_path)
         let modelBuffer = await modelResp.arrayBuffer()
         if (rotationDirty) {
           modelBuffer = await bakeRotation(modelBuffer, euler)
@@ -250,12 +266,14 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
                 <p className="text-xs text-slate-400">
                   Rotate to correct the canonical orientation baked into the GLB — this adjusts how auto-placement aligns the bit to the skeleton.
                 </p>
-                <BitRotationPreview
-                  modelUrl={bit.model_path}
-                  euler={euler}
-                  onEulerChange={isOwner ? handleEulerChange : () => {}}
-                  disabled={!isOwner}
-                />
+                <RotationPreviewErrorBoundary>
+                  <BitRotationPreview
+                    modelUrl={bit.signedModelUrl ?? bit.model_path}
+                    euler={euler}
+                    onEulerChange={isOwner ? handleEulerChange : () => {}}
+                    disabled={!isOwner}
+                  />
+                </RotationPreviewErrorBoundary>
               </section>
 
               <section className="space-y-3">

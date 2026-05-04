@@ -91,10 +91,17 @@ async function fetchRegionBits(
   return ((data ?? []) as any[]).map(rowToBitContext)
 }
 
+// Minimum labeled bits before we supplement with label-free fallback.
+// Covers catalogs where bits were uploaded before the label system existed.
+const LABELED_BITS_MINIMUM = 5
+
 /**
  * Bucketed retrieval for BUILD mode.
  * Returns up to BITS_PER_REGION bits per body region, deduplicated.
  * Typically yields 20–30 unique bits covering all bone groups.
+ *
+ * Falls back to a label-free query when the labeled catalog is too sparse
+ * (e.g. bits uploaded before the labels system was introduced).
  */
 export async function searchBitsForBuild(prompt: string): Promise<BitContext[]> {
   const andQuery = promptToTsquery(prompt)
@@ -114,7 +121,68 @@ export async function searchBitsForBuild(prompt: string): Promise<BitContext[]> 
       }
     }
   }
+
+  // If labeled catalog is too sparse, supplement with label-free fallback so
+  // the AI always receives a usable set of candidates regardless of label coverage.
+  if (bits.length < LABELED_BITS_MINIMUM) {
+    const extra = await fetchLabelFreeFallback(prompt, seen)
+    bits.push(...extra)
+  }
+
   return bits
+}
+
+/**
+ * Label-free fallback for catalogs where bits lack JSONB labels.
+ * Tries FTS first, then returns any approved bits up to 20.
+ * rowToBitContext handles legacy preferred_joint_types → preferredBones mapping.
+ */
+async function fetchLabelFreeFallback(
+  prompt: string,
+  seen: Set<string>,
+): Promise<BitContext[]> {
+  const supabase = getSupabaseAdmin()
+  const andQuery = promptToTsquery(prompt)
+  const orQuery = promptToOrQuery(prompt)
+
+  let rows: any[] | null = null
+
+  if (andQuery) {
+    try {
+      const { data } = await supabase
+        .from('bits')
+        .select(BIT_SELECT)
+        .eq('is_approved', true)
+        .textSearch('search_vector', andQuery)
+        .limit(20)
+      if (data && data.length >= 2) rows = data
+    } catch { /* fall through */ }
+
+    if (!rows && orQuery) {
+      try {
+        const { data } = await supabase
+          .from('bits')
+          .select(BIT_SELECT)
+          .eq('is_approved', true)
+          .textSearch('search_vector', orQuery)
+          .limit(20)
+        if (data && data.length >= 1) rows = data
+      } catch { /* fall through */ }
+    }
+  }
+
+  if (!rows) {
+    const { data } = await supabase
+      .from('bits')
+      .select(BIT_SELECT)
+      .eq('is_approved', true)
+      .limit(20)
+    rows = data ?? []
+  }
+
+  return (rows as any[])
+    .filter((row) => !seen.has(row.id))
+    .map(rowToBitContext)
 }
 
 /**

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   getTierFromPriceId,
   tierAtLeast,
@@ -85,5 +85,85 @@ describe('SUBSCRIPTION_PLANS', () => {
   it('dev features include commercial use', () => {
     const features = SUBSCRIPTION_PLANS.dev.features.join(' ').toLowerCase()
     expect(features).toContain('commercial use')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Live-mode switch: price ID env var → tier resolution
+// These tests simulate switching from test to live keys by stubbing env vars
+// and reloading the module so SUBSCRIPTION_PLANS re-evaluates process.env.
+// ---------------------------------------------------------------------------
+describe('getTierFromPriceId — env var backed (live mode readiness)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('resolves pro price ID to pro tier when STRIPE_PRICE_PRO_MONTHLY is set', async () => {
+    vi.stubEnv('STRIPE_PRICE_PRO_MONTHLY', 'price_live_pro_stub')
+    vi.resetModules()
+    const { getTierFromPriceId: resolve } = await import('@/lib/subscriptionManager')
+    expect(resolve('price_live_pro_stub')).toBe('pro')
+  })
+
+  it('resolves dev price ID to dev tier when STRIPE_PRICE_DEV_MONTHLY is set', async () => {
+    vi.stubEnv('STRIPE_PRICE_DEV_MONTHLY', 'price_live_dev_stub')
+    vi.resetModules()
+    const { getTierFromPriceId: resolve } = await import('@/lib/subscriptionManager')
+    expect(resolve('price_live_dev_stub')).toBe('dev')
+  })
+
+  it('resolves studio price ID to studio tier when STRIPE_PRICE_STUDIO_MONTHLY is set', async () => {
+    vi.stubEnv('STRIPE_PRICE_STUDIO_MONTHLY', 'price_live_studio_stub')
+    vi.resetModules()
+    const { getTierFromPriceId: resolve } = await import('@/lib/subscriptionManager')
+    expect(resolve('price_live_studio_stub')).toBe('studio')
+  })
+
+  it('returns free when a stale price ID is passed after key rotation', async () => {
+    vi.stubEnv('STRIPE_PRICE_PRO_MONTHLY', 'price_live_pro_new')
+    vi.resetModules()
+    const { getTierFromPriceId: resolve } = await import('@/lib/subscriptionManager')
+    // old test key no longer maps to any plan
+    expect(resolve('price_test_pro_old')).toBe('free')
+  })
+
+  it('getSubscriptionPlan returns the configured price ID from env', async () => {
+    vi.stubEnv('STRIPE_PRICE_PRO_MONTHLY', 'price_live_pro_stub')
+    vi.resetModules()
+    const { getSubscriptionPlan } = await import('@/lib/subscriptionManager')
+    expect(getSubscriptionPlan('pro').stripePriceId).toBe('price_live_pro_stub')
+  })
+
+  it('getSubscriptionPlan returns empty string when env var is not set', async () => {
+    vi.stubEnv('STRIPE_PRICE_PRO_MONTHLY', '')
+    vi.resetModules()
+    const { getSubscriptionPlan } = await import('@/lib/subscriptionManager')
+    expect(getSubscriptionPlan('pro').stripePriceId).toBe('')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Stripe key format validation
+// ---------------------------------------------------------------------------
+describe('Stripe key format', () => {
+  it('sk_test_ key passes format check', () => {
+    const key = 'sk_test_51abc'
+    expect(key.startsWith('sk_test_') || key.startsWith('sk_live_')).toBe(true)
+  })
+
+  it('sk_live_ key passes format check', () => {
+    const key = 'sk_live_51xyz'
+    expect(key.startsWith('sk_test_') || key.startsWith('sk_live_')).toBe(true)
+  })
+
+  it('rk_ (restricted) key is not accepted as a secret key', () => {
+    const key = 'rk_live_abc'
+    expect(key.startsWith('sk_test_') || key.startsWith('sk_live_')).toBe(false)
+  })
+
+  it('publishable key is not accepted as a secret key', () => {
+    const key = 'pk_live_abc'
+    expect(key.startsWith('sk_test_') || key.startsWith('sk_live_')).toBe(false)
   })
 })

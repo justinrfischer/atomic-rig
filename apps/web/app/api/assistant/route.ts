@@ -12,7 +12,7 @@
 import { auth } from '@clerk/nextjs/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { hasRequiredTier } from '@/lib/auth'
-import { searchBitsForPrompt } from '@/lib/ai/catalogSearch'
+import { searchBitsForBuild } from '@/lib/ai/catalogSearch'
 import { callAssistant } from '@/lib/ai/assistantProvider'
 import { validateAssistantResult } from '@/lib/ai/actionValidator'
 import type { AssistantRequest, AssistantApiResponse } from '@/lib/ai/types'
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<Assistant
   try {
     // RAG: find relevant bits (only needed for build mode)
     const relevantBits =
-      body.mode === 'build' ? await searchBitsForPrompt(body.prompt) : []
+      body.mode === 'build' ? await searchBitsForBuild(body.prompt) : []
 
     // Call Claude
     const rawResult = await callAssistant({ request: body, relevantBits })

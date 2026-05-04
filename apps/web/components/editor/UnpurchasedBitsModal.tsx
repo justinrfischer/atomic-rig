@@ -45,7 +45,7 @@ export default function UnpurchasedBitsModal({ onSaveReady, onCancel }: Unpurcha
         const { checkoutUrl } = await res.json()
         if (checkoutUrl) {
           // Open Stripe checkout — the webhook will mark purchases complete on return
-          window.location.href = checkoutUrl
+          window.open(checkoutUrl, '_blank', 'noopener,noreferrer')
           return
         }
       } else {
