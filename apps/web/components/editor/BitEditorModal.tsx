@@ -4,7 +4,14 @@ import { useState, useEffect, useCallback, Component, type ReactNode } from 'rea
 import { toast } from 'sonner'
 import LabelPicker, { type LabelCategoryDef } from './LabelPicker'
 import BitRotationPreview from './BitRotationPreview'
-import { bakeRotation, generateThumbnail, computeNormals } from '@/lib/bitUpload'
+import { bakeRotation, generateThumbnail, computeNormals, centerMeshPivot, setDefaultMaterial, type DefaultMaterialProps } from '@/lib/bitUpload'
+
+function hexToRgb(hex: string): [number, number, number] {
+  const r = parseInt(hex.slice(1, 3), 16) / 255
+  const g = parseInt(hex.slice(3, 5), 16) / 255
+  const b = parseInt(hex.slice(5, 7), 16) / 255
+  return [r, g, b]
+}
 
 interface BitEditorData {
   id: string
@@ -57,6 +64,13 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
   const [pendingThumbnailUrl, setPendingThumbnailUrl] = useState<string | null>(null)
   const [recapturing, setRecapturing] = useState(false)
 
+  const [pivotCentered, setPivotCentered] = useState(false)
+
+  const [matColor, setMatColor] = useState('#ffffff')
+  const [matRoughness, setMatRoughness] = useState(0.5)
+  const [matMetalness, setMatMetalness] = useState(0.0)
+  const [materialDirty, setMaterialDirty] = useState(false)
+
   const [normalsRepaired, setNormalsRepaired] = useState(false)
   const [repairingNormals, setRepairingNormals] = useState(false)
 
@@ -75,6 +89,11 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
         setLabels(data.labels ?? {})
         setEuler([0, 0, 0])
         setRotationDirty(false)
+        setPivotCentered(false)
+        setMatColor('#ffffff')
+        setMatRoughness(0.5)
+        setMatMetalness(0.0)
+        setMaterialDirty(false)
         setPendingThumbnailBlob(null)
         setPendingThumbnailUrl(null)
         setNormalsRepaired(false)
@@ -107,15 +126,21 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
     setRotationDirty(false)
   }
 
+  const applyModelPipeline = async (modelBuffer: ArrayBuffer): Promise<ArrayBuffer> => {
+    let buf = modelBuffer
+    if (rotationDirty) buf = await bakeRotation(buf, euler)
+    if (pivotCentered) buf = await centerMeshPivot(buf)
+    if (normalsRepaired) buf = await computeNormals(buf)
+    if (materialDirty) buf = await setDefaultMaterial(buf, { color: hexToRgb(matColor), roughness: matRoughness, metalness: matMetalness } satisfies DefaultMaterialProps)
+    return buf
+  }
+
   const handleRecapture = async () => {
     if (!bit) return
     setRecapturing(true)
     try {
       const modelResp = await fetch(bit.signedModelUrl ?? bit.model_path)
-      let modelBuffer = await modelResp.arrayBuffer()
-      if (rotationDirty) {
-        modelBuffer = await bakeRotation(modelBuffer, euler)
-      }
+      const modelBuffer = await applyModelPipeline(await modelResp.arrayBuffer())
       const blob = await generateThumbnail(modelBuffer)
       setPendingThumbnailBlob(blob)
       if (pendingThumbnailUrl) URL.revokeObjectURL(pendingThumbnailUrl)
@@ -146,15 +171,9 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
       fd.append('description', description)
       fd.append('labels', JSON.stringify(labels))
 
-      if (rotationDirty || normalsRepaired) {
+      if (rotationDirty || pivotCentered || normalsRepaired || materialDirty) {
         const modelResp = await fetch(bit.signedModelUrl ?? bit.model_path)
-        let modelBuffer = await modelResp.arrayBuffer()
-        if (rotationDirty) {
-          modelBuffer = await bakeRotation(modelBuffer, euler)
-        }
-        if (normalsRepaired) {
-          modelBuffer = await computeNormals(modelBuffer)
-        }
+        const modelBuffer = await applyModelPipeline(await modelResp.arrayBuffer())
         fd.append('model', new File([modelBuffer], 'model.glb', { type: 'model/gltf-binary' }))
 
         if (!pendingThumbnailBlob) {
@@ -276,6 +295,26 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
                 </RotationPreviewErrorBoundary>
               </section>
 
+              {isOwner && (
+                <section className="space-y-3">
+                  <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wide">Pivot</h3>
+                  <p className="text-xs text-slate-400">
+                    Repositions mesh vertices so the bounding box center is at the GLB origin — fixes bits that auto-place off-center.
+                  </p>
+                  {pivotCentered ? (
+                    <p className="text-xs text-emerald-600">Pivot will be centered on save</p>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPivotCentered(true)}
+                      className="px-4 py-2 text-sm rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors"
+                    >
+                      Position around mesh center
+                    </button>
+                  )}
+                </section>
+              )}
+
               <section className="space-y-3">
                 <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wide">Thumbnail</h3>
                 <div className="flex items-start gap-4">
@@ -307,6 +346,53 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
                   )}
                 </div>
               </section>
+
+              {isOwner && (
+                <section className="space-y-3">
+                  <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wide">Default Material</h3>
+                  <p className="text-xs text-slate-400">
+                    PBR values baked into the GLB — applied as the starting material when the bit is first placed.
+                  </p>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-slate-500 font-medium">Base Color</span>
+                      <input
+                        type="color"
+                        value={matColor}
+                        onChange={(e) => { setMatColor(e.target.value); setMaterialDirty(true) }}
+                        className="w-10 h-8 rounded-lg border border-slate-200 cursor-pointer p-0.5"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex justify-between">
+                        <span className="text-xs text-slate-500 font-medium">Roughness</span>
+                        <span className="text-xs text-slate-400">{matRoughness.toFixed(2)}</span>
+                      </div>
+                      <input
+                        type="range" min={0} max={1} step={0.01}
+                        value={matRoughness}
+                        onChange={(e) => { setMatRoughness(parseFloat(e.target.value)); setMaterialDirty(true) }}
+                        className="w-full accent-blue-500"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex justify-between">
+                        <span className="text-xs text-slate-500 font-medium">Metalness</span>
+                        <span className="text-xs text-slate-400">{matMetalness.toFixed(2)}</span>
+                      </div>
+                      <input
+                        type="range" min={0} max={1} step={0.01}
+                        value={matMetalness}
+                        onChange={(e) => { setMatMetalness(parseFloat(e.target.value)); setMaterialDirty(true) }}
+                        className="w-full accent-blue-500"
+                      />
+                    </div>
+                  </div>
+                  {materialDirty && (
+                    <p className="text-xs text-amber-600">Material will be baked into the GLB on save</p>
+                  )}
+                </section>
+              )}
 
               {isOwner && (
                 <section className="space-y-3">

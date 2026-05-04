@@ -233,6 +233,114 @@ export async function bakeRotation(
   })
 }
 
+/**
+ * Repositions all mesh geometry so the scene's bounding box center lands at the
+ * GLB origin (0, 0, 0). This fixes bits that auto-place off-center because the
+ * pivot was not at the mesh center when the model was exported.
+ *
+ * Only call from browser — requires Three.js and GLTFExporter.
+ */
+export async function centerMeshPivot(fileBuffer: ArrayBuffer): Promise<ArrayBuffer> {
+  const { THREE, GLTFLoader, GLTFExporter } = await loadThreeWithExporter()
+
+  const gltf = await new Promise<{ scene: InstanceType<typeof THREE.Group> }>((resolve, reject) => {
+    const loader = new GLTFLoader()
+    loader.parse(fileBuffer, '', resolve, reject)
+  })
+
+  gltf.scene.updateMatrixWorld(true)
+
+  // Compute the combined bounding box in world space across all meshes.
+  const bbox = new THREE.Box3()
+  gltf.scene.traverse((child: InstanceType<typeof THREE.Object3D>) => {
+    const mesh = child as InstanceType<typeof THREE.Mesh>
+    if (mesh.isMesh && mesh.geometry) {
+      mesh.geometry.computeBoundingBox()
+      if (mesh.geometry.boundingBox) {
+        bbox.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld))
+      }
+    }
+  })
+
+  if (bbox.isEmpty()) return fileBuffer
+
+  const center = new THREE.Vector3()
+  bbox.getCenter(center)
+
+  // For each mesh, convert the world-space center to local geometry space and
+  // translate vertex positions by -localCenter. This is correct regardless of
+  // the mesh's parent transform hierarchy.
+  gltf.scene.traverse((child: InstanceType<typeof THREE.Object3D>) => {
+    const mesh = child as InstanceType<typeof THREE.Mesh>
+    if (mesh.isMesh && mesh.geometry) {
+      const localCenter = center.clone().applyMatrix4(mesh.matrixWorld.clone().invert())
+      mesh.geometry = mesh.geometry.clone()
+      mesh.geometry.translate(-localCenter.x, -localCenter.y, -localCenter.z)
+    }
+  })
+
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const exporter = new GLTFExporter()
+    exporter.parse(
+      gltf.scene,
+      (result) => {
+        resolve(result instanceof ArrayBuffer ? result : new TextEncoder().encode(JSON.stringify(result)).buffer)
+      },
+      reject,
+      { binary: true },
+    )
+  })
+}
+
+export interface DefaultMaterialProps {
+  color: [number, number, number]  // linear RGB, 0–1
+  roughness: number                 // 0–1
+  metalness: number                 // 0–1
+}
+
+/**
+ * Replaces the PBR material properties on all meshes and re-exports the GLB.
+ * Sets the base color, roughness, and metalness that will be embedded in the file.
+ *
+ * Only call from browser — requires Three.js and GLTFExporter.
+ */
+export async function setDefaultMaterial(
+  fileBuffer: ArrayBuffer,
+  mat: DefaultMaterialProps,
+): Promise<ArrayBuffer> {
+  const { THREE, GLTFLoader, GLTFExporter } = await loadThreeWithExporter()
+
+  const gltf = await new Promise<{ scene: InstanceType<typeof THREE.Group> }>((resolve, reject) => {
+    const loader = new GLTFLoader()
+    loader.parse(fileBuffer, '', resolve, reject)
+  })
+
+  gltf.scene.traverse((child: InstanceType<typeof THREE.Object3D>) => {
+    const mesh = child as InstanceType<typeof THREE.Mesh>
+    if (mesh.isMesh && mesh.material) {
+      // Clone to avoid mutating shared materials
+      const m = (mesh.material as InstanceType<typeof THREE.MeshStandardMaterial>).clone()
+      m.color = new THREE.Color(mat.color[0], mat.color[1], mat.color[2])
+      m.roughness = mat.roughness
+      m.metalness = mat.metalness
+      m.needsUpdate = true
+      mesh.material = m
+    }
+  })
+
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const exporter = new GLTFExporter()
+    exporter.parse(
+      gltf.scene,
+      (result) => {
+        resolve(result instanceof ArrayBuffer ? result : new TextEncoder().encode(JSON.stringify(result)).buffer)
+      },
+      reject,
+      { binary: true },
+    )
+  })
+}
+
 // ============================================
 // Model Analysis
 // ============================================
