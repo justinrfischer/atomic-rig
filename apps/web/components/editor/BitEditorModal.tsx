@@ -97,9 +97,16 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
 
   const [euler, setEuler] = useState<[number, number, number]>([0, 0, 0])
   const [rotationDirty, setRotationDirty] = useState(false)
-  const [centeredModelBuffer, setCenteredModelBuffer] = useState<ArrayBuffer | null>(null)
-  const [centeredModelUrl, setCenteredModelUrl] = useState<string | null>(null)
-  const [centering, setCentering] = useState(false)
+
+  // Single processed buffer — updated in-place by each eager geometry op (pivot, normals).
+  // Operations compose: clicking "Repair Normals" after "Center Pivot" applies normals
+  // to the already-centered buffer, not the original.
+  const [processedModelBuffer, setProcessedModelBuffer] = useState<ArrayBuffer | null>(null)
+  const [processedModelUrl, setProcessedModelUrl] = useState<string | null>(null)
+  const [processingGeometry, setProcessingGeometry] = useState(false)
+  // Track which ops have been applied (for section badges / status lines)
+  const [pivotApplied, setPivotApplied] = useState(false)
+  const [normalsApplied, setNormalsApplied] = useState(false)
 
   const [materialChannels, setMaterialChannels] = useState<MaterialChannels>(() => defaultChannels(null))
   const [materialDirty, setMaterialDirty] = useState(false)
@@ -107,9 +114,6 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
   const [pendingThumbnailBlob, setPendingThumbnailBlob] = useState<Blob | null>(null)
   const [pendingThumbnailUrl, setPendingThumbnailUrl] = useState<string | null>(null)
   const [recapturing, setRecapturing] = useState(false)
-
-  const [normalsRepaired, setNormalsRepaired] = useState(false)
-  const [repairingNormals, setRepairingNormals] = useState(false)
 
   // Load bit on open
   useEffect(() => {
@@ -124,13 +128,14 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
         setLabels(data.labels ?? {})
         setEuler([0, 0, 0])
         setRotationDirty(false)
-        setCenteredModelBuffer(null)
-        setCenteredModelUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return null })
+        setProcessedModelBuffer(null)
+        setProcessedModelUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return null })
+        setPivotApplied(false)
+        setNormalsApplied(false)
         setMaterialChannels(defaultChannels(null))
         setMaterialDirty(false)
         setPendingThumbnailBlob(null)
         setPendingThumbnailUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return null })
-        setNormalsRepaired(false)
       })
       .catch(() => toast.error('Failed to load bit'))
       .finally(() => setLoading(false))
@@ -147,7 +152,7 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
 
   // Revoke object URLs when they change
   useEffect(() => () => { if (pendingThumbnailUrl) URL.revokeObjectURL(pendingThumbnailUrl) }, [pendingThumbnailUrl])
-  useEffect(() => () => { if (centeredModelUrl) URL.revokeObjectURL(centeredModelUrl) }, [centeredModelUrl])
+  useEffect(() => () => { if (processedModelUrl) URL.revokeObjectURL(processedModelUrl) }, [processedModelUrl])
 
   const handleEulerChange = useCallback((e: [number, number, number]) => {
     setEuler(e)
@@ -159,38 +164,48 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
     setMaterialDirty(true)
   }, [])
 
-  const handleCenterPivot = async () => {
-    if (!bit || centering) return
-    setCentering(true)
-    try {
-      const src = centeredModelBuffer
-        ?? await fetch(bit.signedModelUrl ?? bit.model_path).then((r) => r.arrayBuffer())
-      const buf = await centerMeshPivot(src)
-      setCenteredModelBuffer(buf)
-      const url = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }))
-      setCenteredModelUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return url })
-    } catch {
-      toast.error('Center pivot failed')
-    } finally {
-      setCentering(false)
-    }
-  }
+  // Shared helper: fetch base buffer (processed so far, or original)
+  const getBaseBuffer = useCallback(async (): Promise<ArrayBuffer> => {
+    if (processedModelBuffer) return processedModelBuffer
+    return fetch(bit!.signedModelUrl ?? bit!.model_path).then((r) => r.arrayBuffer())
+  }, [bit, processedModelBuffer])
 
-  // Build the final model buffer from whatever operations are pending.
-  // Uses centeredModelBuffer as the base so we don't re-run centering on save.
-  const applyModelPipeline = useCallback(async (): Promise<ArrayBuffer> => {
-    let buf: ArrayBuffer
-    if (centeredModelBuffer) {
-      buf = centeredModelBuffer
-    } else {
-      const resp = await fetch(bit!.signedModelUrl ?? bit!.model_path)
-      buf = await resp.arrayBuffer()
+  // Shared helper: apply a geometry op, update processedModelBuffer + processedModelUrl
+  const applyGeometryOp = useCallback(async (
+    op: (buf: ArrayBuffer) => Promise<ArrayBuffer>,
+    onSuccess: () => void,
+    errorMsg: string,
+  ) => {
+    if (!bit || processingGeometry) return
+    setProcessingGeometry(true)
+    try {
+      const src = await getBaseBuffer()
+      const buf = await op(src)
+      setProcessedModelBuffer(buf)
+      const url = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }))
+      setProcessedModelUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return url })
+      onSuccess()
+    } catch {
+      toast.error(errorMsg)
+    } finally {
+      setProcessingGeometry(false)
     }
+  }, [bit, processingGeometry, getBaseBuffer])
+
+  const handleCenterPivot = () =>
+    applyGeometryOp(centerMeshPivot, () => setPivotApplied(true), 'Center pivot failed')
+
+  const handleRepairNormals = () =>
+    applyGeometryOp(computeNormals, () => setNormalsApplied(true), 'Normals repair failed')
+
+  // Build the final model buffer on save.
+  // processedModelBuffer already has centering + normals baked in — no need to re-run them.
+  const applyModelPipeline = useCallback(async (): Promise<ArrayBuffer> => {
+    let buf = await getBaseBuffer()
     if (rotationDirty) buf = await bakeRotation(buf, euler)
-    if (normalsRepaired) buf = await computeNormals(buf)
     if (materialDirty) buf = await setDefaultMaterial(buf, materialChannels)
     return buf
-  }, [bit, centeredModelBuffer, rotationDirty, euler, normalsRepaired, materialDirty, materialChannels])
+  }, [getBaseBuffer, rotationDirty, euler, materialDirty, materialChannels])
 
   const handleRecapture = async () => {
     if (!bit) return
@@ -216,7 +231,7 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
       fd.append('description', description)
       fd.append('labels', JSON.stringify(labels))
 
-      const modelChanged = !!centeredModelBuffer || rotationDirty || normalsRepaired || materialDirty
+      const modelChanged = !!processedModelBuffer || rotationDirty || materialDirty
       if (modelChanged) {
         const buf = await applyModelPipeline()
         fd.append('model', new File([buf], 'model.glb', { type: 'model/gltf-binary' }))
@@ -247,8 +262,8 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
   const title = loading ? 'Loading…' : isOwner ? 'Edit Bit' : 'View Bit'
   const DEG = 180 / Math.PI
 
-  // Preview canvas uses the centered blob URL if the user has applied pivot-centering
-  const modelUrl = centeredModelUrl ?? bit?.signedModelUrl ?? bit?.model_path ?? ''
+  // processedModelUrl (blob URL) reflects the latest geometry op result
+  const modelUrl = processedModelUrl ?? bit?.signedModelUrl ?? bit?.model_path ?? ''
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -308,7 +323,7 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
                 <Section
                   title="Starter Rotation"
                   defaultOpen
-                  badge={rotationDirty ? 'modified' : undefined}
+                  badge={(rotationDirty || pivotApplied) ? 'modified' : undefined}
                 >
                   <p className="text-xs text-slate-400 -mt-1">
                     Rotation and pivot are baked into the GLB — affects how auto-placement orients the bit.
@@ -344,9 +359,9 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
                   )}
 
                   {isOwner && (
-                    <button type="button" onClick={handleCenterPivot} disabled={centering}
+                    <button type="button" onClick={handleCenterPivot} disabled={processingGeometry}
                       className="w-full px-4 py-2 text-sm rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors disabled:opacity-50">
-                      {centering ? 'Centering…' : centeredModelUrl ? 'Re-center around mesh center' : 'Position around mesh center'}
+                      {processingGeometry && !normalsApplied ? 'Centering…' : pivotApplied ? 'Re-center around mesh center' : 'Position around mesh center'}
                     </button>
                   )}
                 </Section>
@@ -397,19 +412,14 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
 
                 {/* Normals Repair */}
                 {isOwner && (
-                  <Section title="Normals Repair" defaultOpen={false}>
-                    {normalsRepaired ? (
-                      <p className="text-xs text-emerald-600">Normals repaired — will apply on save</p>
-                    ) : (
-                      <button type="button" onClick={async () => {
-                        setRepairingNormals(true)
-                        try { setNormalsRepaired(true); toast.success('Normals will be repaired on save') }
-                        finally { setRepairingNormals(false) }
-                      }} disabled={repairingNormals}
-                        className="px-4 py-2 text-sm rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors disabled:opacity-50">
-                        {repairingNormals ? 'Repairing…' : 'Repair Normals'}
-                      </button>
-                    )}
+                  <Section title="Normals Repair" defaultOpen={false} badge={normalsApplied ? 'applied' : undefined}>
+                    <p className="text-xs text-slate-400 -mt-1">
+                      Recomputes vertex normals on the GLB — fixes shading artifacts on models with missing or corrupt normals.
+                    </p>
+                    <button type="button" onClick={handleRepairNormals} disabled={processingGeometry}
+                      className="w-full px-4 py-2 text-sm rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors disabled:opacity-50">
+                      {processingGeometry && !pivotApplied ? 'Repairing…' : normalsApplied ? 'Re-repair Normals' : 'Repair Normals'}
+                    </button>
                   </Section>
                 )}
               </>
