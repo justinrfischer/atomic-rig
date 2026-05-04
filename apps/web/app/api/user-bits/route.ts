@@ -9,6 +9,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase'
 import { getAuthenticatedUserId } from '@/lib/apiAuth'
 
+function groupBy<T>(arr: T[], key: (item: T) => string): Record<string, T[]> {
+  return arr.reduce<Record<string, T[]>>((acc, item) => {
+    const k = key(item)
+    ;(acc[k] ??= []).push(item)
+    return acc
+  }, {})
+}
+
 export async function GET(request: NextRequest) {
   try {
     // Get authenticated user
@@ -73,40 +81,64 @@ export async function GET(request: NextRequest) {
       return { bucket: defaultBucket, path: raw }
     }
 
-    // Transform to BitDefinition format with signed URLs
-    const bits = await Promise.all((data || []).map(async (row: any) => {
-      let modelSignedUrl: string | null = null
+    // Batch-sign all model and thumbnail URLs in 2 round trips instead of 2N.
+    // Group paths by bucket so we can call createSignedUrls (plural) once per bucket.
+
+    const modelPaths: { index: number; bucket: string; path: string }[] = []
+    const thumbPaths: { index: number; bucket: string; path: string }[] = []
+
+    ;(data || []).forEach((row: any, i: number) => {
       if (row.model_path) {
         const { bucket, path } = resolveStoragePath(row.model_path, 'user-uploads')
-        const { data: modelUrl } = await supabaseAdmin.storage
-          .from(bucket)
-          .createSignedUrl(path, 604800) // 7 days
-        modelSignedUrl = modelUrl?.signedUrl || null
+        modelPaths.push({ index: i, bucket, path })
       }
-
-      let thumbnailUrl: string | null = null
       if (row.thumbnail_path) {
         const { bucket, path } = resolveStoragePath(row.thumbnail_path, 'thumbnails')
-        const { data: thumbUrl } = await supabaseAdmin.storage
-          .from(bucket)
-          .createSignedUrl(path, 604800) // 7 days
-        thumbnailUrl = thumbUrl?.signedUrl || null
+        thumbPaths.push({ index: i, bucket, path })
       }
+    })
 
-      return {
-        id: row.id,
-        name: row.name,
-        modelPath: modelSignedUrl || row.model_path,
-        category: row.category || 'details',
-        attachmentType: 'any',
-        description: row.description || '',
-        thumbnailPath: thumbnailUrl,
-        tags: row.tags || [],
-        preferredJointTypes: row.preferred_joint_types || [],
-        isCustom: true,
-        boundingBox: row.bounding_box,
-        vertexCount: row.vertex_count
-      }
+    // Sign models grouped by bucket (almost always all 'user-uploads')
+    const modelSignedUrls = new Map<number, string>()
+    const modelByBucket = groupBy(modelPaths, (p) => p.bucket)
+    await Promise.all(
+      Object.entries(modelByBucket).map(async ([bucket, entries]) => {
+        const { data: signed } = await supabaseAdmin.storage
+          .from(bucket)
+          .createSignedUrls(entries.map((e) => e.path), 604800)
+        ;(signed || []).forEach((result: any, i: number) => {
+          if (result.signedUrl) modelSignedUrls.set(entries[i].index, result.signedUrl)
+        })
+      })
+    )
+
+    // Sign thumbnails grouped by bucket (almost always all 'thumbnails')
+    const thumbSignedUrls = new Map<number, string>()
+    const thumbByBucket = groupBy(thumbPaths, (p) => p.bucket)
+    await Promise.all(
+      Object.entries(thumbByBucket).map(async ([bucket, entries]) => {
+        const { data: signed } = await supabaseAdmin.storage
+          .from(bucket)
+          .createSignedUrls(entries.map((e) => e.path), 604800)
+        ;(signed || []).forEach((result: any, i: number) => {
+          if (result.signedUrl) thumbSignedUrls.set(entries[i].index, result.signedUrl)
+        })
+      })
+    )
+
+    const bits = (data || []).map((row: any, i: number) => ({
+      id: row.id,
+      name: row.name,
+      modelPath: modelSignedUrls.get(i) || row.model_path,
+      category: row.category || 'details',
+      attachmentType: 'any',
+      description: row.description || '',
+      thumbnailPath: thumbSignedUrls.get(i) || null,
+      tags: row.tags || [],
+      preferredJointTypes: row.preferred_joint_types || [],
+      isCustom: true,
+      boundingBox: row.bounding_box,
+      vertexCount: row.vertex_count,
     }))
     
     return NextResponse.json({ bits })
