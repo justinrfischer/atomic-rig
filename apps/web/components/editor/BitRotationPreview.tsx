@@ -1,19 +1,21 @@
 'use client'
 
-import { useRef, useEffect, Suspense } from 'react'
+import { useRef, useEffect, useMemo, Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, TransformControls, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import type { TransformControls as TransformControlsImpl } from 'three-stdlib'
+import type { MaterialChannels } from '@/lib/materialTypes'
 
 interface BitRotationPreviewProps {
   modelUrl: string
   euler: [number, number, number]       // radians, controlled by parent
   onEulerChange: (e: [number, number, number]) => void
   disabled?: boolean
+  material?: MaterialChannels           // live material preview
 }
 
-export default function BitRotationPreview({ modelUrl, euler, onEulerChange, disabled = false }: BitRotationPreviewProps) {
+export default function BitRotationPreview({ modelUrl, euler, onEulerChange, disabled = false, material }: BitRotationPreviewProps) {
   const DEG = 180 / Math.PI
 
   return (
@@ -27,7 +29,13 @@ export default function BitRotationPreview({ modelUrl, euler, onEulerChange, dis
           <directionalLight position={[5, 5, 5]} intensity={1.2} />
           <directionalLight position={[-3, 2, -3]} intensity={0.4} />
           <Suspense fallback={null}>
-            <RotatableModel modelUrl={modelUrl} euler={euler} onEulerChange={onEulerChange} disabled={disabled} />
+            <RotatableModel
+              modelUrl={modelUrl}
+              euler={euler}
+              onEulerChange={onEulerChange}
+              disabled={disabled}
+              material={material}
+            />
           </Suspense>
           <OrbitControls makeDefault enablePan={false} mouseButtons={{ LEFT: 2, MIDDLE: 1, RIGHT: 2 } as any} />
         </Canvas>
@@ -72,22 +80,49 @@ function RotatableModel({
   euler,
   onEulerChange,
   disabled,
+  material,
 }: {
   modelUrl: string
   euler: [number, number, number]
   onEulerChange: (e: [number, number, number]) => void
   disabled: boolean
+  material?: MaterialChannels
 }) {
   const { scene: rawScene } = useGLTF(modelUrl)
   const groupRef = useRef<THREE.Group>(null)
   const transformRef = useRef<TransformControlsImpl>(null)
   const isDragging = useRef(false)
 
+  // Stable clone — recreated only when the model URL changes
+  const cloned = useMemo(() => rawScene.clone(true), [rawScene])
+
   // Sync euler prop → group.rotation when inputs change (not during drag)
   useEffect(() => {
     if (!groupRef.current || isDragging.current) return
     groupRef.current.rotation.set(euler[0], euler[1], euler[2])
   }, [euler])
+
+  // Apply live material preview to the cloned scene
+  useEffect(() => {
+    if (!material) return
+    cloned.traverse((child) => {
+      const mesh = child as THREE.Mesh
+      if (!mesh.isMesh || !mesh.material) return
+      const m = mesh.material as THREE.MeshStandardMaterial
+      if (material.albedo?.color) m.color.setRGB(material.albedo.color[0], material.albedo.color[1], material.albedo.color[2])
+      if (material.roughness?.value !== undefined) m.roughness = material.roughness.value
+      if (material.metalness?.value !== undefined) m.metalness = material.metalness.value
+      if (material.emission) {
+        m.emissive.setRGB(material.emission.color[0], material.emission.color[1], material.emission.color[2])
+        m.emissiveIntensity = material.emission.intensity
+      }
+      if (material.clearcoat !== undefined) {
+        m.clearcoat = material.clearcoat.value
+        m.clearcoatRoughness = material.clearcoat.roughness
+      }
+      m.needsUpdate = true
+    })
+  }, [material, cloned])
 
   // Sync group.rotation → parent while TransformControls is being dragged
   useEffect(() => {
@@ -114,8 +149,6 @@ function RotatableModel({
       controls.removeEventListener('dragging-changed', handleDraggingChanged)
     }
   }, [onEulerChange, disabled])
-
-  const cloned = rawScene.clone(true)
 
   return (
     <>

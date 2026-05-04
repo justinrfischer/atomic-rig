@@ -292,21 +292,15 @@ export async function centerMeshPivot(fileBuffer: ArrayBuffer): Promise<ArrayBuf
   })
 }
 
-export interface DefaultMaterialProps {
-  color: [number, number, number]  // linear RGB, 0–1
-  roughness: number                 // 0–1
-  metalness: number                 // 0–1
-}
-
 /**
- * Replaces the PBR material properties on all meshes and re-exports the GLB.
- * Sets the base color, roughness, and metalness that will be embedded in the file.
+ * Bakes MaterialChannels PBR properties onto all meshes and re-exports the GLB.
+ * Applies albedo color, roughness, metalness, emission, and clearcoat to the file.
  *
  * Only call from browser — requires Three.js and GLTFExporter.
  */
 export async function setDefaultMaterial(
   fileBuffer: ArrayBuffer,
-  mat: DefaultMaterialProps,
+  channels: import('@/lib/materialTypes').MaterialChannels,
 ): Promise<ArrayBuffer> {
   const { THREE, GLTFLoader, GLTFExporter } = await loadThreeWithExporter()
 
@@ -318,11 +312,18 @@ export async function setDefaultMaterial(
   gltf.scene.traverse((child: InstanceType<typeof THREE.Object3D>) => {
     const mesh = child as InstanceType<typeof THREE.Mesh>
     if (mesh.isMesh && mesh.material) {
-      // Clone to avoid mutating shared materials
       const m = (mesh.material as InstanceType<typeof THREE.MeshStandardMaterial>).clone()
-      m.color = new THREE.Color(mat.color[0], mat.color[1], mat.color[2])
-      m.roughness = mat.roughness
-      m.metalness = mat.metalness
+      if (channels.albedo?.color) m.color = new THREE.Color(channels.albedo.color[0], channels.albedo.color[1], channels.albedo.color[2])
+      if (channels.roughness?.value !== undefined) m.roughness = channels.roughness.value
+      if (channels.metalness?.value !== undefined) m.metalness = channels.metalness.value
+      if (channels.emission) {
+        m.emissive = new THREE.Color(channels.emission.color[0], channels.emission.color[1], channels.emission.color[2])
+        m.emissiveIntensity = channels.emission.intensity
+      }
+      if (channels.clearcoat) {
+        m.clearcoat = channels.clearcoat.value
+        m.clearcoatRoughness = channels.clearcoat.roughness
+      }
       m.needsUpdate = true
       mesh.material = m
     }
