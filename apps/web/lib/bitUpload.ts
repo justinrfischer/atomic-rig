@@ -185,48 +185,24 @@ export async function computeNormals(fileBuffer: ArrayBuffer): Promise<ArrayBuff
   })
 }
 
-/**
- * Bakes a rotation into GLB mesh vertex positions.
- * Applies the given Euler angles (radians, XYZ order) to all BufferGeometry
- * in the scene, then re-exports as GLB. This corrects the canonical orientation
- * of the mesh so runPlacement() auto-aligns to the correct axis.
- *
- * Only call from browser — requires Three.js and GLTFExporter.
- */
-export async function bakeRotation(
+// Shared load → transform → export pipeline for all GLB geometry operations.
+// Only call from browser — requires Three.js and GLTFExporter.
+async function withGltfTransform(
   fileBuffer: ArrayBuffer,
-  euler: [number, number, number],
+  transform: (scene: any, THREE: any) => void | Promise<void>,
 ): Promise<ArrayBuffer> {
   const { THREE, GLTFLoader, GLTFExporter } = await loadThreeWithExporter()
 
-  const gltf = await new Promise<{ scene: InstanceType<typeof THREE.Group> }>((resolve, reject) => {
-    const loader = new GLTFLoader()
-    loader.parse(fileBuffer, '', resolve, reject)
+  const gltf = await new Promise<{ scene: any }>((resolve, reject) => {
+    new GLTFLoader().parse(fileBuffer, '', resolve, reject)
   })
 
-  const rotMatrix = new THREE.Matrix4().makeRotationFromEuler(
-    new THREE.Euler(euler[0], euler[1], euler[2], 'XYZ'),
-  )
-
-  gltf.scene.traverse((child: InstanceType<typeof THREE.Object3D>) => {
-    const mesh = child as InstanceType<typeof THREE.Mesh>
-    if (mesh.isMesh && mesh.geometry) {
-      mesh.geometry = mesh.geometry.clone()
-      mesh.geometry.applyMatrix4(rotMatrix)
-    }
-  })
+  await transform(gltf.scene, THREE)
 
   return new Promise<ArrayBuffer>((resolve, reject) => {
-    const exporter = new GLTFExporter()
-    exporter.parse(
+    new GLTFExporter().parse(
       gltf.scene,
-      (result) => {
-        if (result instanceof ArrayBuffer) {
-          resolve(result)
-        } else {
-          resolve(new TextEncoder().encode(JSON.stringify(result)).buffer)
-        }
-      },
+      (result) => resolve(result instanceof ArrayBuffer ? result : new TextEncoder().encode(JSON.stringify(result)).buffer),
       reject,
       { binary: true },
     )
@@ -234,30 +210,46 @@ export async function bakeRotation(
 }
 
 /**
- * Repositions all mesh geometry so the scene's bounding box center lands at the
- * GLB origin (0, 0, 0). This fixes bits that auto-place off-center because the
- * pivot was not at the mesh center when the model was exported.
- *
- * Only call from browser — requires Three.js and GLTFExporter.
+ * Bakes a rotation into GLB mesh vertex positions.
+ * Corrects canonical orientation so runPlacement() auto-aligns to the correct axis.
+ */
+export async function bakeRotation(
+  fileBuffer: ArrayBuffer,
+  euler: [number, number, number],
+): Promise<ArrayBuffer> {
+  return withGltfTransform(fileBuffer, (scene, THREE) => {
+    const rotMatrix = new THREE.Matrix4().makeRotationFromEuler(
+      new THREE.Euler(euler[0], euler[1], euler[2], 'XYZ'),
+    )
+    scene.traverse((child: any) => {
+      const mesh = child as InstanceType<typeof THREE.Mesh>
+      if (mesh.isMesh && mesh.geometry) {
+        mesh.geometry = mesh.geometry.clone()
+        mesh.geometry.applyMatrix4(rotMatrix)
+      }
+    })
+  })
+}
+
+/**
+ * Repositions all mesh geometry so the scene's bounding box center lands at the GLB origin.
+ * Fixes bits that auto-place off-center because the pivot was not at the mesh center on export.
  */
 export async function centerMeshPivot(fileBuffer: ArrayBuffer): Promise<ArrayBuffer> {
   const { THREE, GLTFLoader, GLTFExporter } = await loadThreeWithExporter()
 
-  const gltf = await new Promise<{ scene: InstanceType<typeof THREE.Group> }>((resolve, reject) => {
-    const loader = new GLTFLoader()
-    loader.parse(fileBuffer, '', resolve, reject)
+  const gltf = await new Promise<{ scene: any }>((resolve, reject) => {
+    new GLTFLoader().parse(fileBuffer, '', resolve, reject)
   })
 
   gltf.scene.updateMatrixWorld(true)
 
-  // Compute the combined bounding box in world space across all meshes.
   const bbox = new THREE.Box3()
-  gltf.scene.traverse((child: InstanceType<typeof THREE.Object3D>) => {
-    const mesh = child as InstanceType<typeof THREE.Mesh>
-    if (mesh.isMesh && mesh.geometry) {
-      mesh.geometry.computeBoundingBox()
-      if (mesh.geometry.boundingBox) {
-        bbox.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld))
+  gltf.scene.traverse((child: any) => {
+    if (child.isMesh && child.geometry) {
+      child.geometry.computeBoundingBox()
+      if (child.geometry.boundingBox) {
+        bbox.union(child.geometry.boundingBox.clone().applyMatrix4(child.matrixWorld))
       }
     }
   })
@@ -267,25 +259,20 @@ export async function centerMeshPivot(fileBuffer: ArrayBuffer): Promise<ArrayBuf
   const center = new THREE.Vector3()
   bbox.getCenter(center)
 
-  // For each mesh, convert the world-space center to local geometry space and
-  // translate vertex positions by -localCenter. This is correct regardless of
-  // the mesh's parent transform hierarchy.
-  gltf.scene.traverse((child: InstanceType<typeof THREE.Object3D>) => {
-    const mesh = child as InstanceType<typeof THREE.Mesh>
-    if (mesh.isMesh && mesh.geometry) {
-      const localCenter = center.clone().applyMatrix4(mesh.matrixWorld.clone().invert())
-      mesh.geometry = mesh.geometry.clone()
-      mesh.geometry.translate(-localCenter.x, -localCenter.y, -localCenter.z)
+  // Convert world-space center to each mesh's local space so the translation is
+  // correct regardless of parent transform hierarchy.
+  gltf.scene.traverse((child: any) => {
+    if (child.isMesh && child.geometry) {
+      const localCenter = center.clone().applyMatrix4(child.matrixWorld.clone().invert())
+      child.geometry = child.geometry.clone()
+      child.geometry.translate(-localCenter.x, -localCenter.y, -localCenter.z)
     }
   })
 
   return new Promise<ArrayBuffer>((resolve, reject) => {
-    const exporter = new GLTFExporter()
-    exporter.parse(
+    new GLTFExporter().parse(
       gltf.scene,
-      (result) => {
-        resolve(result instanceof ArrayBuffer ? result : new TextEncoder().encode(JSON.stringify(result)).buffer)
-      },
+      (result: any) => resolve(result instanceof ArrayBuffer ? result : new TextEncoder().encode(JSON.stringify(result)).buffer),
       reject,
       { binary: true },
     )
@@ -293,52 +280,33 @@ export async function centerMeshPivot(fileBuffer: ArrayBuffer): Promise<ArrayBuf
 }
 
 /**
- * Bakes MaterialChannels PBR properties onto all meshes and re-exports the GLB.
- * Applies albedo color, roughness, metalness, emission, and clearcoat to the file.
- *
- * Only call from browser — requires Three.js and GLTFExporter.
+ * Bakes MaterialChannels PBR values onto all meshes and re-exports the GLB.
+ * Applies albedo color, roughness, metalness, emission, and clearcoat.
  */
 export async function setDefaultMaterial(
   fileBuffer: ArrayBuffer,
-  channels: import('@/lib/materialTypes').MaterialChannels,
+  channels: MaterialChannels,
 ): Promise<ArrayBuffer> {
-  const { THREE, GLTFLoader, GLTFExporter } = await loadThreeWithExporter()
-
-  const gltf = await new Promise<{ scene: InstanceType<typeof THREE.Group> }>((resolve, reject) => {
-    const loader = new GLTFLoader()
-    loader.parse(fileBuffer, '', resolve, reject)
-  })
-
-  gltf.scene.traverse((child: InstanceType<typeof THREE.Object3D>) => {
-    const mesh = child as InstanceType<typeof THREE.Mesh>
-    if (mesh.isMesh && mesh.material) {
-      const m = (mesh.material as InstanceType<typeof THREE.MeshStandardMaterial>).clone()
-      if (channels.albedo?.color) m.color = new THREE.Color(channels.albedo.color[0], channels.albedo.color[1], channels.albedo.color[2])
-      if (channels.roughness?.value !== undefined) m.roughness = channels.roughness.value
-      if (channels.metalness?.value !== undefined) m.metalness = channels.metalness.value
-      if (channels.emission) {
-        m.emissive = new THREE.Color(channels.emission.color[0], channels.emission.color[1], channels.emission.color[2])
-        m.emissiveIntensity = channels.emission.intensity
+  return withGltfTransform(fileBuffer, (scene, THREE) => {
+    scene.traverse((child: any) => {
+      const mesh = child as InstanceType<typeof THREE.Mesh>
+      if (mesh.isMesh && mesh.material) {
+        const m = (mesh.material as InstanceType<typeof THREE.MeshPhysicalMaterial>).clone()
+        if (channels.albedo?.color) m.color = new THREE.Color(...channels.albedo.color)
+        if (channels.roughness?.value !== undefined) m.roughness = channels.roughness.value
+        if (channels.metalness?.value !== undefined) m.metalness = channels.metalness.value
+        if (channels.emission) {
+          m.emissive = new THREE.Color(...channels.emission.color)
+          m.emissiveIntensity = channels.emission.intensity
+        }
+        if (channels.clearcoat) {
+          m.clearcoat = channels.clearcoat.value
+          m.clearcoatRoughness = channels.clearcoat.roughness
+        }
+        m.needsUpdate = true
+        mesh.material = m
       }
-      if (channels.clearcoat) {
-        m.clearcoat = channels.clearcoat.value
-        m.clearcoatRoughness = channels.clearcoat.roughness
-      }
-      m.needsUpdate = true
-      mesh.material = m
-    }
-  })
-
-  return new Promise<ArrayBuffer>((resolve, reject) => {
-    const exporter = new GLTFExporter()
-    exporter.parse(
-      gltf.scene,
-      (result) => {
-        resolve(result instanceof ArrayBuffer ? result : new TextEncoder().encode(JSON.stringify(result)).buffer)
-      },
-      reject,
-      { binary: true },
-    )
+    })
   })
 }
 

@@ -2,6 +2,7 @@ import { auth } from '@clerk/nextjs/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase'
 import { labelsToPreferredJointTypes } from '@/lib/constants/bitLabels'
+import { resolveStoragePath } from '@/lib/storageUtils'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -25,31 +26,13 @@ export async function GET(
 
   const bitAny = bit as any
 
-  // Generate a short-lived signed URL for the model.
-  // Handles three storage path formats:
-  //   1. Full public URL:  .../storage/v1/object/public/{bucket}/{path}
-  //   2. bucket:path format: "generated-models:user_abc/model.glb"
-  //   3. Signed URL:        .../storage/v1/object/sign/{bucket}/{path}
+  // Sign a 1-hour URL so the Bit Editor canvas can load the model directly,
+  // regardless of whether the storage bucket is public or private.
   let signedModelUrl: string | null = null
   if (bitAny.model_path) {
-    const raw = bitAny.model_path as string
-    let bucket: string | null = null
-    let path: string | null = null
-
-    const publicMatch = raw.match(/\/storage\/v1\/object\/(?:public|sign)\/([^/]+)\/(.+?)(?:\?.*)?$/)
-    if (publicMatch) {
-      bucket = publicMatch[1]
-      path = publicMatch[2]
-    } else if (raw.includes(':') && !raw.startsWith('http')) {
-      const colonIdx = raw.indexOf(':')
-      bucket = raw.slice(0, colonIdx)
-      path = raw.slice(colonIdx + 1)
-    }
-
-    if (bucket && path) {
-      const { data: signed } = await supabaseAdmin.storage.from(bucket).createSignedUrl(path, 3600)
-      signedModelUrl = signed?.signedUrl ?? null
-    }
+    const { bucket, path } = resolveStoragePath(bitAny.model_path, 'user-uploads')
+    const { data: signed } = await supabaseAdmin.storage.from(bucket).createSignedUrl(path, 3600)
+    signedModelUrl = signed?.signedUrl ?? null
   }
 
   return NextResponse.json({ ...bitAny, isOwner: bitAny.user_id === userId, signedModelUrl })
@@ -65,7 +48,6 @@ export async function PATCH(
   const { bitId } = await params
   const supabaseAdmin = getSupabaseAdmin()
 
-  // Ownership check
   const { data: existing, error: fetchError } = await supabaseAdmin
     .from('bits')
     .select('id, user_id, model_path, thumbnail_path')
@@ -90,12 +72,11 @@ export async function PATCH(
 
   if (labelsString !== null) {
     let labels: Record<string, string[]> = {}
-    try { labels = JSON.parse(labelsString) } catch { /* ignore */ }
+    try { labels = JSON.parse(labelsString) } catch { /* ignore malformed JSON */ }
     updates.labels = labels
     updates.tags = Object.values(labels).flat()
     updates.preferred_joint_types = labelsToPreferredJointTypes(labels)
 
-    // Upsert new label values into registry (non-critical)
     const registryRows = Object.entries(labels).flatMap(([category, values]) =>
       values.map((value) => ({ category, value, is_predefined: false, is_approved: true, created_by: userId })),
     )
@@ -109,25 +90,21 @@ export async function PATCH(
   }
 
   if (modelFile) {
-    const storagePath = extractStoragePath(existingAny.model_path)
-    if (storagePath) {
-      const { error: uploadError } = await supabaseAdmin.storage
-        .from('user-uploads')
-        .upload(storagePath, modelFile, { contentType: 'model/gltf-binary', upsert: true })
-      if (uploadError) {
-        return NextResponse.json({ error: `Model upload failed: ${uploadError.message}` }, { status: 500 })
-      }
+    const { bucket, path } = resolveStoragePath(existingAny.model_path, 'user-uploads')
+    const { error: uploadError } = await supabaseAdmin.storage
+      .from(bucket)
+      .upload(path, modelFile, { contentType: 'model/gltf-binary', upsert: true })
+    if (uploadError) {
+      return NextResponse.json({ error: `Model upload failed: ${uploadError.message}` }, { status: 500 })
     }
   }
 
   if (thumbnailFile) {
-    const thumbPath = extractStoragePath(existingAny.thumbnail_path)
-    if (thumbPath) {
-      await supabaseAdmin.storage
-        .from('thumbnails')
-        .upload(thumbPath, thumbnailFile, { contentType: 'image/jpeg', upsert: true })
-        .catch(() => {})
-    }
+    const { bucket, path } = resolveStoragePath(existingAny.thumbnail_path ?? '', 'thumbnails')
+    await supabaseAdmin.storage
+      .from(bucket)
+      .upload(path, thumbnailFile, { contentType: 'image/jpeg', upsert: true })
+      .catch(() => {})
   }
 
   if (Object.keys(updates).length === 0 && !modelFile && !thumbnailFile) {
@@ -144,16 +121,4 @@ export async function PATCH(
   }
 
   return NextResponse.json({ success: true })
-}
-
-function extractStoragePath(publicUrl: string | null): string | null {
-  if (!publicUrl) return null
-  try {
-    const url = new URL(publicUrl)
-    // Format: /storage/v1/object/public/{bucket}/{path}
-    const match = url.pathname.match(/\/storage\/v1\/object\/public\/[^/]+\/(.+)/)
-    return match ? match[1] : null
-  } catch {
-    return null
-  }
 }

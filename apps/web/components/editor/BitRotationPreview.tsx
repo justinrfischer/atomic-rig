@@ -124,7 +124,7 @@ function RotatableModel({
     cloned.traverse((child) => {
       const mesh = child as THREE.Mesh
       if (!mesh.isMesh || !mesh.material) return
-      const m = mesh.material as THREE.MeshStandardMaterial
+      const m = mesh.material as THREE.MeshPhysicalMaterial
       if (material.albedo?.color) m.color.setRGB(material.albedo.color[0], material.albedo.color[1], material.albedo.color[2])
       if (material.roughness?.value !== undefined) m.roughness = material.roughness.value
       if (material.metalness?.value !== undefined) m.metalness = material.metalness.value

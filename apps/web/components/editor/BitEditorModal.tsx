@@ -103,8 +103,8 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
   // to the already-centered buffer, not the original.
   const [processedModelBuffer, setProcessedModelBuffer] = useState<ArrayBuffer | null>(null)
   const [processedModelUrl, setProcessedModelUrl] = useState<string | null>(null)
-  const [processingGeometry, setProcessingGeometry] = useState(false)
-  // Track which ops have been applied (for section badges / status lines)
+  const [centering, setCentering] = useState(false)
+  const [repairingNormals, setRepairingNormals] = useState(false)
   const [pivotApplied, setPivotApplied] = useState(false)
   const [normalsApplied, setNormalsApplied] = useState(false)
 
@@ -164,23 +164,21 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
     setMaterialDirty(true)
   }, [])
 
-  // Shared helper: fetch base buffer (processed so far, or original)
   const getBaseBuffer = useCallback(async (): Promise<ArrayBuffer> => {
     if (processedModelBuffer) return processedModelBuffer
     return fetch(bit!.signedModelUrl ?? bit!.model_path).then((r) => r.arrayBuffer())
   }, [bit, processedModelBuffer])
 
-  // Shared helper: apply a geometry op, update processedModelBuffer + processedModelUrl
-  const applyGeometryOp = useCallback(async (
+  async function applyGeometryOp(
     op: (buf: ArrayBuffer) => Promise<ArrayBuffer>,
+    setBusy: (v: boolean) => void,
     onSuccess: () => void,
     errorMsg: string,
-  ) => {
-    if (!bit || processingGeometry) return
-    setProcessingGeometry(true)
+  ) {
+    if (!bit) return
+    setBusy(true)
     try {
-      const src = await getBaseBuffer()
-      const buf = await op(src)
+      const buf = await op(await getBaseBuffer())
       setProcessedModelBuffer(buf)
       const url = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }))
       setProcessedModelUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return url })
@@ -188,15 +186,15 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
     } catch {
       toast.error(errorMsg)
     } finally {
-      setProcessingGeometry(false)
+      setBusy(false)
     }
-  }, [bit, processingGeometry, getBaseBuffer])
+  }
 
   const handleCenterPivot = () =>
-    applyGeometryOp(centerMeshPivot, () => setPivotApplied(true), 'Center pivot failed')
+    applyGeometryOp(centerMeshPivot, setCentering, () => setPivotApplied(true), 'Center pivot failed')
 
   const handleRepairNormals = () =>
-    applyGeometryOp(computeNormals, () => setNormalsApplied(true), 'Normals repair failed')
+    applyGeometryOp(computeNormals, setRepairingNormals, () => setNormalsApplied(true), 'Normals repair failed')
 
   // Build the final model buffer on save.
   // processedModelBuffer already has centering + normals baked in — no need to re-run them.
@@ -359,9 +357,9 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
                   )}
 
                   {isOwner && (
-                    <button type="button" onClick={handleCenterPivot} disabled={processingGeometry}
+                    <button type="button" onClick={handleCenterPivot} disabled={centering || repairingNormals}
                       className="w-full px-4 py-2 text-sm rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors disabled:opacity-50">
-                      {processingGeometry && !normalsApplied ? 'Centering…' : pivotApplied ? 'Re-center around mesh center' : 'Position around mesh center'}
+                      {centering ? 'Centering…' : pivotApplied ? 'Re-center around mesh center' : 'Position around mesh center'}
                     </button>
                   )}
                 </Section>
@@ -416,9 +414,9 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
                     <p className="text-xs text-slate-400 -mt-1">
                       Recomputes vertex normals on the GLB — fixes shading artifacts on models with missing or corrupt normals.
                     </p>
-                    <button type="button" onClick={handleRepairNormals} disabled={processingGeometry}
+                    <button type="button" onClick={handleRepairNormals} disabled={centering || repairingNormals}
                       className="w-full px-4 py-2 text-sm rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors disabled:opacity-50">
-                      {processingGeometry && !pivotApplied ? 'Repairing…' : normalsApplied ? 'Re-repair Normals' : 'Repair Normals'}
+                      {repairingNormals ? 'Repairing…' : normalsApplied ? 'Re-repair Normals' : 'Repair Normals'}
                     </button>
                   </Section>
                 )}
