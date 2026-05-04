@@ -3,6 +3,7 @@
 import { useRef, useEffect, useMemo, Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, TransformControls, useGLTF, Environment } from '@react-three/drei'
+import type { CSSProperties } from 'react'
 import * as THREE from 'three'
 import type { TransformControls as TransformControlsImpl } from 'three-stdlib'
 import type { MaterialChannels } from '@/lib/materialTypes'
@@ -13,22 +14,34 @@ interface BitRotationPreviewProps {
   onEulerChange: (e: [number, number, number]) => void
   disabled?: boolean
   material?: MaterialChannels           // live material preview
+  /** When false the Euler inputs are hidden — used in two-column layouts where
+   *  the inputs live in a separate left-panel section. Default: true. */
+  showInputs?: boolean
+  style?: CSSProperties
 }
 
-export default function BitRotationPreview({ modelUrl, euler, onEulerChange, disabled = false, material }: BitRotationPreviewProps) {
+export default function BitRotationPreview({
+  modelUrl, euler, onEulerChange, disabled = false, material, showInputs = true, style,
+}: BitRotationPreviewProps) {
   const DEG = 180 / Math.PI
 
   return (
-    <div className="space-y-3">
-      <div className="relative rounded-2xl overflow-hidden bg-slate-900" style={{ height: 320 }}>
+    <div className="flex flex-col" style={style}>
+      {/* Canvas — fills available space when showInputs=false */}
+      <div
+        className="relative overflow-hidden bg-slate-900 rounded-2xl"
+        style={showInputs ? { height: 320 } : { flex: 1, minHeight: 0, borderRadius: 0 }}
+      >
         <Canvas
           camera={{ position: [0, 0, 2], fov: 45 }}
           gl={{ preserveDrawingBuffer: true }}
+          style={{ height: '100%' }}
         >
-          <ambientLight intensity={0.3} />
+          {/* Match editor viewport lighting exactly */}
+          <ambientLight intensity={0.5} />
           <directionalLight position={[5, 5, 5]} intensity={0.8} />
-          <directionalLight position={[-3, 2, -3]} intensity={0.3} />
-          <Environment preset="studio" />
+          <directionalLight position={[-5, 3, -5]} intensity={0.3} />
+          <Environment preset="city" background={false} />
           <Suspense fallback={null}>
             <RotatableModel
               modelUrl={modelUrl}
@@ -47,27 +60,29 @@ export default function BitRotationPreview({ modelUrl, euler, onEulerChange, dis
         )}
       </div>
 
-      {/* Euler degree inputs */}
-      <div className="grid grid-cols-3 gap-2">
-        {(['X', 'Y', 'Z'] as const).map((axis, i) => (
-          <label key={axis} className="flex flex-col gap-1">
-            <span className="text-xs text-slate-500 font-medium">{axis}</span>
-            <input
-              type="number"
-              disabled={disabled}
-              value={Math.round(euler[i] * DEG * 10) / 10}
-              onChange={(e) => {
-                const deg = parseFloat(e.target.value) || 0
-                const next = [...euler] as [number, number, number]
-                next[i] = deg / DEG
-                onEulerChange(next)
-              }}
-              className="w-full px-2 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-blue-400 disabled:opacity-50 disabled:cursor-not-allowed"
-              step={5}
-            />
-          </label>
-        ))}
-      </div>
+      {/* Euler degree inputs — only in single-column mode */}
+      {showInputs && (
+        <div className="grid grid-cols-3 gap-2 mt-3">
+          {(['X', 'Y', 'Z'] as const).map((axis, i) => (
+            <label key={axis} className="flex flex-col gap-1">
+              <span className="text-xs text-slate-500 font-medium">{axis}</span>
+              <input
+                type="number"
+                disabled={disabled}
+                value={Math.round(euler[i] * DEG * 10) / 10}
+                onChange={(e) => {
+                  const deg = parseFloat(e.target.value) || 0
+                  const next = [...euler] as [number, number, number]
+                  next[i] = deg / DEG
+                  onEulerChange(next)
+                }}
+                className="w-full px-2 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-blue-400 disabled:opacity-50 disabled:cursor-not-allowed"
+                step={5}
+              />
+            </label>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
