@@ -2,7 +2,7 @@
 
 import { useRef, useEffect, useMemo, Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls, TransformControls, useGLTF } from '@react-three/drei'
+import { OrbitControls, TransformControls, useGLTF, Environment } from '@react-three/drei'
 import * as THREE from 'three'
 import type { TransformControls as TransformControlsImpl } from 'three-stdlib'
 import type { MaterialChannels } from '@/lib/materialTypes'
@@ -25,9 +25,10 @@ export default function BitRotationPreview({ modelUrl, euler, onEulerChange, dis
           camera={{ position: [0, 0, 2], fov: 45 }}
           gl={{ preserveDrawingBuffer: true }}
         >
-          <ambientLight intensity={0.6} />
-          <directionalLight position={[5, 5, 5]} intensity={1.2} />
-          <directionalLight position={[-3, 2, -3]} intensity={0.4} />
+          <ambientLight intensity={0.3} />
+          <directionalLight position={[5, 5, 5]} intensity={0.8} />
+          <directionalLight position={[-3, 2, -3]} intensity={0.3} />
+          <Environment preset="studio" />
           <Suspense fallback={null}>
             <RotatableModel
               modelUrl={modelUrl}
