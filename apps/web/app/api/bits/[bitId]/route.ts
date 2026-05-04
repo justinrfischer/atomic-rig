@@ -25,13 +25,28 @@ export async function GET(
 
   const bitAny = bit as any
 
-  // Generate a short-lived signed URL for the model so the client can load it
-  // regardless of whether the bucket is public or private.
+  // Generate a short-lived signed URL for the model.
+  // Handles three storage path formats:
+  //   1. Full public URL:  .../storage/v1/object/public/{bucket}/{path}
+  //   2. bucket:path format: "generated-models:user_abc/model.glb"
+  //   3. Signed URL:        .../storage/v1/object/sign/{bucket}/{path}
   let signedModelUrl: string | null = null
   if (bitAny.model_path) {
-    const publicMatch = (bitAny.model_path as string).match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)/)
+    const raw = bitAny.model_path as string
+    let bucket: string | null = null
+    let path: string | null = null
+
+    const publicMatch = raw.match(/\/storage\/v1\/object\/(?:public|sign)\/([^/]+)\/(.+?)(?:\?.*)?$/)
     if (publicMatch) {
-      const [, bucket, path] = publicMatch
+      bucket = publicMatch[1]
+      path = publicMatch[2]
+    } else if (raw.includes(':') && !raw.startsWith('http')) {
+      const colonIdx = raw.indexOf(':')
+      bucket = raw.slice(0, colonIdx)
+      path = raw.slice(colonIdx + 1)
+    }
+
+    if (bucket && path) {
       const { data: signed } = await supabaseAdmin.storage.from(bucket).createSignedUrl(path, 3600)
       signedModelUrl = signed?.signedUrl ?? null
     }
