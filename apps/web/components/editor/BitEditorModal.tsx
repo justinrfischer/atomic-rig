@@ -56,7 +56,11 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
   // Initial preview — rotation + pivot
   const [euler, setEuler] = useState<[number, number, number]>([0, 0, 0])
   const [rotationDirty, setRotationDirty] = useState(false)
-  const [pivotCentered, setPivotCentered] = useState(false)
+  // When the user clicks "Position around mesh center", we immediately run the
+  // centerMeshPivot operation, store the result, and show it in the preview canvas.
+  const [centeredModelBuffer, setCenteredModelBuffer] = useState<ArrayBuffer | null>(null)
+  const [centeredModelUrl, setCenteredModelUrl] = useState<string | null>(null)
+  const [centering, setCentering] = useState(false)
 
   // Material
   const [materialChannels, setMaterialChannels] = useState<MaterialChannels>(() => defaultChannels(null))
@@ -84,7 +88,8 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
         setLabels(data.labels ?? {})
         setEuler([0, 0, 0])
         setRotationDirty(false)
-        setPivotCentered(false)
+        setCenteredModelBuffer(null)
+        if (centeredModelUrl) { URL.revokeObjectURL(centeredModelUrl); setCenteredModelUrl(null) }
         setMaterialChannels(defaultChannels(null))
         setMaterialDirty(false)
         setPendingThumbnailBlob(null)
@@ -104,10 +109,14 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
       .catch(() => {})
   }, [bitId])
 
-  // Revoke pending thumbnail URL on change
+  // Revoke object URLs when they change or modal closes
   useEffect(() => {
     return () => { if (pendingThumbnailUrl) URL.revokeObjectURL(pendingThumbnailUrl) }
   }, [pendingThumbnailUrl])
+
+  useEffect(() => {
+    return () => { if (centeredModelUrl) URL.revokeObjectURL(centeredModelUrl) }
+  }, [centeredModelUrl])
 
   const handleEulerChange = useCallback((e: [number, number, number]) => {
     setEuler(e)
@@ -119,22 +128,46 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
     setMaterialDirty(true)
   }, [])
 
-  // Compose all pending geometry/material transforms into the model buffer
-  const applyModelPipeline = useCallback(async (buffer: ArrayBuffer): Promise<ArrayBuffer> => {
-    let buf = buffer
+  // Immediately run centerMeshPivot, store the result, and update the preview URL
+  const handleCenterPivot = async () => {
+    if (!bit || centering) return
+    setCentering(true)
+    try {
+      const src = centeredModelBuffer ?? await fetch(bit.signedModelUrl ?? bit.model_path).then((r) => r.arrayBuffer())
+      const buf = await centerMeshPivot(src)
+      setCenteredModelBuffer(buf)
+      const url = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }))
+      if (centeredModelUrl) URL.revokeObjectURL(centeredModelUrl)
+      setCenteredModelUrl(url)
+    } catch {
+      toast.error('Center pivot failed')
+    } finally {
+      setCentering(false)
+    }
+  }
+
+  // Compose all pending geometry/material transforms.
+  // Uses centeredModelBuffer as the base if the user already applied pivot-centering
+  // (avoids re-fetching and re-running the operation on save).
+  const applyModelPipeline = useCallback(async (): Promise<ArrayBuffer> => {
+    let buf: ArrayBuffer
+    if (centeredModelBuffer) {
+      buf = centeredModelBuffer
+    } else {
+      const resp = await fetch(bit!.signedModelUrl ?? bit!.model_path)
+      buf = await resp.arrayBuffer()
+    }
     if (rotationDirty) buf = await bakeRotation(buf, euler)
-    if (pivotCentered) buf = await centerMeshPivot(buf)
     if (normalsRepaired) buf = await computeNormals(buf)
     if (materialDirty) buf = await setDefaultMaterial(buf, materialChannels)
     return buf
-  }, [rotationDirty, euler, pivotCentered, normalsRepaired, materialDirty, materialChannels])
+  }, [bit, centeredModelBuffer, rotationDirty, euler, normalsRepaired, materialDirty, materialChannels])
 
   const handleRecapture = async () => {
     if (!bit) return
     setRecapturing(true)
     try {
-      const modelResp = await fetch(bit.signedModelUrl ?? bit.model_path)
-      const buf = await applyModelPipeline(await modelResp.arrayBuffer())
+      const buf = await applyModelPipeline()
       const blob = await generateThumbnail(buf)
       setPendingThumbnailBlob(blob)
       if (pendingThumbnailUrl) URL.revokeObjectURL(pendingThumbnailUrl)
@@ -165,10 +198,9 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
       fd.append('description', description)
       fd.append('labels', JSON.stringify(labels))
 
-      const modelChanged = rotationDirty || pivotCentered || normalsRepaired || materialDirty
+      const modelChanged = !!centeredModelBuffer || rotationDirty || normalsRepaired || materialDirty
       if (modelChanged) {
-        const modelResp = await fetch(bit.signedModelUrl ?? bit.model_path)
-        const buf = await applyModelPipeline(await modelResp.arrayBuffer())
+        const buf = await applyModelPipeline()
         fd.append('model', new File([buf], 'model.glb', { type: 'model/gltf-binary' }))
         if (!pendingThumbnailBlob) {
           const thumbBlob = await generateThumbnail(buf)
@@ -199,7 +231,8 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
 
   const isOwner = bit?.isOwner ?? false
   const title = loading ? 'Loading…' : isOwner ? 'Edit Bit' : 'View Bit'
-  const modelUrl = bit?.signedModelUrl ?? bit?.model_path ?? ''
+  // centeredModelUrl (blob URL) takes priority so the pivot result is shown immediately
+  const modelUrl = centeredModelUrl ?? bit?.signedModelUrl ?? bit?.model_path ?? ''
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -283,16 +316,10 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
                   )}
                 </PreviewErrorBoundary>
                 {isOwner && (
-                  <div>
-                    {pivotCentered ? (
-                      <p className="text-xs text-emerald-600">Pivot will be centered on save</p>
-                    ) : (
-                      <button type="button" onClick={() => setPivotCentered(true)}
-                        className="px-4 py-2 text-sm rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors">
-                        Position around mesh center
-                      </button>
-                    )}
-                  </div>
+                  <button type="button" onClick={handleCenterPivot} disabled={centering}
+                    className="px-4 py-2 text-sm rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors disabled:opacity-50">
+                    {centering ? 'Centering…' : centeredModelUrl ? 'Re-center around mesh center' : 'Position around mesh center'}
+                  </button>
                 )}
               </section>
 
