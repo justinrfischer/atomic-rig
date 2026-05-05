@@ -89,6 +89,35 @@ function saveIndex(index: CollectionIndex): void {
  * @param avatar - Avatar to save
  * @returns Success status
  */
+/**
+ * Returns true if `e` is a localStorage quota-exceeded error.
+ */
+function isQuotaError(e: unknown): boolean {
+  if (e instanceof DOMException) {
+    return (
+      e.name === 'QuotaExceededError' ||
+      e.name === 'NS_ERROR_DOM_QUOTA_REACHED' // Firefox
+    )
+  }
+  const msg = e instanceof Error ? e.message : String(e)
+  return msg.toLowerCase().includes('quota')
+}
+
+/**
+ * Evict the oldest avatar from localStorage to free space.
+ * Returns true if something was evicted.
+ */
+function evictOldest(): boolean {
+  const index = loadIndex()
+  if (index.avatars.length === 0) return false
+  // Index is already sorted newest-first; oldest is last.
+  const oldest = index.avatars[index.avatars.length - 1]
+  localStorage.removeItem(getAvatarKey(oldest.avatarId))
+  index.avatars = index.avatars.slice(0, -1)
+  try { saveIndex(index) } catch { /* best-effort */ }
+  return true
+}
+
 export function saveAvatarToCollection(avatar: Avatar): {
   success: boolean
   error?: string
@@ -99,7 +128,14 @@ export function saveAvatarToCollection(avatar: Avatar): {
     // assistant-built avatars with many bits + procedural materials.
     const key = getAvatarKey(avatar.avatarId)
     const json = JSON.stringify(avatar)
-    localStorage.setItem(key, json)
+    try {
+      localStorage.setItem(key, json)
+    } catch (e) {
+      if (!isQuotaError(e)) throw e
+      // Try evicting the oldest saved avatar once and retry.
+      if (!evictOldest()) throw e
+      localStorage.setItem(key, json) // throws again if still over quota
+    }
     
     // Update index
     const index = loadIndex()
@@ -135,17 +171,14 @@ export function saveAvatarToCollection(avatar: Avatar): {
     
     return { success: true }
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     console.error('Failed to save avatar to collection:', error)
-    
-    // Check for quota exceeded
-    if (errorMessage.includes('quota') || errorMessage.includes('QuotaExceededError')) {
+    if (isQuotaError(error)) {
       return {
         success: false,
         error: 'Storage quota exceeded. Delete old avatars to free space.'
       }
     }
-    
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     return {
       success: false,
       error: `Failed to save avatar: ${errorMessage}`

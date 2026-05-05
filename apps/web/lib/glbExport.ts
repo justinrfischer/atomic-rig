@@ -31,6 +31,7 @@ import { applySkeletonPatches } from './skeletonPatcher'
 import { meshCombiner } from './formatters/meshCombiner'
 import { decimateMeshes, initMeshopt } from './formatters/meshDecimator'
 import { buildTextureAtlas } from './formatters/textureAtlas'
+import { textureDownscaler } from './formatters/textureDownscaler'
 
 // ---------------------------------------------------------------------------
 // Skeleton scene registry — set by Skeleton.tsx after GLTF loads
@@ -221,6 +222,7 @@ const STEP_CAPTURE_POINTS = new Set([
   'meshCombiner',
   'decimateMeshes',
   'buildTextureAtlas',
+  'textureDownscaler',
   'rigidSkinParentedMeshes',
 ])
 
@@ -229,6 +231,7 @@ const STEP_LABELS: Record<string, string> = {
   meshCombiner: 'Mesh Combiner',
   decimateMeshes: 'Decimation',
   buildTextureAtlas: 'Texture Atlas',
+  textureDownscaler: 'Texture Downscale',
   rigidSkinParentedMeshes: 'Rigid Skinning',
 }
 
@@ -811,11 +814,12 @@ export async function exportAvatar(
       meshCombiner,
       decimateMeshes,
       buildTextureAtlas,
+      textureDownscaler,
       ...extendedFormatters.slice(skinIdx),
     ]
   } else {
     // Target has no rigidSkin (parented/generic) — append batch formatters at end
-    extendedFormatters = [...extendedFormatters, meshCombiner, decimateMeshes, buildTextureAtlas]
+    extendedFormatters = [...extendedFormatters, meshCombiner, decimateMeshes, buildTextureAtlas, textureDownscaler]
   }
 
   const contextBase: Omit<FormatterContext, 'allComponents' | 'meta'> = {

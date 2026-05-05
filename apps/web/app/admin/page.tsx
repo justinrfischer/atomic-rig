@@ -73,6 +73,18 @@ const ADMIN_PAGES = [
     title: 'Email Tester',
     description: 'Send any transactional email to yourself to preview it in a real inbox.',
   },
+  {
+    href: '/admin/tier-switcher',
+    emoji: '🎚️',
+    title: 'Tier Switcher',
+    description: 'Switch your account between free / beta / pro / dev / studio tiers for local testing. Dev only.',
+  },
+  {
+    href: '/admin/bit-labels',
+    emoji: '🏷️',
+    title: 'Bit Labels',
+    description: 'Review and curate user-created bit labels from the upload modal.',
+  },
 ]
 
 export default async function AdminIndexPage() {

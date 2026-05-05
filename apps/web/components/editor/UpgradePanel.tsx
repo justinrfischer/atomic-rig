@@ -38,7 +38,7 @@ export default function UpgradePanel() {
       if (!data.success || !data.checkoutUrl) {
         throw new Error(data.error || 'Failed to start checkout')
       }
-      window.location.href = data.checkoutUrl
+      window.open(data.checkoutUrl, '_blank', 'noopener,noreferrer')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')
       setLoading(false)

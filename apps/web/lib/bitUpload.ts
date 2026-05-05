@@ -185,6 +185,131 @@ export async function computeNormals(fileBuffer: ArrayBuffer): Promise<ArrayBuff
   })
 }
 
+// Shared load → transform → export pipeline for all GLB geometry operations.
+// Only call from browser — requires Three.js and GLTFExporter.
+async function withGltfTransform(
+  fileBuffer: ArrayBuffer,
+  transform: (scene: any, THREE: any) => void | Promise<void>,
+): Promise<ArrayBuffer> {
+  const { THREE, GLTFLoader, GLTFExporter } = await loadThreeWithExporter()
+
+  const gltf = await new Promise<{ scene: any }>((resolve, reject) => {
+    new GLTFLoader().parse(fileBuffer, '', resolve, reject)
+  })
+
+  await transform(gltf.scene, THREE)
+
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    new GLTFExporter().parse(
+      gltf.scene,
+      (result) => resolve(result instanceof ArrayBuffer ? result : new TextEncoder().encode(JSON.stringify(result)).buffer),
+      reject,
+      { binary: true },
+    )
+  })
+}
+
+/**
+ * Bakes a rotation into GLB mesh vertex positions.
+ * Corrects canonical orientation so runPlacement() auto-aligns to the correct axis.
+ */
+export async function bakeRotation(
+  fileBuffer: ArrayBuffer,
+  euler: [number, number, number],
+): Promise<ArrayBuffer> {
+  return withGltfTransform(fileBuffer, (scene, THREE) => {
+    const rotMatrix = new THREE.Matrix4().makeRotationFromEuler(
+      new THREE.Euler(euler[0], euler[1], euler[2], 'XYZ'),
+    )
+    scene.traverse((child: any) => {
+      const mesh = child as InstanceType<typeof THREE.Mesh>
+      if (mesh.isMesh && mesh.geometry) {
+        mesh.geometry = mesh.geometry.clone()
+        mesh.geometry.applyMatrix4(rotMatrix)
+      }
+    })
+  })
+}
+
+/**
+ * Repositions all mesh geometry so the scene's bounding box center lands at the GLB origin.
+ * Fixes bits that auto-place off-center because the pivot was not at the mesh center on export.
+ */
+export async function centerMeshPivot(fileBuffer: ArrayBuffer): Promise<ArrayBuffer> {
+  const { THREE, GLTFLoader, GLTFExporter } = await loadThreeWithExporter()
+
+  const gltf = await new Promise<{ scene: any }>((resolve, reject) => {
+    new GLTFLoader().parse(fileBuffer, '', resolve, reject)
+  })
+
+  gltf.scene.updateMatrixWorld(true)
+
+  const bbox = new THREE.Box3()
+  gltf.scene.traverse((child: any) => {
+    if (child.isMesh && child.geometry) {
+      child.geometry.computeBoundingBox()
+      if (child.geometry.boundingBox) {
+        bbox.union(child.geometry.boundingBox.clone().applyMatrix4(child.matrixWorld))
+      }
+    }
+  })
+
+  if (bbox.isEmpty()) return fileBuffer
+
+  const center = new THREE.Vector3()
+  bbox.getCenter(center)
+
+  // Convert world-space center to each mesh's local space so the translation is
+  // correct regardless of parent transform hierarchy.
+  gltf.scene.traverse((child: any) => {
+    if (child.isMesh && child.geometry) {
+      const localCenter = center.clone().applyMatrix4(child.matrixWorld.clone().invert())
+      child.geometry = child.geometry.clone()
+      child.geometry.translate(-localCenter.x, -localCenter.y, -localCenter.z)
+    }
+  })
+
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    new GLTFExporter().parse(
+      gltf.scene,
+      (result: any) => resolve(result instanceof ArrayBuffer ? result : new TextEncoder().encode(JSON.stringify(result)).buffer),
+      reject,
+      { binary: true },
+    )
+  })
+}
+
+/**
+ * Bakes MaterialChannels PBR values onto all meshes and re-exports the GLB.
+ * Applies albedo color, roughness, metalness, emission, and clearcoat.
+ */
+export async function setDefaultMaterial(
+  fileBuffer: ArrayBuffer,
+  channels: MaterialChannels,
+): Promise<ArrayBuffer> {
+  return withGltfTransform(fileBuffer, (scene, THREE) => {
+    scene.traverse((child: any) => {
+      const mesh = child as InstanceType<typeof THREE.Mesh>
+      if (mesh.isMesh && mesh.material) {
+        const m = (mesh.material as InstanceType<typeof THREE.MeshPhysicalMaterial>).clone()
+        if (channels.albedo?.color) m.color = new THREE.Color(...channels.albedo.color)
+        if (channels.roughness?.value !== undefined) m.roughness = channels.roughness.value
+        if (channels.metalness?.value !== undefined) m.metalness = channels.metalness.value
+        if (channels.emission) {
+          m.emissive = new THREE.Color(...channels.emission.color)
+          m.emissiveIntensity = channels.emission.intensity
+        }
+        if (channels.clearcoat) {
+          m.clearcoat = channels.clearcoat.value
+          m.clearcoatRoughness = channels.clearcoat.roughness
+        }
+        m.needsUpdate = true
+        mesh.material = m
+      }
+    })
+  })
+}
+
 // ============================================
 // Model Analysis
 // ============================================

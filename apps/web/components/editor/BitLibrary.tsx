@@ -5,6 +5,7 @@ import { useUser } from '@clerk/nextjs'
 import { loadStarterBitsClient, loadUserBitsClient, loadPurchasedBitsClient, type BitDefinition } from '@/lib/bitCatalog'
 import { useAvatarStore } from '@/lib/avatarStore'
 import BitUploadModal from './BitUploadModal'
+import BitEditorModal from './BitEditorModal'
 import BitCollectionGrid from '../bits/BitCollectionGrid'
 import SaveCollectionModal from '../bits/SaveCollectionModal'
 import CollectionConflictOverlay, { type ConflictMode } from '../bits/CollectionConflictOverlay'
@@ -43,6 +44,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
   const searchQuery = externalSearchQuery ?? internalSearchQuery
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [showSaveCollectionModal, setShowSaveCollectionModal] = useState(false)
+  const [editingBitId, setEditingBitId] = useState<string | null>(null)
   // Starter bits: admin-selected from /api/bits/catalog
   const [starterBits, setStarterBits] = useState<BitDefinition[]>([])
   const [starterBitsLoading, setStarterBitsLoading] = useState(true)
@@ -591,7 +593,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
                         startDraggingBit(bit.id)
                       }}
                       onDragEnd={() => stopDraggingBit()}
-                      className={`part-preview aspect-square rounded-[28px] cursor-grab active:cursor-grabbing transition-all flex items-center justify-center overflow-hidden relative ${
+                      className={`group part-preview aspect-square rounded-[28px] cursor-grab active:cursor-grabbing transition-all flex items-center justify-center overflow-hidden relative ${
                         selectedBitId === bit.id
                           ? 'ring-2 ring-blue-400 bg-blue-50/80'
                           : bit.id === highlightedBitId
@@ -610,6 +612,16 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
                           NEW
                         </span>
                       )}
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setEditingBitId(bit.id) }}
+                        className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/80 hover:bg-white text-slate-600 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-sm z-10"
+                        title="Edit bit"
+                      >
+                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -769,6 +781,15 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
         open={showUploadModal}
         onClose={() => setShowUploadModal(false)}
         onSuccess={handleUploadSuccess}
+      />
+
+      {/* Edit Bit Modal */}
+      <BitEditorModal
+        bitId={editingBitId}
+        onClose={() => setEditingBitId(null)}
+        onSaved={() => {
+          loadUserBitsClient().then((bits) => setCustomBits(bits)).catch(() => {})
+        }}
       />
 
       {/* Save Collection Modal */}

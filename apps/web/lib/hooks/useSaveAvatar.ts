@@ -41,7 +41,10 @@ export function useSaveAvatar() {
         updatedMetadata,
         createdDate
       )
-      saveAvatarToCollection(avatar)
+      const saveResult = saveAvatarToCollection(avatar)
+      if (!saveResult.success) {
+        throw new Error(saveResult.error ?? 'Failed to save avatar locally')
+      }
       await syncAvatarToCloud(avatar)
       markSaved()
       toast.success('Avatar saved', { description: `${avatarName} saved to collection` })

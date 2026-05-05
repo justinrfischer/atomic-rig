@@ -8,6 +8,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase'
 import { getAuthenticatedUserId } from '@/lib/apiAuth'
+import { resolveStoragePath } from '@/lib/storageUtils'
+
+function groupBy<T>(arr: T[], key: (item: T) => string): Record<string, T[]> {
+  return arr.reduce<Record<string, T[]>>((acc, item) => {
+    const k = key(item)
+    ;(acc[k] ??= []).push(item)
+    return acc
+  }, {})
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -49,64 +58,48 @@ export async function GET(request: NextRequest) {
       )
     }
     
-    // Helper: extract bucket and relative path from a stored path value.
-    // Handles full URLs (legacy) and "bucket:path" or plain relative paths.
-    const resolveStoragePath = (raw: string, defaultBucket: string): { bucket: string; path: string } => {
-      // Full Supabase public URL — extract bucket and relative path
-      const publicMatch = raw.match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)/)
-      if (publicMatch) return { bucket: publicMatch[1], path: publicMatch[2] }
+    // Batch-sign all URLs in 2 concurrent round trips (one per asset type).
+    const modelPaths: { index: number; bucket: string; path: string }[] = []
+    const thumbPaths: { index: number; bucket: string; path: string }[] = []
 
-      // "bucket:relative/path" format
-      if (raw.includes(':') && !raw.startsWith('http')) {
-        const [bucket, ...rest] = raw.split(':')
-        return { bucket, path: rest.join(':') }
-      }
+    ;(data || []).forEach((row: any, i: number) => {
+      if (row.model_path) modelPaths.push({ index: i, ...resolveStoragePath(row.model_path, 'user-uploads') })
+      if (row.thumbnail_path) thumbPaths.push({ index: i, ...resolveStoragePath(row.thumbnail_path, 'thumbnails') })
+    })
 
-      // Legacy split approach for older rows
-      for (const bucket of [defaultBucket, 'user-uploads', 'generated-models', 'thumbnails']) {
-        const marker = `/${bucket}/`
-        const idx = raw.indexOf(marker)
-        if (idx >= 0) return { bucket, path: raw.substring(idx + marker.length) }
-      }
-
-      // Plain relative path — use default bucket
-      return { bucket: defaultBucket, path: raw }
+    async function signBatch(paths: typeof modelPaths): Promise<Map<number, string>> {
+      const urls = new Map<number, string>()
+      await Promise.all(
+        Object.entries(groupBy(paths, (p) => p.bucket)).map(async ([bucket, entries]) => {
+          const { data: signed } = await supabaseAdmin.storage
+            .from(bucket)
+            .createSignedUrls(entries.map((e) => e.path), 604800)
+          ;(signed || []).forEach((result: any, i: number) => {
+            if (result.signedUrl) urls.set(entries[i].index, result.signedUrl)
+          })
+        }),
+      )
+      return urls
     }
 
-    // Transform to BitDefinition format with signed URLs
-    const bits = await Promise.all((data || []).map(async (row: any) => {
-      let modelSignedUrl: string | null = null
-      if (row.model_path) {
-        const { bucket, path } = resolveStoragePath(row.model_path, 'user-uploads')
-        const { data: modelUrl } = await supabaseAdmin.storage
-          .from(bucket)
-          .createSignedUrl(path, 604800) // 7 days
-        modelSignedUrl = modelUrl?.signedUrl || null
-      }
+    const [modelSignedUrls, thumbSignedUrls] = await Promise.all([
+      signBatch(modelPaths),
+      signBatch(thumbPaths),
+    ])
 
-      let thumbnailUrl: string | null = null
-      if (row.thumbnail_path) {
-        const { bucket, path } = resolveStoragePath(row.thumbnail_path, 'thumbnails')
-        const { data: thumbUrl } = await supabaseAdmin.storage
-          .from(bucket)
-          .createSignedUrl(path, 604800) // 7 days
-        thumbnailUrl = thumbUrl?.signedUrl || null
-      }
-
-      return {
-        id: row.id,
-        name: row.name,
-        modelPath: modelSignedUrl || row.model_path,
-        category: row.category || 'details',
-        attachmentType: 'any',
-        description: row.description || '',
-        thumbnailPath: thumbnailUrl,
-        tags: row.tags || [],
-        preferredJointTypes: row.preferred_joint_types || [],
-        isCustom: true,
-        boundingBox: row.bounding_box,
-        vertexCount: row.vertex_count
-      }
+    const bits = (data || []).map((row: any, i: number) => ({
+      id: row.id,
+      name: row.name,
+      modelPath: modelSignedUrls.get(i) || row.model_path,
+      category: row.category || 'details',
+      attachmentType: 'any',
+      description: row.description || '',
+      thumbnailPath: thumbSignedUrls.get(i) || null,
+      tags: row.tags || [],
+      preferredJointTypes: row.preferred_joint_types || [],
+      isCustom: true,
+      boundingBox: row.bounding_box,
+      vertexCount: row.vertex_count,
     }))
     
     return NextResponse.json({ bits })

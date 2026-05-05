@@ -28,7 +28,7 @@ export class WebGLErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      return this.props.fallback || (
+      return this.props.fallback ?? (
         <div className="flex items-center justify-center h-full bg-[#f8faff]">
           <div className="text-center p-8">
             <div className="text-red-500 text-6xl mb-4">⚠</div>

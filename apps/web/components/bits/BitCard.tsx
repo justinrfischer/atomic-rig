@@ -5,10 +5,11 @@ import { type BitDefinition } from "@/lib/bitCatalog";
 interface BitCardProps {
   bit: BitDefinition;
   onDelete: (bitId: string) => void;
+  onEdit?: (bitId: string) => void;
   onSell?: (bitId: string) => void;
 }
 
-export function BitCard({ bit, onDelete, onSell }: BitCardProps) {
+export function BitCard({ bit, onDelete, onEdit, onSell }: BitCardProps) {
   return (
     <div className="glass-pill rounded-[1.5rem] overflow-hidden border border-blue-100/40 hover:border-blue-300 transition-all duration-200 hover:shadow-lg hover:shadow-blue-200/40 group">
       {/* Thumbnail */}
@@ -74,6 +75,17 @@ export function BitCard({ bit, onDelete, onSell }: BitCardProps) {
 
         {/* Action button */}
         <div className="flex gap-2">
+          {onEdit && (
+            <button
+              onClick={() => onEdit(bit.id)}
+              className="flex-1 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 text-sm rounded-xl transition-colors flex items-center justify-center gap-2"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+              Edit
+            </button>
+          )}
           {onSell && (
             <button
               onClick={() => onSell(bit.id)}

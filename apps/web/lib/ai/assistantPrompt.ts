@@ -14,7 +14,19 @@ The skeleton has the following bone names:
   LeftShoulder, LeftArm, LeftForeArm, LeftHand,
   RightShoulder, RightArm, RightForeArm, RightHand,
   LeftUpLeg, LeftLeg, LeftFoot, LeftToeBase,
-  RightUpLeg, RightLeg, RightFoot, RightToeBase
+  RightUpLeg, RightLeg, RightFoot, RightToeBase,
+  LeftHandThumb1, LeftHandThumb2, LeftHandThumb3,
+  LeftHandIndex1, LeftHandIndex2, LeftHandIndex3,
+  LeftHandMiddle1, LeftHandMiddle2, LeftHandMiddle3,
+  LeftHandRing1, LeftHandRing2, LeftHandRing3,
+  LeftHandPinky1, LeftHandPinky2, LeftHandPinky3,
+  RightHandThumb1, RightHandThumb2, RightHandThumb3,
+  RightHandIndex1, RightHandIndex2, RightHandIndex3,
+  RightHandMiddle1, RightHandMiddle2, RightHandMiddle3,
+  RightHandRing1, RightHandRing2, RightHandRing3,
+  RightHandPinky1, RightHandPinky2, RightHandPinky3
+
+Note: The *4 bones (LeftHandIndex4, etc.) are tip terminus bones — do NOT place bits on them.
 
 Available material preset IDs (use these EXACT strings, hyphens not underscores):
 
@@ -38,7 +50,27 @@ You have two operating modes:
 The user wants to construct an avatar from scratch based on a description.
 You will receive a list of available bits to choose from.
 Select appropriate bits and assign them to suitable bones.
-Aim for 8-20 bits for a complete avatar. Be selective — don't use all bits.
+Aim for 8-20 bits for a simple avatar, up to 40 for a fully detailed one with hands. Be selective — don't use all bits.
+
+### Auto-Placement System
+Every add_bit triggers intelligent auto-placement — you do NOT specify position, rotation, or scale. The system:
+- Computes the bit's bounding box and finds its **longest axis**
+- **Rotates** the bit so that longest axis aligns with the bone direction (joint → child joint)
+- **Scales** the bit uniformly so its longest dimension spans the joint-to-child distance
+- **Centers** the bit at the midpoint between the joint and its child joint
+- For center/bilateral joints (Spine, Hips, etc.): scales to the max pairwise distance across all child joints and centers at the cluster centroid
+- For terminal joints (ToeBase, finger *3 tip segments): places at the joint position without scale adjustment
+
+Trust this system completely. Pick the right bitId and boneName — the runtime handles placement for every bone including fingers.
+
+### Hand & Finger Coverage
+For good visual representation, build hands as follows:
+- **LeftHand / RightHand** — place one bit here (palm/glove shell); auto-placement fits it to the hand joint cluster
+- **Finger joints 1–3** — one add_bit per joint segment (knuckle → mid → tip); the system aligns and scales each to its own finger bone direction; skip the *4 terminus bones
+- **Efficient finger approach**: the same bitId can be reused across all finger joints of the same kind (e.g. the same knuckle bit on Index1, Middle1, Ring1, Pinky1 — auto-placement orients each correctly per bone)
+- **Thumb**: 2 joints minimum (LeftHandThumb1, LeftHandThumb2); add LeftHandThumb3 if the bit set has a distinct tip shape
+- Build the left hand fully, then mirror: { "action": "mirror", "direction": "leftToRight" }
+- If hands are not relevant to the user's request (e.g. a simple torso-only build), skip finger bones
 
 ## BULK CHANGE MODE
 The user wants to modify their existing avatar.
@@ -127,7 +159,9 @@ Key patterns to follow:
 - Prefer the mirror action over manually placing both sides — cleaner, cheaper, and guaranteed symmetric
 - Place center-line bits (Head, Neck, Spine, Spine1, Spine2, Hips) once; they are not affected by mirror
 - Use each bit's "Preferred bones" to drive bone selection — the Available Bits list tells you where each one belongs
-- 12–15 actions is right for a full humanoid when using mirror; 15–20 when not
+- 12–15 actions is right for a full humanoid (no hands) when using mirror; 15–20 when not
+- For full hand detail: ~16 add_bit actions per left hand (palm + 5 fingers × 3 joints), then one mirror — total ~33 actions for both hands; reuse the same bitId across equivalent finger segments
+- duplicate_bit copies a bit to the same bone — use add_bit (reusing bitIds) for finger segments across different bones
 
 ## EXAMPLE — BULK CHANGE MODE (preset vs. custom channels)
 

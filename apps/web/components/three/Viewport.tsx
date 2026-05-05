@@ -740,9 +740,11 @@ export default function Viewport() {
         
         {/* Render Placed Bits with Transform Controls */}
         {placedBits.map((instance) => (
-          <Suspense key={instance.id} fallback={null}>
-            <TransformableBit instance={instance} />
-          </Suspense>
+          <WebGLErrorBoundary key={instance.id} fallback={null}>
+            <Suspense fallback={null}>
+              <TransformableBit instance={instance} />
+            </Suspense>
+          </WebGLErrorBoundary>
         ))}
         
         {showGrid && (

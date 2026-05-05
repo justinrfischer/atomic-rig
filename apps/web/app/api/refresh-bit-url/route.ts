@@ -8,25 +8,7 @@
 import { auth } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase'
-
-// Mirrors the helper in user-bits/route.ts
-function resolveStoragePath(raw: string, defaultBucket: string): { bucket: string; path: string } {
-  const publicMatch = raw.match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)/)
-  if (publicMatch) return { bucket: publicMatch[1], path: publicMatch[2] }
-
-  if (raw.includes(':') && !raw.startsWith('http')) {
-    const [bucket, ...rest] = raw.split(':')
-    return { bucket, path: rest.join(':') }
-  }
-
-  for (const bucket of [defaultBucket, 'user-uploads', 'generated-models', 'thumbnails']) {
-    const marker = `/${bucket}/`
-    const idx = raw.indexOf(marker)
-    if (idx >= 0) return { bucket, path: raw.substring(idx + marker.length) }
-  }
-
-  return { bucket: defaultBucket, path: raw }
-}
+import { resolveStoragePath } from '@/lib/storageUtils'
 
 export async function GET(request: Request) {
   const { userId } = await auth()

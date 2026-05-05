@@ -7,6 +7,8 @@ import { getBone, getAllBoneNames, type SkeletonBone } from '@/lib/skeleton'
 import { ChevronDown, ChevronRight, Save } from 'lucide-react'
 import MaterialEditor from './MaterialEditor'
 import { useSaveAvatar } from '@/lib/hooks/useSaveAvatar'
+import { useUser } from '@clerk/nextjs'
+import BitEditorModal from './BitEditorModal'
 
 /**
  * Properties Panel Configuration
@@ -366,32 +368,50 @@ function AttachmentProperties({ instance }: { instance: BitInstance }) {
  */
 function BitActions({ instance }: { instance: BitInstance }) {
   const { removeBit, mirrorBit } = useAvatarStore()
-  
+  const { user } = useUser()
+  const [editBitId, setEditBitId] = useState<string | null>(null)
+
+  const bit = getBit(instance.bitId)
+  const isOwner = !!(bit?.isCustom && user)
+
   const handleRemove = () => {
     if (confirm('Remove this bit from the avatar?')) {
       removeBit(instance.id)
     }
   }
-  
+
   return (
-    <PropertySection title="Actions" defaultOpen={false}>
-      <div className="space-y-2.5">
-        <button onClick={() => mirrorBit(instance.id, 'leftToRight', true)}
-          className="w-full py-2.5 text-xs font-semibold rounded-2xl border border-blue-200/50 text-indigo-700 hover:bg-blue-50 transition-colors"
-          style={{ background: 'rgba(59,130,246,0.08)' }}>
-          Mirror Left → Right
-        </button>
-        <button onClick={() => mirrorBit(instance.id, 'rightToLeft', true)}
-          className="w-full py-2.5 text-xs font-semibold rounded-2xl border border-blue-200/50 text-indigo-700 hover:bg-blue-50 transition-colors"
-          style={{ background: 'rgba(59,130,246,0.08)' }}>
-          Mirror Right → Left
-        </button>
-        <button onClick={handleRemove}
-          className="w-full py-2.5 text-xs font-semibold rounded-2xl border border-red-200/60 text-red-500 hover:bg-red-50 transition-colors">
-          Remove Bit
-        </button>
-      </div>
-    </PropertySection>
+    <>
+      <PropertySection title="Actions" defaultOpen={false}>
+        <div className="space-y-2.5">
+          <button
+            onClick={() => setEditBitId(instance.bitId)}
+            className="w-full py-2.5 text-xs font-semibold rounded-2xl border border-blue-200/50 text-indigo-700 hover:bg-blue-50 transition-colors"
+            style={{ background: 'rgba(59,130,246,0.08)' }}
+          >
+            {isOwner ? 'Edit Bit' : 'View Bit'}
+          </button>
+          <button onClick={() => mirrorBit(instance.id, 'leftToRight', true)}
+            className="w-full py-2.5 text-xs font-semibold rounded-2xl border border-blue-200/50 text-indigo-700 hover:bg-blue-50 transition-colors"
+            style={{ background: 'rgba(59,130,246,0.08)' }}>
+            Mirror Left → Right
+          </button>
+          <button onClick={() => mirrorBit(instance.id, 'rightToLeft', true)}
+            className="w-full py-2.5 text-xs font-semibold rounded-2xl border border-blue-200/50 text-indigo-700 hover:bg-blue-50 transition-colors"
+            style={{ background: 'rgba(59,130,246,0.08)' }}>
+            Mirror Right → Left
+          </button>
+          <button onClick={handleRemove}
+            className="w-full py-2.5 text-xs font-semibold rounded-2xl border border-red-200/60 text-red-500 hover:bg-red-50 transition-colors">
+            Remove Bit
+          </button>
+        </div>
+      </PropertySection>
+      <BitEditorModal
+        bitId={editBitId}
+        onClose={() => setEditBitId(null)}
+      />
+    </>
   )
 }
 

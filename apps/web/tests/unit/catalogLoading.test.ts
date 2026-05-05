@@ -410,6 +410,10 @@ describe('GET /api/bits/catalog', () => {
         data: { signedUrl: `https://signed.example.com/${bucket}/${path}?token=signed` },
         error: null,
       }),
+      createSignedUrls: async (paths: string[]) => ({
+        data: paths.map((path) => ({ path, signedUrl: `https://signed.example.com/${bucket}/${path}?token=signed` })),
+        error: null,
+      }),
     }),
   }
 
@@ -492,7 +496,10 @@ describe('GET /api/user-bits', () => {
     builder.order = vi.fn(chain)
     builder.then = (resolve: (v: unknown) => void) => resolve({ data: bits, error: null })
     // Storage mock (no signed URLs needed for these tests)
-    const storageMock = { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'https://signed.url' }, error: null }) }) }
+    const storageMock = { from: () => ({
+      createSignedUrl: async () => ({ data: { signedUrl: 'https://signed.url' }, error: null }),
+      createSignedUrls: async (paths: string[]) => ({ data: paths.map((path) => ({ path, signedUrl: 'https://signed.url' })), error: null }),
+    }) }
     return { from: vi.fn(() => builder), storage: storageMock }
   }
 
@@ -546,7 +553,10 @@ describe('GET /api/user-bits', () => {
     builder.eq = vi.fn((col: string, val: unknown) => { eqCalls.push([col, val]); return builder })
     builder.order = vi.fn(chain)
     builder.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null })
-    const storageMock = { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'https://signed.url' }, error: null }) }) }
+    const storageMock = { from: () => ({
+      createSignedUrl: async () => ({ data: { signedUrl: 'https://signed.url' }, error: null }),
+      createSignedUrls: async (paths: string[]) => ({ data: paths.map((path) => ({ path, signedUrl: 'https://signed.url' })), error: null }),
+    }) }
     vi.doMock('@/lib/supabase', () => ({ getSupabaseAdmin: () => ({ from: vi.fn(() => builder), storage: storageMock }) }))
     vi.doMock('@/lib/apiAuth', () => ({ getAuthenticatedUserId: vi.fn().mockResolvedValue('user_abc') }))
 
