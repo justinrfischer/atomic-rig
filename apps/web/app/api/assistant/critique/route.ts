@@ -14,11 +14,12 @@ import { auth } from '@clerk/nextjs/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { hasRequiredTier } from '@/lib/auth'
 import { callCritique, computeMadeProgress } from '@/lib/ai/critiqueProvider'
+import { validateAssistantResult } from '@/lib/ai/actionValidator'
 import type { CritiqueRequest, CritiqueApiResponse } from '@/lib/ai/critiqueTypes'
 
 const MAX_PROMPT_LENGTH = 500
 const MAX_AVATAR_BITS = 200
-// ~1MB base64 JPEG — enough for a 1024×1024 screenshot
+// ~1.5 MB base64 JPEG — enough for a 1024×1024 screenshot
 const MAX_IMAGE_BYTES = 1_500_000
 
 export async function POST(request: NextRequest): Promise<NextResponse<CritiqueApiResponse>> {
@@ -60,12 +61,33 @@ export async function POST(request: NextRequest): Promise<NextResponse<CritiqueA
     )
   }
 
+  if (
+    body.previousScore !== undefined &&
+    (typeof body.previousScore !== 'number' || body.previousScore < 0 || body.previousScore > 1)
+  ) {
+    return NextResponse.json(
+      { success: false, error: 'previousScore must be a number between 0 and 1' },
+      { status: 400 },
+    )
+  }
+
   try {
     const result = await callCritique({
       prompt: body.prompt,
       imageBase64: body.imageBase64,
       currentAvatar: body.currentAvatar,
     })
+
+    if (result.actions && result.actions.length > 0) {
+      const { actions, dropped } = validateAssistantResult(
+        { actions: result.actions, explanation: result.critique_text },
+        { relevantBits: [], currentAvatar: body.currentAvatar },
+      )
+      if (dropped.length > 0) {
+        console.warn(`[critique] Dropped ${dropped.length} invalid actions`)
+      }
+      result.actions = actions
+    }
 
     const made_progress = computeMadeProgress(result.quality_score, body.previousScore)
 

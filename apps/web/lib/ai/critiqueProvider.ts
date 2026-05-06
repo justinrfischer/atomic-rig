@@ -12,6 +12,10 @@ import { CRITIQUE_SYSTEM_PROMPT } from './critiquePrompt'
 import type { CritiqueResult } from './critiqueTypes'
 import type { PlacedBitContext } from './types'
 
+function sanitize(s: string, maxLen = 64): string {
+  return s.replace(/[\r\n\t]/g, ' ').slice(0, maxLen)
+}
+
 function getClient(): Anthropic {
   if (!process.env.ANTHROPIC_API_KEY) {
     throw new Error('ANTHROPIC_API_KEY is not set')
@@ -25,11 +29,15 @@ export function parseCritiqueResponse(text: string): CritiqueResult {
     .replace(/\n?```$/m, '')
     .trim()
   const parsed = JSON.parse(cleaned)
+  const scores = parsed.scores
   if (
     typeof parsed.quality_score !== 'number' ||
     !['material', 'structural', 'both', 'done'].includes(parsed.issue_type) ||
     typeof parsed.critique_text !== 'string' ||
-    typeof parsed.scores?.coverage !== 'number'
+    typeof scores?.coverage !== 'number' ||
+    typeof scores?.style_match !== 'number' ||
+    typeof scores?.color_coherence !== 'number' ||
+    typeof scores?.completeness !== 'number'
   ) {
     throw new Error('Invalid critique response shape')
   }
@@ -59,7 +67,7 @@ export async function callCritique(options: CallCritiqueOptions): Promise<Critiq
       ? currentAvatar
           .map(
             (b) =>
-              `- instanceId: ${b.instanceId} | name: ${b.bitName} | bone: ${b.boneName}${b.material ? ` | material: ${b.material}` : ''}`,
+              `- instanceId: ${sanitize(b.instanceId, 128)} | name: ${sanitize(b.bitName)} | bone: ${sanitize(b.boneName)}${b.material ? ` | material: ${sanitize(b.material)}` : ''}`,
           )
           .join('\n')
       : '(no bits placed)'

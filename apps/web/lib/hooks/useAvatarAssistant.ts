@@ -64,7 +64,9 @@ export function useAvatarAssistant(): UseAvatarAssistantReturn {
       })
       const data: CritiqueApiResponse = await res.json()
       if (!data.success) {
-        console.warn('[critique] API error:', data.error)
+        console.warn(`[critique] API error (${res.status}):`, data.error)
+        // Return null for rate-limit / temporary errors so loop exits gracefully
+        // rather than throwing (which would wipe the pass-1 result with an error state)
         return null
       }
       return data.result
@@ -93,6 +95,8 @@ export function useAvatarAssistant(): UseAvatarAssistantReturn {
           return
         }
         onResult(firstResult)
+        await waitFrame()
+        await waitFrame()
 
         let previousScore: number | undefined
 
@@ -102,7 +106,10 @@ export function useAvatarAssistant(): UseAvatarAssistantReturn {
           await waitFrame()
 
           const canvas = getEditorCanvas()
-          if (!canvas) break
+          if (!canvas) {
+            console.warn('[critique] Canvas not available for capture — stopping refinement loop')
+            break
+          }
 
           const imageBase64 = canvas.toDataURL('image/jpeg', 0.85)
 
@@ -128,6 +135,7 @@ export function useAvatarAssistant(): UseAvatarAssistantReturn {
             if (critique.actions && critique.actions.length > 0) {
               onResult({ actions: critique.actions, explanation: critique.critique_text })
               await waitFrame()
+              await waitFrame()
             }
           }
 
@@ -136,6 +144,7 @@ export function useAvatarAssistant(): UseAvatarAssistantReturn {
             const refined = await callAssistantApi({ mode: 'build', prompt: augmented })
             if (refined) {
               onResult(refined)
+              await waitFrame()
               await waitFrame()
             }
           }
