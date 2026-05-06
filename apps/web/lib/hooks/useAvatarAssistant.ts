@@ -131,7 +131,7 @@ export function useAvatarAssistant(): UseAvatarAssistantReturn {
           // Refine
           setIterationStatus({ pass, maxPasses: MAX_PASSES, phase: 'refining' })
 
-          if (critique.issue_type === 'material' || critique.issue_type === 'both') {
+          if (critique.issue_type === 'material') {
             if (critique.actions && critique.actions.length > 0) {
               onResult({ actions: critique.actions, explanation: critique.critique_text })
               await waitFrame()
