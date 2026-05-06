@@ -4,9 +4,8 @@ import { useState, useEffect } from 'react'
 import { useAvatarAssistant } from '@/lib/hooks/useAvatarAssistant'
 import { useSubscription } from '@/lib/hooks/useSubscription'
 import type { AssistantResult } from '@/lib/ai/types'
+import type { PlacedBitContext } from '@/lib/ai/types'
 
-// Atomic-themed loading messages cycled while the assistant runs.
-// Keep them short enough to fit on the button without wrapping.
 const ATOMIC_LOADING_MESSAGES = [
   'Splitting atoms…',
   'Aligning isotopes…',
@@ -18,21 +17,37 @@ const ATOMIC_LOADING_MESSAGES = [
   'Compiling cyber-DNA…',
 ]
 
-interface AvatarAssistantPanelProps {
-  /** Called with the result when the assistant responds; parent applies actions to the store */
-  onResult: (result: AssistantResult) => void
-  /** Current placed bits for bulk change mode — pass from avatar store */
-  currentAvatarBits?: Array<{ instanceId: string; bitId: string; bitName: string; boneName: string; material?: string }>
+const PHASE_LABELS: Record<string, string> = {
+  building: 'Building avatar…',
+  capturing: 'Capturing viewport…',
+  critiquing: 'Evaluating result…',
+  refining: 'Refining…',
 }
 
-export function AvatarAssistantPanel({ onResult, currentAvatarBits = [] }: AvatarAssistantPanelProps) {
+interface AvatarAssistantPanelProps {
+  onResult: (result: AssistantResult) => void
+  currentAvatarBits?: PlacedBitContext[]
+  getCurrentAvatarBits?: () => PlacedBitContext[]
+}
+
+export function AvatarAssistantPanel({
+  onResult,
+  currentAvatarBits = [],
+  getCurrentAvatarBits,
+}: AvatarAssistantPanelProps) {
   const [prompt, setPrompt] = useState('')
   const [mode, setMode] = useState<'build' | 'bulk_change'>('build')
   const [loadingPhase, setLoadingPhase] = useState(0)
-  const { status, error, iterationStatus, lastCritique, buildAvatarWithRefinement, bulkChange } = useAvatarAssistant()
+  const {
+    status,
+    error,
+    iterationStatus,
+    lastCritique,
+    buildAvatarWithRefinement,
+    bulkChange,
+  } = useAvatarAssistant()
   const { atLeast, isLoaded } = useSubscription()
 
-  // Cycle through atomic-themed loading messages every ~1.6s while running
   useEffect(() => {
     if (status !== 'loading') {
       setLoadingPhase(0)
@@ -51,19 +66,14 @@ export function AvatarAssistantPanel({ onResult, currentAvatarBits = [] }: Avata
     if (!prompt.trim() || status === 'loading') return
 
     if (mode === 'build') {
-      await buildAvatarWithRefinement(
-        prompt.trim(),
-        () => currentAvatarBits,
-        onResult,
-      )
-      setPrompt('')
+      const getAvatar = getCurrentAvatarBits ?? (() => currentAvatarBits)
+      await buildAvatarWithRefinement(prompt.trim(), getAvatar, onResult)
     } else {
       const result = await bulkChange(prompt.trim(), currentAvatarBits)
-      if (result) {
-        onResult(result)
-        setPrompt('')
-      }
+      if (result) onResult(result)
     }
+
+    setPrompt('')
   }
 
   if (!isLoaded) return null
@@ -141,21 +151,47 @@ export function AvatarAssistantPanel({ onResult, currentAvatarBits = [] }: Avata
               />
               <span>{ATOMIC_LOADING_MESSAGES[loadingPhase]}</span>
             </>
+          ) : mode === 'build' ? (
+            'Build Avatar'
           ) : (
-            mode === 'build' ? 'Build Avatar' : 'Apply Changes'
+            'Apply Changes'
           )}
         </button>
       </form>
 
-      {/* Loading status banner — shows additional context while running */}
-      {status === 'loading' && (
+      {/* Main loading banner — shown only when NOT in the iteration loop */}
+      {status === 'loading' && !iterationStatus && (
         <div className="text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 flex items-start gap-2">
           <span aria-hidden className="text-base leading-none">⚛️</span>
           <span>
-            The reactor is warm. {mode === 'build' ? 'Selecting bits and assembling the rig.' : 'Applying material adjustments.'}
-            {' '}This usually takes 5–15 seconds.
+            The reactor is warm.{' '}
+            {mode === 'build'
+              ? 'Selecting bits and assembling the rig.'
+              : 'Applying material adjustments.'}{' '}
+            This usually takes 5–15 seconds.
           </span>
         </div>
+      )}
+
+      {/* Iteration status strip — shown during the refinement loop */}
+      {iterationStatus && (
+        <div className="text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 flex items-center gap-2">
+          <span
+            className="inline-block w-2.5 h-2.5 rounded-full border-2 border-blue-400/40 border-t-blue-600 animate-spin flex-shrink-0"
+            aria-hidden
+          />
+          <span>
+            Pass {iterationStatus.pass} of {iterationStatus.maxPasses} ·{' '}
+            {PHASE_LABELS[iterationStatus.phase] ?? 'Working…'}
+          </span>
+        </div>
+      )}
+
+      {/* Final critique note — shown after refinement completes */}
+      {status === 'idle' && lastCritique && !error && (
+        <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+          ✓ Refined: {lastCritique.text}
+        </p>
       )}
 
       {/* Error display */}

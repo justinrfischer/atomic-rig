@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import {
   LayoutGrid,
   SlidersHorizontal,
@@ -21,7 +21,7 @@ import UpgradePanel from '@/components/editor/UpgradePanel'
 import { AvatarAssistantPanel } from '@/components/editor/AvatarAssistantPanel'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { getBit } from '@/lib/bitCatalog'
-import type { AssistantAction } from '@/lib/ai/types'
+import type { AssistantAction, PlacedBitContext } from '@/lib/ai/types'
 
 type PanelTab = 'library' | 'editor' | 'outliner' | 'upgrade' | 'assistant'
 
@@ -73,6 +73,18 @@ export default function RightPanel({
   const tabsScrollRef = useRef<HTMLDivElement>(null)
 
   const placedBits = useAvatarStore((s) => s.placedBits)
+
+  // Stable getter that reads live state at critique time — NOT a reactive selector
+  const getCurrentAvatarBits = useCallback((): PlacedBitContext[] => {
+    const bits = useAvatarStore.getState().placedBits
+    return bits.map((b) => ({
+      instanceId: b.id,
+      bitId: b.bitId,
+      bitName: getBit(b.bitId)?.name ?? b.bitId,
+      boneName: b.jointId,
+      material: typeof (b.material as any) === 'string' ? (b.material as any) : undefined,
+    }))
+  }, [])
 
   // Listen for openUpgradePanel events from paywall touchpoints
   useEffect(() => {
@@ -307,6 +319,7 @@ export default function RightPanel({
         ) : activeTab === 'assistant' ? (
           <div className="flex-1 overflow-y-auto min-h-0">
             <AvatarAssistantPanel
+              getCurrentAvatarBits={getCurrentAvatarBits}
               currentAvatarBits={placedBits.map((b) => ({
                 instanceId: b.id,
                 bitId: b.bitId,
