@@ -25,8 +25,8 @@ function getClient(): Anthropic {
 
 export function parseCritiqueResponse(text: string): CritiqueResult {
   const cleaned = text
-    .replace(/^```(?:json)?\n?/m, '')
-    .replace(/\n?```$/m, '')
+    .replace(/^```(?:json)?\n?/, '')
+    .replace(/\n```[\s\S]*$/, '')
     .trim()
   const parsed = JSON.parse(cleaned)
   const scores = parsed.scores

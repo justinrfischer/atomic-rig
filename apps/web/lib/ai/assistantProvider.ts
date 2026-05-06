@@ -64,10 +64,12 @@ USER REQUEST: ${prompt}`
 }
 
 function parseAssistantResponse(text: string): AssistantResult {
-  // Strip markdown code fences if Claude wraps the JSON
+  // Strip markdown code fences and any trailing content after the closing fence.
+  // Claude sometimes appends explanation text after the JSON block, which breaks
+  // JSON.parse — the second replace removes the closing fence and everything after it.
   const cleaned = text
     .replace(/^```(?:json)?\n?/, '')
-    .replace(/\n?```$/, '')
+    .replace(/\n```[\s\S]*$/, '')
     .trim()
   const parsed = JSON.parse(cleaned)
   if (!Array.isArray(parsed.actions) || typeof parsed.explanation !== 'string') {
