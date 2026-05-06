@@ -29,7 +29,7 @@ export function AvatarAssistantPanel({ onResult, currentAvatarBits = [] }: Avata
   const [prompt, setPrompt] = useState('')
   const [mode, setMode] = useState<'build' | 'bulk_change'>('build')
   const [loadingPhase, setLoadingPhase] = useState(0)
-  const { status, error, buildAvatar, bulkChange } = useAvatarAssistant()
+  const { status, error, iterationStatus, lastCritique, buildAvatarWithRefinement, bulkChange } = useAvatarAssistant()
   const { atLeast, isLoaded } = useSubscription()
 
   // Cycle through atomic-themed loading messages every ~1.6s while running
@@ -50,14 +50,19 @@ export function AvatarAssistantPanel({ onResult, currentAvatarBits = [] }: Avata
     e.preventDefault()
     if (!prompt.trim() || status === 'loading') return
 
-    const result =
-      mode === 'build'
-        ? await buildAvatar(prompt.trim())
-        : await bulkChange(prompt.trim(), currentAvatarBits)
-
-    if (result) {
-      onResult(result)
+    if (mode === 'build') {
+      await buildAvatarWithRefinement(
+        prompt.trim(),
+        () => currentAvatarBits,
+        onResult,
+      )
       setPrompt('')
+    } else {
+      const result = await bulkChange(prompt.trim(), currentAvatarBits)
+      if (result) {
+        onResult(result)
+        setPrompt('')
+      }
     }
   }
 
