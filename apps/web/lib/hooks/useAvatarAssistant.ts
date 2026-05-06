@@ -113,6 +113,14 @@ export function useAvatarAssistant(): UseAvatarAssistantReturn {
 
           const imageBase64 = canvas.toDataURL('image/jpeg', 0.85)
 
+          // Debug: show captured image in console
+          console.groupCollapsed(`[critique] Pass ${pass} — captured viewport (${canvas.width}×${canvas.height})`)
+          const debugImg = new Image()
+          debugImg.src = imageBase64
+          console.log(debugImg)
+          console.log('data URL length:', imageBase64.length, 'chars (~', Math.round(imageBase64.length / 1024), 'KB)')
+          console.groupEnd()
+
           // Critique
           setIterationStatus({ pass, maxPasses: MAX_PASSES, phase: 'critiquing' })
           const critique = await callCritiqueApi({
@@ -124,15 +132,28 @@ export function useAvatarAssistant(): UseAvatarAssistantReturn {
 
           if (!critique) break
 
+          console.log(`[critique] Pass ${pass} result:`, {
+            quality_score: critique.quality_score,
+            issue_type: critique.issue_type,
+            made_progress: critique.made_progress,
+            scores: critique.scores,
+            critique_text: critique.critique_text,
+            actions_count: critique.actions?.length ?? 0,
+          })
+
           setLastCritique({ text: critique.critique_text, scores: critique.scores })
 
-          if (critique.issue_type === 'done' || !critique.made_progress) break
+          if (critique.issue_type === 'done' || !critique.made_progress) {
+            console.log(`[critique] Pass ${pass} — stopping loop (${critique.issue_type === 'done' ? 'quality threshold met' : 'no progress'})`)
+            break
+          }
 
           // Refine
           setIterationStatus({ pass, maxPasses: MAX_PASSES, phase: 'refining' })
 
           if (critique.issue_type === 'material') {
             if (critique.actions && critique.actions.length > 0) {
+              console.log(`[critique] Pass ${pass} — applying ${critique.actions.length} material action(s)`)
               onResult({ actions: critique.actions, explanation: critique.critique_text })
               await waitFrame()
               await waitFrame()
@@ -140,9 +161,11 @@ export function useAvatarAssistant(): UseAvatarAssistantReturn {
           }
 
           if (critique.issue_type === 'structural' || critique.issue_type === 'both') {
+            console.log(`[critique] Pass ${pass} — structural rebuild with augmented prompt`)
             const augmented = `${prompt}\n\nPrevious attempt critique: ${critique.critique_text}`
             const refined = await callAssistantApi({ mode: 'build', prompt: augmented })
             if (refined) {
+              console.log(`[critique] Pass ${pass} — rebuild produced ${refined.actions.length} action(s)`)
               onResult(refined)
               await waitFrame()
               await waitFrame()
