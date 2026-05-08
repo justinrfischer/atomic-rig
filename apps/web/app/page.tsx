@@ -117,38 +117,34 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ── Feature Highlights ───────────────────────────────────── */}
+        {/* ── Why Atomic Rig ───────────────────────────────────────── */}
         <section className="bg-white border-y border-slate-100 py-20 px-4">
           <div className="max-w-5xl mx-auto">
             <div className="text-center mb-12">
               <h2 className="text-3xl sm:text-4xl font-black text-slate-900 mb-3">
-                Every tool you need
+                Why Atomic Rig
               </h2>
               <p className="text-slate-500 max-w-xl mx-auto">
-                A real production tool — not a toy. Built for creators who want to move fast.
+                Built for the people who ship.
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <FeatureCard
-                emoji="🤖🔧"
-                title="Live 3D editor with transform controls"
-                description="Move, rotate, and scale every bit with precision handles. See changes happen in real time on the actual skeleton. What you see is exactly what exports."
-              />
-              <FeatureCard
-                emoji="✨"
-                title="AI-powered part generation"
-                description="Upload a reference image — photo, sketch, or concept art — and GPU-powered AI turns it into a 3D bit in seconds. Attach it to any bone and keep building."
-              />
-              <FeatureCard
-                emoji="🦴"
-                title="Full skeleton compatibility"
-                description="Works with any Mixamo-compatible humanoid rig. Bones are intelligently mapped so bits align and deform correctly whether your skeleton is short, tall, or stylized."
-              />
-              <FeatureCard
-                emoji="🎨"
-                title="Per-material editor"
-                description="Adjust color, metalness, roughness, and transparency for every material on every bit. Changes are non-destructive and baked into the final export — no post-processing required."
-              />
+              <div className="bg-slate-50 rounded-2xl border border-slate-200 p-8">
+                <h3 className="font-black text-slate-900 text-lg mb-5">For avatar creators</h3>
+                <ul className="space-y-4">
+                  <AudienceBullet text="Export GLBs that work in VRChat, Unity, and Unreal out of the box" />
+                  <AudienceBullet text="Mixamo-compatible skeleton — drop it into any project" />
+                  <AudienceBullet text="Materials baked into the export — no post-processing needed" />
+                </ul>
+              </div>
+              <div className="bg-slate-50 rounded-2xl border border-slate-200 p-8">
+                <h3 className="font-black text-slate-900 text-lg mb-5">For artists &amp; devs</h3>
+                <ul className="space-y-4">
+                  <AudienceBullet text="Full transform controls: move, rotate, scale per-bit with precision handles" />
+                  <AudienceBullet text="Per-material PBR editor — color, metalness, roughness, transparency" />
+                  <AudienceBullet text="Non-destructive workflow — nothing is permanent until you export" />
+                </ul>
+              </div>
             </div>
           </div>
         </section>
@@ -250,21 +246,16 @@ function ConceptCard({
   )
 }
 
-function FeatureCard({
-  emoji,
-  title,
-  description,
-}: {
-  emoji: string
-  title: string
-  description: string
-}) {
+interface AudienceBulletProps {
+  text: string
+}
+
+function AudienceBullet({ text }: AudienceBulletProps) {
   return (
-    <div className="bg-slate-50 rounded-2xl border border-slate-200 p-7 flex flex-col gap-3 hover:border-blue-200 hover:bg-blue-50/30 transition-colors">
-      <span className="text-3xl">{emoji}</span>
-      <h3 className="font-black text-slate-900 text-base">{title}</h3>
-      <p className="text-slate-500 text-sm leading-relaxed">{description}</p>
-    </div>
+    <li className="flex gap-3 text-sm text-slate-600 leading-relaxed">
+      <span className="text-blue-500 font-bold mt-0.5 shrink-0">→</span>
+      {text}
+    </li>
   )
 }
 
