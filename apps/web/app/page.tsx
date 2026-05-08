@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import Image from 'next/image'
 import BetaSignupForm from '@/app/beta/_components/BetaSignupForm'
 import HomeAuthButton from '@/app/_components/HomeAuthButton'
 
@@ -69,9 +70,11 @@ export default function HomePage() {
         <section className="px-4 pb-16 max-w-5xl mx-auto w-full">
           <div className="relative bg-slate-900 rounded-2xl overflow-hidden shadow-2xl">
             {/* Replace /editor-screenshot.png with an actual editor screenshot */}
-            <img
+            <Image
               src="/editor-screenshot.png"
               alt="Atomic Rig editor showing a 3D avatar with transform controls"
+              width={1280}
+              height={800}
               className="w-full h-auto opacity-90"
             />
             <AnnotationBadge label="Transform controls" className="top-[22%] left-[12%]" />
@@ -283,7 +286,12 @@ function MarketplacePerk({
   )
 }
 
-function AnnotationBadge({ label, className }: { label: string; className: string }) {
+interface AnnotationBadgeProps {
+  label: string
+  className: string
+}
+
+function AnnotationBadge({ label, className }: AnnotationBadgeProps) {
   return (
     <div className={`absolute ${className} bg-white text-slate-800 text-xs font-bold px-2.5 py-1 rounded-full shadow-lg pointer-events-none`}>
       {label}
