@@ -78,7 +78,7 @@ export default function HomePage() {
             <AnnotationBadge label="Live preview" className="top-[20%] left-[40%]" />
             <AnnotationBadge label="Bit library" className="top-[4%] right-[5%]" />
             <AnnotationBadge label="Bone handles" className="top-[55%] left-[52%]" />
-            <AnnotationBadge label="Take the tours!" className="top-[14%] left-[4%]" />
+            <AnnotationBadge label="Take the tours!" className="top-[21%] left-[0%]" />
           </div>
           <p className="text-center text-slate-400 text-sm mt-4">
             What you see is what exports.
