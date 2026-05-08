@@ -37,31 +37,32 @@ export default function HomePage() {
 
         {/* ── Hero ─────────────────────────────────────────────────── */}
         <section className="flex flex-col items-center text-center px-4 pt-20 pb-16 sm:pt-28 sm:pb-20">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold uppercase tracking-widest mb-8">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-            Limited Beta — Now Accepting Testers
-          </div>
-
           <h1 className="text-5xl sm:text-7xl font-black text-slate-900 leading-[1.05] tracking-tight max-w-4xl mb-6">
             Build any avatar.<br />
             <span className="text-blue-600">Bit by bit.</span>
           </h1>
 
           <p className="text-slate-500 text-lg sm:text-xl max-w-2xl leading-relaxed mb-10">
-            Atomic Rig is a browser-based modular 3D avatar builder. Snap bits onto a live skeleton,
-            generate new parts with AI, buy and sell on a creator marketplace, and export a
-            finished 3D file — no downloads, no installs.
+            Snap 3D parts onto a live skeleton, tune materials, and export a
+            production-ready GLB — all in your browser. Free to use.
           </p>
 
-          <a
-            href="#signup"
-            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-base px-8 py-4 rounded-2xl transition-all shadow-lg shadow-blue-200 blue-glow-btn"
+          <Link
+            href="/editor"
+            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-base px-8 py-4 rounded-2xl transition-all shadow-lg shadow-blue-200"
           >
-            Request Early Access
+            Start Building — Free
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
             </svg>
-          </a>
+          </Link>
+
+          <Link
+            href="/marketplace"
+            className="mt-4 text-sm text-slate-500 hover:text-blue-600 transition-colors"
+          >
+            Browse the Marketplace →
+          </Link>
         </section>
 
         {/* ── Core Concepts ────────────────────────────────────────── */}
