@@ -70,15 +70,15 @@ export default function HomePage() {
           <div className="relative bg-slate-900 rounded-2xl overflow-hidden shadow-2xl">
             <Image
               src="/editor-screenshot.png"
-              alt="3D avatar builder showing a humanoid rig with material nodes and bone hierarchy"
-              width={2570}
-              height={1754}
+              alt="Atomic Rig editor — 3D avatar viewport with bit library and transform controls"
+              width={2992}
+              height={1614}
               className="w-full h-auto opacity-90"
             />
-            <AnnotationBadge label="Live preview" className="top-[18%] left-[22%]" />
-            <AnnotationBadge label="Bone hierarchy" className="top-[8%] right-[4%]" />
-            <AnnotationBadge label="Material editor" className="bottom-[22%] left-[35%]" />
-            <AnnotationBadge label="Transform controls" className="top-[38%] right-[4%]" />
+            <AnnotationBadge label="Live preview" className="top-[20%] left-[40%]" />
+            <AnnotationBadge label="Bit library" className="top-[10%] right-[5%]" />
+            <AnnotationBadge label="Bone handles" className="top-[55%] left-[52%]" />
+            <AnnotationBadge label="Transform controls" className="top-[14%] left-[4%]" />
           </div>
           <p className="text-center text-slate-400 text-sm mt-4">
             What you see is what exports.
