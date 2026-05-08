@@ -65,6 +65,25 @@ export default function HomePage() {
           </Link>
         </section>
 
+        {/* ── Editor Screenshot ───────────────────────────────────── */}
+        <section className="px-4 pb-16 max-w-5xl mx-auto w-full">
+          <div className="relative bg-slate-900 rounded-2xl overflow-hidden shadow-2xl">
+            {/* Replace /editor-screenshot.png with an actual editor screenshot */}
+            <img
+              src="/editor-screenshot.png"
+              alt="Atomic Rig editor showing a 3D avatar with transform controls"
+              className="w-full h-auto opacity-90"
+            />
+            <AnnotationBadge label="Transform controls" className="top-[22%] left-[12%]" />
+            <AnnotationBadge label="Bit library" className="top-[10%] right-[18%]" />
+            <AnnotationBadge label="Material editor" className="bottom-[28%] right-[12%]" />
+            <AnnotationBadge label="Live preview" className="top-[48%] left-[38%]" />
+          </div>
+          <p className="text-center text-slate-400 text-sm mt-4">
+            What you see is what exports.
+          </p>
+        </section>
+
         {/* ── Core Concepts ────────────────────────────────────────── */}
         <section className="px-4 pb-20 max-w-5xl mx-auto w-full">
           <div className="text-center mb-10">
@@ -260,6 +279,14 @@ function MarketplacePerk({
       <span className="text-2xl mb-1">{emoji}</span>
       <span className="text-slate-800 font-bold text-sm">{heading}</span>
       <span className="text-slate-500 text-sm leading-relaxed">{detail}</span>
+    </div>
+  )
+}
+
+function AnnotationBadge({ label, className }: { label: string; className: string }) {
+  return (
+    <div className={`absolute ${className} bg-white text-slate-800 text-xs font-bold px-2.5 py-1 rounded-full shadow-lg pointer-events-none`}>
+      {label}
     </div>
   )
 }
