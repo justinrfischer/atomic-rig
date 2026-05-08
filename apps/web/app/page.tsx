@@ -76,9 +76,9 @@ export default function HomePage() {
               className="w-full h-auto opacity-90"
             />
             <AnnotationBadge label="Live preview" className="top-[20%] left-[40%]" />
-            <AnnotationBadge label="Bit library" className="top-[10%] right-[5%]" />
+            <AnnotationBadge label="Bit library" className="top-[4%] right-[5%]" />
             <AnnotationBadge label="Bone handles" className="top-[55%] left-[52%]" />
-            <AnnotationBadge label="Transform controls" className="top-[14%] left-[4%]" />
+            <AnnotationBadge label="Take the tours!" className="top-[14%] left-[4%]" />
           </div>
           <p className="text-center text-slate-400 text-sm mt-4">
             What you see is what exports.
@@ -287,7 +287,7 @@ interface AnnotationBadgeProps {
 
 function AnnotationBadge({ label, className }: AnnotationBadgeProps) {
   return (
-    <div aria-hidden="true" className={`absolute ${className} bg-white text-slate-800 text-xs font-bold px-2.5 py-1 rounded-full shadow-lg pointer-events-none`}>
+    <div aria-hidden="true" className={`absolute ${className} bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg shadow-blue-900/40 ring-2 ring-white/20 pointer-events-none`}>
       {label}
     </div>
   )
