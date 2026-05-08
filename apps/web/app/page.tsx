@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import BetaSignupForm from '@/app/beta/_components/BetaSignupForm'
 import HomeAuthButton from '@/app/_components/HomeAuthButton'
 
@@ -16,18 +17,18 @@ export default function HomePage() {
       <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-sm border-b border-slate-200/60 flex items-center justify-between px-6 h-14">
         <span className="text-slate-800 font-bold text-base">Atomic Rig</span>
         <div className="flex items-center gap-4">
-          <a
+          <Link
             href="/marketplace"
             className="text-sm font-medium text-slate-600 hover:text-blue-600 transition-colors hidden sm:block"
           >
             Marketplace
-          </a>
-          <a
+          </Link>
+          <Link
             href="/editor"
             className="text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg transition-colors"
           >
             Open Editor
-          </a>
+          </Link>
           <HomeAuthButton />
         </div>
       </header>
