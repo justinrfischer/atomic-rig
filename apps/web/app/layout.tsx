@@ -12,7 +12,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: "Atomic Rig - Avatar Editor",
-  description: "Create and customize 3D robot avatars",
+  description: 'Atomic Rig is a browser-based modular 3D avatar builder. Build, customize, and export 3D avatars — free, in your browser.',
 };
 
 export default function RootLayout({

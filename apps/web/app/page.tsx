@@ -16,7 +16,7 @@ export default function HomePage() {
       {/* ── Nav ──────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-sm border-b border-slate-200/60 flex items-center justify-between px-6 h-14">
         <span className="text-slate-800 font-bold text-base">Atomic Rig</span>
-        <div className="flex items-center gap-4">
+        <nav aria-label="Main navigation" className="flex items-center gap-4">
           <Link
             href="/marketplace"
             className="text-sm font-medium text-slate-600 hover:text-blue-600 transition-colors hidden sm:block"
@@ -30,7 +30,7 @@ export default function HomePage() {
             Open Editor
           </Link>
           <HomeAuthButton />
-        </div>
+        </nav>
       </header>
 
       <main className="flex-1 flex flex-col">
@@ -67,7 +67,7 @@ export default function HomePage() {
 
         {/* ── Editor Screenshot ───────────────────────────────────── */}
         <section className="px-4 pb-16 max-w-5xl mx-auto w-full">
-          <div className="relative bg-slate-900 rounded-2xl overflow-hidden shadow-2xl">
+          <div className="relative bg-slate-900 rounded-2xl overflow-hidden shadow-2xl min-h-[400px]">
             {/* Replace /editor-screenshot.png with an actual editor screenshot */}
             <Image
               src="/editor-screenshot.png"
@@ -213,7 +213,7 @@ export default function HomePage() {
       </main>
 
       <footer className="py-8 text-center text-sm text-slate-400 border-t border-slate-100 bg-white">
-        © {new Date().getFullYear()} Atomic Rig. All rights reserved.
+        © 2026 Atomic Rig. All rights reserved.
       </footer>
     </div>
   )
@@ -288,7 +288,7 @@ interface AnnotationBadgeProps {
 
 function AnnotationBadge({ label, className }: AnnotationBadgeProps) {
   return (
-    <div className={`absolute ${className} bg-white text-slate-800 text-xs font-bold px-2.5 py-1 rounded-full shadow-lg pointer-events-none`}>
+    <div aria-hidden="true" className={`absolute ${className} bg-white text-slate-800 text-xs font-bold px-2.5 py-1 rounded-full shadow-lg pointer-events-none`}>
       {label}
     </div>
   )
