@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'
-import BetaSignupForm from '@/app/beta/_components/BetaSignupForm'
 import HomeAuthButton from '@/app/_components/HomeAuthButton'
 
 export const metadata: Metadata = {
@@ -181,28 +180,33 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ── Signup ───────────────────────────────────────────────── */}
-        <section
-          id="signup"
-          className="bg-white border-t border-slate-100 px-4 py-20"
-        >
-          <div className="max-w-xl mx-auto">
-            <div className="text-center mb-10">
-              <p className="text-3xl mb-4">🎉</p>
-              <h2 className="text-3xl sm:text-4xl font-black text-slate-900 mb-3">
-                Get early access
-              </h2>
-              <p className="text-slate-500 text-lg max-w-md mx-auto">
-                We&apos;re onboarding a small group of testers. Leave your details and
-                we&apos;ll reach out when your spot is ready.
-              </p>
-            </div>
-
-            <BetaSignupForm />
-
-            <p className="text-center text-slate-400 text-xs mt-6">
-              No spam. No sharing your data. Just beta updates.
+        {/* ── Open CTA ─────────────────────────────────────────────── */}
+        <section className="bg-white border-t border-slate-100 px-4 py-20">
+          <div className="max-w-xl mx-auto text-center">
+            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 mb-4">
+              Ready to build?
+            </h2>
+            <p className="text-slate-500 text-lg max-w-md mx-auto mb-10">
+              The editor is free and open — no account needed to start. Sign in
+              to save your work and publish to the marketplace.
             </p>
+            <Link
+              href="/editor"
+              className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-base px-8 py-4 rounded-2xl transition-all shadow-lg shadow-blue-200"
+            >
+              Open Editor
+              <svg className="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+              </svg>
+            </Link>
+            <div className="mt-6">
+              <Link
+                href="/sign-in"
+                className="text-slate-400 text-sm hover:text-blue-600 transition-colors"
+              >
+                Sign in to save your work →
+              </Link>
+            </div>
           </div>
         </section>
 
