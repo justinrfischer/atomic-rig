@@ -130,12 +130,7 @@ export default function CreatorOnboardPage() {
                 className="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
               />
               <span className="text-sm text-slate-600 leading-relaxed">
-                I agree to the{' '}
-                <Link href="/docs/creator-terms" target="_blank" className="text-blue-600 hover:underline">
-                  Creator Terms of Service
-                </Link>
-                . I understand Atomic Rig takes a 30% platform fee and I am responsible for the
-                content I upload.
+                I agree to the Creator Terms of Service. I understand Atomic Rig takes a 30% platform fee and I am responsible for the content I upload.
               </span>
             </label>
 

@@ -95,7 +95,7 @@ function UpgradeContent() {
         {/* Success banner */}
         {subscribedPlan && (
           <div className="mb-8 w-full max-w-2xl bg-green-50 border border-green-200 rounded-2xl px-6 py-4 text-green-800 text-center">
-            <p className="font-semibold text-lg">You&apos;re subscribed to {subscribedPlan === 'dev' ? 'Dev' : subscribedPlan === 'studio' ? 'Studio' : 'Pro'}!</p>
+            <p className="font-semibold text-lg">You&apos;re subscribed to {subscribedPlan === 'dev' ? 'Dev' : 'Pro'}!</p>
             <p className="text-sm mt-1 text-green-700">Your plan is now active. Refresh the editor to see your new tier badge.</p>
           </div>
         )}

@@ -277,7 +277,7 @@ export default async function ListingDetailPage({
               />
 
               <Link
-                href={`/?previewListing=${listing.id}`}
+                href={`/editor?previewListing=${listing.id}`}
                 className="block w-full text-center bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2.5 rounded-xl transition-colors text-sm"
               >
                 Try in Editor (preview)

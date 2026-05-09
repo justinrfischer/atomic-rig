@@ -2,35 +2,102 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import type { CreatorProfile, BrowseResult } from '@/lib/types/marketplace'
+import type { CreatorProfile, MarketplaceListingCard as ListingCard } from '@/lib/types/marketplace'
+import { getSupabaseAdminAny as getSupabaseAdmin } from '@/lib/supabase'
 import MarketplaceListingCard from '@/components/marketplace/MarketplaceListingCard'
 
 async function fetchCreatorProfile(userId: string): Promise<CreatorProfile | null> {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
   try {
-    const res = await fetch(`${appUrl}/api/marketplace/creator/${userId}/profile`, {
-      next: { revalidate: 60 },
-    })
-    if (!res.ok) return null
-    const data = await res.json()
-    return data.profile ?? null
-  } catch {
+    const supabase = getSupabaseAdmin()
+    const { data, error } = await supabase
+      .from('creator_accounts')
+      .select(
+        `user_id, display_name, bio, avatar_url,
+         is_verified, creator_tier, terms_accepted, payout_enabled,
+         stripe_account_id, stripe_onboarding_complete, stripe_charges_enabled, stripe_payouts_enabled,
+         total_sales, total_revenue, pending_payout, lifetime_payout,
+         commission_rate, created_at, updated_at`
+      )
+      .eq('user_id', userId)
+      .maybeSingle()
+
+    if (error) {
+      console.error('[creator-storefront] profile fetch error:', error)
+      return null
+    }
+    if (!data) return null
+
+    return {
+      userId: data.user_id,
+      displayName: data.display_name,
+      bio: data.bio ?? undefined,
+      avatarUrl: data.avatar_url ?? undefined,
+      isVerified: data.is_verified,
+      creatorTier: data.creator_tier,
+      termsAccepted: data.terms_accepted,
+      payoutEnabled: data.payout_enabled,
+      stripeAccountId: data.stripe_account_id ?? undefined,
+      stripeOnboardingComplete: data.stripe_onboarding_complete,
+      stripeChargesEnabled: data.stripe_charges_enabled,
+      stripePayoutsEnabled: data.stripe_payouts_enabled,
+      totalSales: data.total_sales,
+      totalRevenue: Number(data.total_revenue),
+      pendingPayout: Number(data.pending_payout),
+      lifetimePayout: Number(data.lifetime_payout),
+      commissionRate: Number(data.commission_rate),
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+    }
+  } catch (err) {
+    console.error('[creator-storefront] unexpected profile error:', err)
     return null
   }
 }
 
-async function fetchCreatorListings(creatorId: string): Promise<BrowseResult> {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+async function fetchCreatorListings(creatorId: string): Promise<{ listings: ListingCard[]; total: number }> {
   try {
-    const res = await fetch(
-      `${appUrl}/api/marketplace/browse?creatorId=${encodeURIComponent(creatorId)}&limit=24`,
-      { next: { revalidate: 60 } }
-    )
-    if (!res.ok) return { listings: [], total: 0, page: 1, limit: 24, hasMore: false }
-    const data = await res.json()
-    return data.result ?? { listings: [], total: 0, page: 1, limit: 24, hasMore: false }
-  } catch {
-    return { listings: [], total: 0, page: 1, limit: 24, hasMore: false }
+    const supabase = getSupabaseAdmin()
+    const { data, count, error } = await supabase
+      .from('marketplace_items')
+      .select(
+        `id, item_type, creator_id, title, price_usd,
+         preview_images, tags, source, commercial_use,
+         compatible_platforms, platform_stats,
+         purchase_count, average_rating, review_count, created_at`,
+        { count: 'exact' }
+      )
+      .eq('creator_id', creatorId)
+      .eq('status', 'active')
+      .order('created_at', { ascending: false })
+      .limit(24)
+
+    if (error) {
+      console.error('[creator-storefront] listings fetch error:', error)
+      return { listings: [], total: 0 }
+    }
+
+    const listings: ListingCard[] = (data ?? []).map((row: any) => ({
+      id: row.id,
+      itemType: row.item_type,
+      creatorId: creatorId,
+      title: row.title,
+      priceUsd: Number(row.price_usd),
+      previewImages: row.preview_images ?? [],
+      tags: row.tags ?? [],
+      source: row.source ?? 'hand-crafted',
+      commercialUse: row.commercial_use ?? true,
+      compatiblePlatforms: row.compatible_platforms ?? [],
+      platformStats: row.platform_stats ?? undefined,
+      purchaseCount: row.purchase_count ?? 0,
+      averageRating: row.average_rating != null ? Number(row.average_rating) : undefined,
+      reviewCount: row.review_count ?? 0,
+      createdAt: row.created_at,
+    }))
+
+    return { listings, total: count ?? listings.length }
+  } catch (err) {
+    console.error('[creator-storefront] unexpected listings error:', err)
+    return { listings: [], total: 0 }
   }
 }
 
@@ -61,7 +128,7 @@ export default async function CreatorStorefrontPage({
 
   if (!profile) notFound()
 
-  const { listings } = listingsResult
+  const { listings, total: listingsTotal } = listingsResult
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
@@ -113,7 +180,7 @@ export default async function CreatorStorefrontPage({
               <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">{profile.bio}</p>
             )}
             <div className="flex gap-5 mt-3 text-xs text-slate-400">
-              <span><span className="font-semibold text-slate-700">{listingsResult.total}</span> listings</span>
+              <span><span className="font-semibold text-slate-700">{listingsTotal}</span> listings</span>
               <span><span className="font-semibold text-slate-700">{profile.totalSales}</span> sales</span>
             </div>
           </div>
@@ -122,7 +189,7 @@ export default async function CreatorStorefrontPage({
         {/* Listings grid */}
         <div>
           <h2 className="text-sm font-semibold text-slate-600 uppercase tracking-wider mb-4">
-            Listings ({listingsResult.total})
+            Listings ({listingsTotal})
           </h2>
           {listings.length === 0 ? (
             <div className="text-center py-16 text-slate-400">

@@ -37,6 +37,7 @@ export async function GET(request: NextRequest) {
 
     const itemType = searchParams.get('itemType') ?? undefined
     const platform = searchParams.get('platform') ?? undefined
+    const creatorId = searchParams.get('creatorId') ?? undefined
     const minPrice = searchParams.get('minPrice') ? Number(searchParams.get('minPrice')) : undefined
     const maxPrice = searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : undefined
     const rawTags = searchParams.get('tags')
@@ -65,6 +66,10 @@ export async function GET(request: NextRequest) {
       .eq('status', 'active')
 
     // --- Filters ---
+    if (creatorId) {
+      query = query.eq('creator_id', creatorId)
+    }
+
     if (itemType && ['bit', 'collection', 'avatar'].includes(itemType)) {
       query = query.eq('item_type', itemType)
     }

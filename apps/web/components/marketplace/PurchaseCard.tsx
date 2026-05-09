@@ -4,7 +4,7 @@
  * PurchaseCard
  *
  * Client component for a single purchase row on the My Purchases page.
- * Handles the "Write a Review" modal interaction.
+ * Handles the "Write a Review" modal interaction and download.
  */
 
 import { useState } from 'react'
@@ -22,6 +22,36 @@ export default function PurchaseCard({ purchase }: PurchaseCardProps) {
   const { listing } = purchase
   const [showReviewModal, setShowReviewModal] = useState(false)
   const [reviewSubmitted, setReviewSubmitted] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
+
+  async function handleDownload() {
+    setDownloading(true)
+    setDownloadError(null)
+    try {
+      const res = await fetch(`/api/marketplace/listings/${purchase.itemId}/download`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ format: 'glb' }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setDownloadError(data.message ?? data.error ?? 'Download failed')
+        return
+      }
+      // Trigger browser download via a temporary anchor
+      const a = document.createElement('a')
+      a.href = data.downloadUrl
+      a.download = data.filename ?? 'model.glb'
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+    } catch {
+      setDownloadError('Network error — please try again.')
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   const thumbnail = listing?.previewImages[0]
   const purchasedDate = new Date(purchase.purchasedAt).toLocaleDateString('en-US', {
@@ -86,14 +116,20 @@ export default function PurchaseCard({ purchase }: PurchaseCardProps) {
             >
               View
             </Link>
-            <Link
-              href={`/api/marketplace/listings/${purchase.itemId}/download`}
-              className="text-sm bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg transition-colors font-medium"
+            <button
+              onClick={handleDownload}
+              disabled={downloading}
+              className="text-sm bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white px-3 py-1.5 rounded-lg transition-colors font-medium"
             >
-              Download
-            </Link>
+              {downloading ? '…' : 'Download'}
+            </button>
           </div>
         </div>
+
+        {/* Download error */}
+        {downloadError && (
+          <p className="mt-2 text-xs text-red-600">{downloadError}</p>
+        )}
 
         {/* Write review row */}
         <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">

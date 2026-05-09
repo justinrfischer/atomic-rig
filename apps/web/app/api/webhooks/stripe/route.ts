@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
 
         // ── Marketplace purchase ─────────────────────────────────────────────
         if (session.metadata?.type === 'marketplace_purchase') {
-          const { listingId, buyerId, creatorId, priceUsd, platformFee, creatorPayout } =
+          const { listingId, buyerId, creatorId, priceUsd, platformFee, creatorPayout, subscriptionTier } =
             session.metadata
 
           if (!listingId || !buyerId || !creatorId) {
@@ -120,6 +120,7 @@ export async function POST(request: NextRequest) {
               creator_payout: parseFloat(creatorPayout),
               stripe_payment_intent_id: paymentIntentId,
               payment_status: 'completed',
+              subscription_tier_at_purchase: subscriptionTier ?? 'free',
               purchased_at: new Date().toISOString(),
             } as any)
 

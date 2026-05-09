@@ -16,6 +16,7 @@ import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import Stripe from 'stripe'
 import { getSupabaseAdminAny as getSupabaseAdmin } from '@/lib/supabase'
+import { getSessionTier } from '@/lib/auth'
 
 function getStripe() {
   if (!process.env.STRIPE_SECRET_KEY) throw new Error('STRIPE_SECRET_KEY not set')
@@ -27,7 +28,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { userId } = await auth()
+    const { userId, sessionClaims } = await auth()
     if (!userId) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
     }
@@ -69,7 +70,10 @@ export async function POST(
       return NextResponse.json({ error: 'You already own this item' }, { status: 409 })
     }
 
-    // 3. Calculate amounts (commission is stored as percentage, e.g. 30.00 = 30%)
+    // 3. Capture buyer's current subscription tier for license record
+    const buyerTier = getSessionTier((sessionClaims as Record<string, unknown>) ?? {})
+
+    // Calculate amounts (commission is stored as percentage, e.g. 30.00 = 30%)
     const priceUsd = Number(listing.price_usd)
     const commissionRate = Number(listing.platform_commission_rate ?? 30) / 100
     const platformFee = +(priceUsd * commissionRate).toFixed(2)
@@ -105,6 +109,7 @@ export async function POST(
         priceUsd: String(priceUsd),
         platformFee: String(platformFee),
         creatorPayout: String(creatorPayout),
+        subscriptionTier: buyerTier,
       },
       success_url: `${appUrl}/marketplace/${listingId}?purchased=1`,
       cancel_url: `${appUrl}/marketplace/${listingId}?cancelled=1`,
