@@ -28,6 +28,12 @@ export default function CreatorDashboardClient({
   const totalRevenue = profile.totalRevenue
   const pendingPayout = profile.pendingPayout
 
+  async function handleDelist(listingId: string) {
+    const res = await fetch(`/api/marketplace/listings/${listingId}`, { method: 'DELETE' })
+    if (!res.ok) return
+    setAllListings(prev => prev.map(l => l.id === listingId ? { ...l, status: 'delisted' as const } : l))
+  }
+
   function handlePublished(listingId: string) {
     // Optimistically add a placeholder; page will rehydrate on next visit
     setAllListings(prev => [
@@ -154,7 +160,7 @@ export default function CreatorDashboardClient({
           ) : (
             <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
               {allListings.map(listing => (
-                <ListingRow key={listing.id} listing={listing} />
+                <ListingRow key={listing.id} listing={listing} onDelist={handleDelist} />
               ))}
             </div>
           )}
@@ -174,53 +180,138 @@ export default function CreatorDashboardClient({
   )
 }
 
-function ListingRow({ listing }: { listing: MarketplaceListing }) {
+function ListingRow({
+  listing,
+  onDelist,
+}: {
+  listing: MarketplaceListing
+  onDelist: (id: string) => Promise<void>
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const [delisting, setDelisting] = useState(false)
+  const [delistError, setDelistError] = useState<string | null>(null)
+  const [showWarnings, setShowWarnings] = useState(false)
+
+  const canDelist = listing.status !== 'delisted'
+  const hasWarnings = (listing.integrityWarnings?.length ?? 0) > 0
+
+  async function confirmDelist() {
+    setDelisting(true)
+    setDelistError(null)
+    try {
+      await onDelist(listing.id)
+    } catch {
+      setDelistError('Failed to delist. Please try again.')
+      setDelisting(false)
+      setConfirming(false)
+    }
+  }
+
   return (
-    <div className="flex items-center gap-4 px-4 py-3">
-      {/* Thumbnail placeholder */}
-      <div className="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 shrink-0 overflow-hidden">
-        {listing.previewImages[0] ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={listing.previewImages[0]} alt="" className="w-full h-full object-cover" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-slate-300">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
+    <div>
+      <div className="flex items-center gap-4 px-4 py-3">
+        {/* Thumbnail */}
+        <div className="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 shrink-0 overflow-hidden">
+          {listing.previewImages[0] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={listing.previewImages[0]} alt="" className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-slate-300">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+          )}
+        </div>
+
+        {/* Info */}
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-slate-800 truncate text-sm">{listing.title}</p>
+          <div className="flex items-center gap-3 mt-0.5 text-xs text-slate-400">
+            <span>${listing.priceUsd.toFixed(2)}</span>
+            <span>{listing.purchaseCount} sold</span>
+            <span>{listing.viewCount} views</span>
           </div>
+        </div>
+
+        {/* Status badge */}
+        <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${STATUS_STYLES[listing.status]}`}>
+          {listing.status.charAt(0).toUpperCase() + listing.status.slice(1)}
+        </span>
+
+        {/* Integrity warning badge */}
+        {hasWarnings && (
+          <button
+            onClick={() => setShowWarnings(v => !v)}
+            className="flex items-center gap-1 text-xs font-medium text-amber-600 bg-amber-50 border border-amber-200 px-2 py-1 rounded-full hover:bg-amber-100 transition-colors shrink-0"
+            title="View integrity warnings"
+          >
+            ⚠ {listing.integrityWarnings!.length} warning{listing.integrityWarnings!.length > 1 ? 's' : ''}
+          </button>
+        )}
+
+        {/* Rejected reason */}
+        {listing.status === 'rejected' && listing.rejectionReason && (
+          <span className="text-xs text-red-500 max-w-[140px] truncate" title={listing.rejectionReason}>
+            {listing.rejectionReason}
+          </span>
+        )}
+
+        {/* View link */}
+        {listing.status === 'active' && (
+          <Link
+            href={`/marketplace/${listing.id}`}
+            className="text-xs text-slate-500 hover:text-blue-600 border border-slate-200 hover:border-blue-300 px-2.5 py-1 rounded-lg transition-colors shrink-0"
+          >
+            View
+          </Link>
+        )}
+
+        {/* Delist button */}
+        {canDelist && !confirming && (
+          <button
+            onClick={() => setConfirming(true)}
+            className="text-xs text-slate-500 hover:text-red-600 border border-slate-200 hover:border-red-300 px-2.5 py-1 rounded-lg transition-colors shrink-0"
+          >
+            Delist
+          </button>
         )}
       </div>
 
-      {/* Info */}
-      <div className="flex-1 min-w-0">
-        <p className="font-medium text-slate-800 truncate text-sm">{listing.title}</p>
-        <div className="flex items-center gap-3 mt-0.5 text-xs text-slate-400">
-          <span>${listing.priceUsd.toFixed(2)}</span>
-          <span>{listing.purchaseCount} sold</span>
-          <span>{listing.viewCount} views</span>
+      {/* Inline delist confirmation */}
+      {confirming && (
+        <div className="px-4 pb-3 flex items-center gap-3 bg-red-50 border-t border-red-100">
+          <p className="text-xs text-red-700 flex-1">
+            Delist this listing? Existing buyers keep access.
+          </p>
+          <button
+            onClick={confirmDelist}
+            disabled={delisting}
+            className="text-xs font-medium text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 px-3 py-1 rounded-lg transition-colors"
+          >
+            {delisting ? 'Delisting…' : 'Confirm'}
+          </button>
+          <button
+            onClick={() => { setConfirming(false); setDelistError(null) }}
+            disabled={delisting}
+            className="text-xs text-slate-500 hover:text-slate-700 border border-slate-200 px-3 py-1 rounded-lg transition-colors"
+          >
+            Cancel
+          </button>
+          {delistError && <p className="text-xs text-red-500">{delistError}</p>}
         </div>
-      </div>
-
-      {/* Status badge */}
-      <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${STATUS_STYLES[listing.status]}`}>
-        {listing.status.charAt(0).toUpperCase() + listing.status.slice(1)}
-      </span>
-
-      {/* Rejected reason tooltip */}
-      {listing.status === 'rejected' && listing.rejectionReason && (
-        <span className="text-xs text-red-500 max-w-[140px] truncate" title={listing.rejectionReason}>
-          {listing.rejectionReason}
-        </span>
       )}
 
-      {/* Actions */}
-      {listing.status === 'active' && (
-        <Link
-          href={`/marketplace/${listing.id}`}
-          className="text-xs text-slate-500 hover:text-blue-600 border border-slate-200 hover:border-blue-300 px-2.5 py-1 rounded-lg transition-colors shrink-0"
-        >
-          View
-        </Link>
+      {/* Integrity warnings panel */}
+      {showWarnings && hasWarnings && (
+        <div className="px-4 pb-3 bg-amber-50 border-t border-amber-100">
+          <p className="text-xs font-semibold text-amber-800 mb-1 mt-2">Integrity warnings</p>
+          <ul className="space-y-1">
+            {listing.integrityWarnings!.map((w, i) => (
+              <li key={i} className="text-xs text-amber-700">• {w}</li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )
