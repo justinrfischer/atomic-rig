@@ -30,7 +30,10 @@ export default function CreatorDashboardClient({
 
   async function handleDelist(listingId: string) {
     const res = await fetch(`/api/marketplace/listings/${listingId}`, { method: 'DELETE' })
-    if (!res.ok) return
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}))
+      throw new Error((body as any).error ?? `HTTP ${res.status}`)
+    }
     setAllListings(prev => prev.map(l => l.id === listingId ? { ...l, status: 'delisted' as const } : l))
   }
 
@@ -200,8 +203,10 @@ function ListingRow({
     setDelistError(null)
     try {
       await onDelist(listing.id)
-    } catch {
-      setDelistError('Failed to delist. Please try again.')
+      setConfirming(false)
+      setDelisting(false)
+    } catch (err) {
+      setDelistError(err instanceof Error ? err.message : 'Failed to delist. Please try again.')
       setDelisting(false)
       setConfirming(false)
     }
