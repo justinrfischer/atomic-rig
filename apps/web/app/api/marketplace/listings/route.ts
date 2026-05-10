@@ -10,6 +10,7 @@ import { auth } from '@clerk/nextjs/server'
 import { clerkClient } from '@clerk/nextjs/server'
 import { getSupabaseAdminAny as getSupabaseAdmin } from '@/lib/supabase'
 import { sanitisePlatformStats, isListingPublishable } from '@/lib/marketplaceValidator'
+import { computeIntegrityWarnings } from '@/lib/marketplaceIntegrity'
 import type { CreateListingRequest, MarketplaceListing } from '@/lib/types/marketplace'
 import { sendEmail } from '@/lib/emailClient'
 import { listingSubmittedEmail, listingApprovedEmail } from '@/lib/emailTemplates'
@@ -47,7 +48,15 @@ export async function GET() {
     }
 
     const listings = (data ?? []).map(rowToListing)
-    return NextResponse.json({ listings })
+
+    // Attach integrity warnings — batch DB queries, ~5 total regardless of listing count
+    const integrityMap = await computeIntegrityWarnings(listings, supabase)
+    const listingsWithWarnings = listings.map((l: MarketplaceListing) => ({
+      ...l,
+      ...(integrityMap.has(l.id) ? { integrityWarnings: integrityMap.get(l.id) } : {}),
+    }))
+
+    return NextResponse.json({ listings: listingsWithWarnings })
   } catch (error) {
     console.error('[marketplace/listings GET] Error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
