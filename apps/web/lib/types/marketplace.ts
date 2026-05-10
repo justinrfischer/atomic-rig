@@ -104,6 +104,9 @@ export interface MarketplaceListing {
   createdAt: string
   updatedAt: string
   approvedAt?: string
+
+  // Computed server-side — never stored in DB
+  integrityWarnings?: string[]
 }
 
 /** Lightweight card version used in browse grids */
