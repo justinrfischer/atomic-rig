@@ -30,7 +30,6 @@ function makeSupabase(responses: Record<string, { data: unknown[] | null; error:
     from: vi.fn((table: string) => ({
       select: vi.fn(() => ({
         in: vi.fn(() => Promise.resolve(responses[table] ?? { data: [], error: null })),
-        filter: vi.fn(() => Promise.resolve(responses[`${table}_filter`] ?? { data: [], error: null })),
         or: vi.fn(() => Promise.resolve(responses[`${table}_or`] ?? { data: [], error: null })),
       })),
     })),
@@ -134,7 +133,7 @@ describe('avatar listings', () => {
             if (table === 'bits') return Promise.resolve({ data: [{ id: 'bit_a' }], error: null })
             return Promise.resolve({ data: [], error: null })
           }),
-          filter: vi.fn(() => Promise.resolve({ data: [collData], error: null })),
+          or: vi.fn(() => Promise.resolve({ data: [collData], error: null })),
         })),
       })),
     }
@@ -148,7 +147,7 @@ describe('avatar listings', () => {
       from: vi.fn(() => ({
         select: vi.fn(() => ({
           in: vi.fn(() => Promise.resolve({ data: [], error: null })),
-          filter: vi.fn(() => Promise.resolve({ data: [], error: null })),
+          or: vi.fn(() => Promise.resolve({ data: [], error: null })),
         })),
       })),
     }
@@ -169,7 +168,7 @@ describe('avatar listings', () => {
             if (table === 'avatars') return Promise.resolve({ data: [avatarData], error: null })
             return Promise.resolve({ data: [], error: null })
           }),
-          filter: vi.fn(() => Promise.resolve({ data: [], error: null })),
+          or: vi.fn(() => Promise.resolve({ data: [], error: null })),
         })),
       })),
     }
@@ -196,7 +195,7 @@ describe('avatar listings', () => {
             if (table === 'bits') return Promise.resolve({ data: [{ id: 'bit_a' }], error: null })
             return Promise.resolve({ data: [], error: null })
           }),
-          filter: vi.fn(() => Promise.resolve({ data: [collData], error: null })),
+          or: vi.fn(() => Promise.resolve({ data: [collData], error: null })),
         })),
       })),
     }

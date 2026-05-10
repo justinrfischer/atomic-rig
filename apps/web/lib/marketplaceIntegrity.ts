@@ -4,7 +4,7 @@ type SupabaseLike = {
   from: (table: string) => {
     select: (cols: string) => {
       in: (col: string, ids: string[]) => Promise<{ data: unknown[] | null; error: unknown }>
-      filter: (col: string, op: string, val: string) => Promise<{ data: unknown[] | null; error: unknown }>
+      or: (query: string) => Promise<{ data: unknown[] | null; error: unknown }>
     }
   }
 }
@@ -81,11 +81,10 @@ export async function computeIntegrityWarnings(
     // Query bit_collections by schema-level collectionId stored inside JSONB data
     const foundCollsBySchemaId = new Map<string, any>()
     if (uniqueSchemaCollIds.length > 0) {
-      const filterVal = `(${uniqueSchemaCollIds.join(',')})`
       const { data: collRows } = await supabase
         .from('bit_collections')
         .select('id, data')
-        .filter('data->>collectionId', 'in', filterVal)
+        .or(uniqueSchemaCollIds.map(id => `data->>collectionId.eq.${id}`).join(','))
       for (const c of collRows ?? []) {
         const schemaId = (c as any).data?.collectionId
         if (schemaId) foundCollsBySchemaId.set(schemaId, c)
