@@ -49,8 +49,13 @@ export async function GET() {
 
     const listings = (data ?? []).map(rowToListing)
 
-    // Attach integrity warnings — batch DB queries, ~5 total regardless of listing count
-    const integrityMap = await computeIntegrityWarnings(listings, supabase)
+    // Attach integrity warnings (best-effort — failures are non-fatal)
+    let integrityMap = new Map<string, string[]>()
+    try {
+      integrityMap = await computeIntegrityWarnings(listings, supabase)
+    } catch (warnErr) {
+      console.error('[marketplace/listings GET] integrity warnings skipped:', warnErr)
+    }
     const listingsWithWarnings = listings.map((l: MarketplaceListing) => ({
       ...l,
       ...(integrityMap.has(l.id) ? { integrityWarnings: integrityMap.get(l.id) } : {}),
