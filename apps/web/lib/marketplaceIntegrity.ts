@@ -20,7 +20,8 @@ export async function computeIntegrityWarnings(
   const bitListings = listings.filter(l => l.itemType === 'bit' && l.bitId)
   if (bitListings.length > 0) {
     const ids = bitListings.map(l => l.bitId!)
-    const { data } = await supabase.from('bits').select('id').in('id', ids)
+    const { data, error: bitsError } = await supabase.from('bits').select('id').in('id', ids)
+    if (bitsError) throw new Error(`integrity check failed querying bits: ${(bitsError as any)?.message ?? bitsError}`)
     const found = new Set((data ?? []).map((r: any) => r.id))
     for (const l of bitListings) {
       if (!found.has(l.bitId!)) {
@@ -32,8 +33,10 @@ export async function computeIntegrityWarnings(
   // ---- Collection listings ----
   const collListings = listings.filter(l => l.itemType === 'collection' && l.bitIds?.[0])
   if (collListings.length > 0) {
+    // For collection listings, bitIds[0] is the bit_collections DB row ID (not the schema-level collectionId UUID)
     const collDbIds = collListings.map(l => l.bitIds![0])
-    const { data: collRows } = await supabase.from('bit_collections').select('id, data').in('id', collDbIds)
+    const { data: collRows, error: collError } = await supabase.from('bit_collections').select('id, data').in('id', collDbIds)
+    if (collError) throw new Error(`integrity check failed querying bit_collections: ${(collError as any)?.message ?? collError}`)
     const collMap = new Map((collRows ?? []).map((c: any) => [c.id, c]))
 
     const allBitIds: string[] = []
@@ -68,7 +71,8 @@ export async function computeIntegrityWarnings(
   const avatarListings = listings.filter(l => l.itemType === 'avatar' && l.avatarId)
   if (avatarListings.length > 0) {
     const avatarIds = avatarListings.map(l => l.avatarId!)
-    const { data: avatarRows } = await supabase.from('avatars').select('id, data').in('id', avatarIds)
+    const { data: avatarRows, error: avatarError } = await supabase.from('avatars').select('id, data').in('id', avatarIds)
+    if (avatarError) throw new Error(`integrity check failed querying avatars: ${(avatarError as any)?.message ?? avatarError}`)
     const avatarMap = new Map((avatarRows ?? []).map((a: any) => [a.id, a]))
 
     const allSchemaCollIds: string[] = []
@@ -81,10 +85,13 @@ export async function computeIntegrityWarnings(
     // Query bit_collections by schema-level collectionId stored inside JSONB data
     const foundCollsBySchemaId = new Map<string, any>()
     if (uniqueSchemaCollIds.length > 0) {
-      const { data: collRows } = await supabase
-        .from('bit_collections')
-        .select('id, data')
-        .or(uniqueSchemaCollIds.map(id => `data->>collectionId.eq.${id}`).join(','))
+      const safeIds = uniqueSchemaCollIds.filter(id => /^[\w-]+$/.test(id))
+      const { data: collRows } = safeIds.length > 0
+        ? await supabase
+            .from('bit_collections')
+            .select('id, data')
+            .or(safeIds.map(id => `data->>collectionId.eq.${id}`).join(','))
+        : { data: [] }
       for (const c of collRows ?? []) {
         const schemaId = (c as any).data?.collectionId
         if (schemaId) foundCollsBySchemaId.set(schemaId, c)
