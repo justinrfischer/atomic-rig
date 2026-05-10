@@ -31,9 +31,10 @@ export async function GET() {
     const { data, error } = await supabase
       .from('marketplace_items')
       .select(`
-        id, item_type, title, description, price_usd,
+        id, item_type, creator_id, title, description, price_usd,
         preview_images, tags, category, source, commercial_use,
         compatible_platforms, platform_stats,
+        bit_id, bit_ids, avatar_id,
         status, rejection_reason,
         view_count, purchase_count, total_revenue,
         average_rating, review_count,
