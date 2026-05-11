@@ -154,4 +154,61 @@ describe('setDefaultMaterial + readMaterialFromGlb round-trip', () => {
     expect(ch.clearcoat?.value).toBeCloseTo(0.8, 2)
     expect(ch.clearcoat?.roughness).toBeCloseTo(0.3, 2)
   })
+
+  it('round-trips transmission when set', async () => {
+    const base = await makeTestGlb()
+    const input: MaterialChannels = {
+      albedo: { color: [1, 1, 1] },
+      roughness: { value: 0.5 },
+      metalness: { value: 0.0 },
+      normal: { scale: 1.0 },
+      ao: { intensity: 1.0 },
+      emission: { color: [1, 1, 1], intensity: 0 },
+      transmission: { value: 0.9, ior: 1.45, thickness: 1.0 },
+      presetId: null,
+    }
+    const written = await setDefaultMaterial(base, input)
+    const ch = await readMaterialFromGlb(written)
+    expect(ch.transmission?.value).toBeCloseTo(0.9, 2)
+    expect(ch.transmission?.ior).toBeCloseTo(1.45, 2)
+    expect(ch.transmission?.thickness).toBeCloseTo(1.0, 2)
+  })
+
+  it('round-trips iridescence when set', async () => {
+    const base = await makeTestGlb()
+    const input: MaterialChannels = {
+      albedo: { color: [1, 1, 1] },
+      roughness: { value: 0.5 },
+      metalness: { value: 0.0 },
+      normal: { scale: 1.0 },
+      ao: { intensity: 1.0 },
+      emission: { color: [1, 1, 1], intensity: 0 },
+      iridescence: { value: 0.7, ior: 1.8 },
+      presetId: null,
+    }
+    const written = await setDefaultMaterial(base, input)
+    const ch = await readMaterialFromGlb(written)
+    expect(ch.iridescence?.value).toBeCloseTo(0.7, 2)
+    expect(ch.iridescence?.ior).toBeCloseTo(1.8, 2)
+  })
+
+  it('round-trips sheen when set', async () => {
+    const base = await makeTestGlb()
+    const input: MaterialChannels = {
+      albedo: { color: [1, 1, 1] },
+      roughness: { value: 0.5 },
+      metalness: { value: 0.0 },
+      normal: { scale: 1.0 },
+      ao: { intensity: 1.0 },
+      emission: { color: [1, 1, 1], intensity: 0 },
+      sheen: { color: [0.8, 0.2, 0.5], roughness: 0.4 },
+      presetId: null,
+    }
+    const written = await setDefaultMaterial(base, input)
+    const ch = await readMaterialFromGlb(written)
+    expect(ch.sheen?.color[0]).toBeCloseTo(0.8, 2)
+    expect(ch.sheen?.color[1]).toBeCloseTo(0.2, 2)
+    expect(ch.sheen?.color[2]).toBeCloseTo(0.5, 2)
+    expect(ch.sheen?.roughness).toBeCloseTo(0.4, 2)
+  })
 })
