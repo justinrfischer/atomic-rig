@@ -63,6 +63,7 @@ export interface BitInstance {
   marketplaceTitle?: string   // Snapshot of listing title for display in the purchase gate modal
   marketplacePriceUsd?: number // Snapshot of listing price for display in the purchase gate modal
   marketplacePreviewImage?: string // Snapshot of listing preview image for display
+  materialLoadedFromGlb?: boolean  // true after first GLB read; prevents re-fetch on re-select
 }
 
 /**
@@ -246,6 +247,8 @@ interface AvatarStore {
   // Actions - Material Channels (new full PBR editor)
   /** Update one or more channel overrides on a single bit instance */
   updateBitMaterialChannels: (instanceId: string, channels: Partial<MaterialChannels>) => void
+  /** Initialize a bit instance's material from its GLB; sets materialLoadedFromGlb flag. Does not create an undo entry. */
+  setBitMaterialFromGlb: (instanceId: string, channels: MaterialChannels) => void
   /** Save current channels as a named material; returns new id */
   saveCustomMaterial: (name: string, channels: MaterialChannels) => string
   /** Delete a saved material by id */
@@ -540,6 +543,16 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
         afterState,
         'Updated material channels'
       )
+    }))
+  },
+
+  setBitMaterialFromGlb: (instanceId, channels) => {
+    set((state) => ({
+      placedBits: state.placedBits.map(bit =>
+        bit.id === instanceId
+          ? { ...bit, material: channels, materialLoadedFromGlb: true }
+          : bit
+      ),
     }))
   },
 
