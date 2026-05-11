@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useAvatarStore, type BitInstance } from '@/lib/avatarStore'
+import { getBit } from '@/lib/bitCatalog'
 import { getAllMaterials, getMaterialsByCategory } from '@/lib/materials'
 import type {
   MaterialChannels,
@@ -10,6 +11,7 @@ import type {
   ProceduralMap,
 } from '@/lib/materialTypes'
 import { defaultChannels } from '@/lib/materialTypes'
+import { readMaterialFromGlb } from '@/lib/bitUpload'
 import MaterialChannelRow from './MaterialChannelRow'
 import ProceduralMapSlot from './ProceduralMapSlot'
 
@@ -115,7 +117,31 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
     deleteCustomMaterial,
     applyCustomMaterial,
     savedMaterials,
+    setBitMaterialFromGlb,
   } = useAvatarStore()
+
+  useEffect(() => {
+    if (instance.materialLoadedFromGlb) return
+    const modelPath = getBit(instance.bitId)?.modelPath
+    if (!modelPath) {
+      setBitMaterialFromGlb(instance.id, instance.material)
+      return
+    }
+    let cancelled = false
+    fetch(modelPath)
+      .then((r) => r.arrayBuffer())
+      .then((buf) => readMaterialFromGlb(buf))
+      .then((channels) => {
+        if (!cancelled) setBitMaterialFromGlb(instance.id, channels)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          console.warn('MaterialEditor: GLB material readback failed for', instance.bitId)
+          setBitMaterialFromGlb(instance.id, instance.material)
+        }
+      })
+    return () => { cancelled = true }
+  }, [instance.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [saveNameInput, setSaveNameInput] = useState('')
   const [showSaveInput, setShowSaveInput] = useState(false)
