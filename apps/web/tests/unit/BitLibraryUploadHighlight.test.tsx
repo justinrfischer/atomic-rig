@@ -77,6 +77,7 @@ vi.mock('@/components/bits/SaveCollectionModal', () => ({ default: () => null })
 vi.mock('@/components/bits/CollectionConflictOverlay', () => ({ default: () => null }))
 vi.mock('@/components/marketplace/PublishListingModal', () => ({ default: () => null }))
 vi.mock('@/components/editor/LibraryStore', () => ({ default: () => null }))
+vi.mock('@/components/editor/BitEditorModal', () => ({ default: () => null }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 import BitLibrary from '@/components/editor/BitLibrary'
