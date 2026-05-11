@@ -9,7 +9,7 @@
  */
 
 import { supabase } from './supabase'
-import type { MaterialChannels } from './materialTypes'
+import { defaultChannels, type MaterialChannels } from './materialTypes'
 
 // Dynamic imports for Three.js (client-only)
 const loadThree = async () => {
@@ -308,6 +308,75 @@ export async function setDefaultMaterial(
       }
     })
   })
+}
+
+/**
+ * Reads PBR material properties from the first mesh in a GLB and returns
+ * them as MaterialChannels. Used to initialize the bit editor with the
+ * values already baked into the file.
+ * Procedural maps are not reconstructed — only flat values are returned.
+ */
+export async function readMaterialFromGlb(buffer: ArrayBuffer): Promise<MaterialChannels> {
+  const { GLTFLoader } = await loadThree()
+
+  const gltf = await new Promise<{ scene: any }>((resolve, reject) => {
+    new GLTFLoader().parse(buffer, '', resolve, reject)
+  })
+
+  let mat: any = null
+  gltf.scene.traverse((child: any) => {
+    if (!mat && child.isMesh && child.material) {
+      mat = child.material
+    }
+  })
+
+  if (!mat) return defaultChannels(null)
+
+  const channels: MaterialChannels = {
+    albedo: {
+      color: [mat.color?.r ?? 1, mat.color?.g ?? 1, mat.color?.b ?? 1],
+    },
+    roughness: { value: mat.roughness ?? 0.5 },
+    metalness: { value: mat.metalness ?? 0.0 },
+    normal: { scale: mat.normalScale?.x ?? 1.0 },
+    ao: { intensity: mat.aoMapIntensity ?? 1.0 },
+    emission: {
+      color: [mat.emissive?.r ?? 1, mat.emissive?.g ?? 1, mat.emissive?.b ?? 1],
+      intensity: mat.emissiveIntensity ?? 0,
+    },
+    presetId: null,
+  }
+
+  if ((mat.clearcoat ?? 0) > 0) {
+    channels.clearcoat = {
+      value: mat.clearcoat,
+      roughness: mat.clearcoatRoughness ?? 0,
+    }
+  }
+
+  if ((mat.transmission ?? 0) > 0) {
+    channels.transmission = {
+      value: mat.transmission,
+      ior: mat.ior ?? 1.5,
+      thickness: mat.thickness ?? 0.5,
+    }
+  }
+
+  if ((mat.iridescence ?? 0) > 0) {
+    channels.iridescence = {
+      value: mat.iridescence,
+      ior: mat.iridescenceIOR ?? 1.3,
+    }
+  }
+
+  if ((mat.sheen ?? 0) > 0) {
+    channels.sheen = {
+      color: [mat.sheenColor?.r ?? 1, mat.sheenColor?.g ?? 1, mat.sheenColor?.b ?? 1],
+      roughness: mat.sheenRoughness ?? 0.5,
+    }
+  }
+
+  return channels
 }
 
 // ============================================
