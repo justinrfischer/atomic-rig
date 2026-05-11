@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import LabelPicker, { type LabelCategoryDef } from './LabelPicker'
 import BitRotationPreview from './BitRotationPreview'
 import StandaloneMaterialEditor from './StandaloneMaterialEditor'
-import { bakeRotation, generateThumbnail, computeNormals, centerMeshPivot, setDefaultMaterial } from '@/lib/bitUpload'
+import { bakeRotation, generateThumbnail, computeNormals, centerMeshPivot, setDefaultMaterial, readMaterialFromGlb } from '@/lib/bitUpload'
 import { defaultChannels, type MaterialChannels } from '@/lib/materialTypes'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -121,7 +121,7 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
     setLoading(true)
     fetch(`/api/bits/${bitId}`)
       .then((r) => r.json())
-      .then((data: BitEditorData) => {
+      .then(async (data: BitEditorData) => {
         setBit(data)
         setName(data.name)
         setDescription(data.description ?? '')
@@ -132,10 +132,18 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
         setProcessedModelUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return null })
         setPivotApplied(false)
         setNormalsApplied(false)
-        setMaterialChannels(defaultChannels(null))
         setMaterialDirty(false)
         setPendingThumbnailBlob(null)
         setPendingThumbnailUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return null })
+
+        try {
+          const modelUrl = data.signedModelUrl ?? data.model_path
+          const buf = await fetch(modelUrl).then((r) => r.arrayBuffer())
+          const channels = await readMaterialFromGlb(buf)
+          setMaterialChannels(channels)
+        } catch {
+          setMaterialChannels(defaultChannels(null))
+        }
       })
       .catch(() => toast.error('Failed to load bit'))
       .finally(() => setLoading(false))
