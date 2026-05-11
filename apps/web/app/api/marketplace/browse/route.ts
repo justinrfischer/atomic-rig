@@ -206,6 +206,7 @@ export async function GET(request: NextRequest) {
       averageRating: row.average_rating != null ? Number(row.average_rating) : undefined,
       reviewCount: row.review_count ?? 0,
       createdAt: row.created_at,
+      collectionId: row.item_type === 'collection' ? (row.bit_ids?.[0] ?? undefined) : undefined,
     }})
 
     const result: BrowseResult = {
@@ -216,12 +217,7 @@ export async function GET(request: NextRequest) {
       hasMore: offset + listings.length < total,
     }
 
-    return NextResponse.json(result, {
-      headers: {
-        // Allow CDN caching for 60 seconds (listings change infrequently)
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
-      },
-    })
+    return NextResponse.json(result)
   } catch (error) {
     console.error('[marketplace/browse] Error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { useSearchParams } from 'next/navigation'
 import {
   LayoutGrid,
   SlidersHorizontal,
@@ -71,8 +72,17 @@ export default function RightPanel({
   const searchInputRef = useRef<HTMLInputElement>(null)
   const isMouseInsideRef = useRef(false)
   const tabsScrollRef = useRef<HTMLDivElement>(null)
+  const searchParams = useSearchParams()
 
   const placedBits = useAvatarStore((s) => s.placedBits)
+
+  // Force library tab open when arriving via ?previewListing so BitLibrary
+  // (and therefore LibraryStore) is mounted when the preview event fires
+  useEffect(() => {
+    if (searchParams.get('previewListing')) {
+      setActiveTab('library')
+    }
+  }, [searchParams])
 
   // Stable getter that reads live state at critique time — NOT a reactive selector
   const getCurrentAvatarBits = useCallback((): PlacedBitContext[] => {

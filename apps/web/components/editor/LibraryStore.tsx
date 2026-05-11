@@ -3,10 +3,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useAvatarStore } from '@/lib/avatarStore'
 import LibraryStoreFilters, { StoreFilters, DEFAULT_FILTERS } from './LibraryStoreFilters'
-import type { MarketplaceListingCard } from '@/lib/types/marketplace'
+import type { MarketplaceListingCard, MarketplaceListing } from '@/lib/types/marketplace'
 import type { BitDefinition } from '@/lib/bitCatalog'
 import { toast } from 'sonner'
 import { BODY_REGIONS } from '@/lib/constants/bodyRegions'
+import { applyCollectionData } from '@/lib/bitCollectionManager'
 
 interface LibraryStoreProps {
   /** Called when a new trial bit is fetched and ready to be placed — registers it in the catalog */
@@ -71,6 +72,9 @@ export default function LibraryStore({ onRegisterBit }: LibraryStoreProps) {
         averageRating: l.average_rating ?? l.averageRating,
         reviewCount: l.review_count ?? l.reviewCount ?? 0,
         createdAt: l.created_at ?? l.createdAt,
+        collectionId: l.item_type === 'collection' || l.itemType === 'collection'
+          ? (l.bit_ids?.[0] ?? l.bitIds?.[0] ?? undefined)
+          : undefined,
       }))
 
       setListings(prev => opts.replace ? items : [...prev, ...items])
@@ -102,16 +106,30 @@ export default function LibraryStore({ onRegisterBit }: LibraryStoreProps) {
 
   // ── Add to Avatar ──────────────────────────────────────────────────────────
 
-  const handleAddToAvatar = async (listing: MarketplaceListingCard) => {
+  const handleAddToAvatar = async (listing: MarketplaceListingCard, prefetchedFull?: MarketplaceListing) => {
     setAddingId(listing.id)
     try {
-      // Fetch full listing to get modelUrls + bitId
-      const res = await fetch(`/api/marketplace/listings/${listing.id}`)
-      if (!res.ok) throw new Error('Could not load bit data')
-      const { listing: full } = await res.json()
+      const full: MarketplaceListing = prefetchedFull ?? await (async () => {
+        const res = await fetch(`/api/marketplace/listings/${listing.id}`)
+        if (!res.ok) throw new Error('Could not load listing data')
+        const { listing: l } = await res.json()
+        return l
+      })()
+
+      if (listing.itemType === 'collection') {
+        if (!full.collectionData) {
+          toast.error('Collection data unavailable', { description: 'This listing cannot be previewed yet.' })
+          return
+        }
+        applyCollectionData(full.collectionData, 'add', undefined, full.bitIds?.[0])
+        toast.success(`"${listing.title}" applied`, {
+          description: 'Collection bits placed on skeleton.',
+        })
+        return
+      }
 
       // Resolve model path — prefer generic, then first available
-      const modelUrls: Record<string, string> = full.modelUrls ?? full.model_urls ?? {}
+      const modelUrls: Record<string, string> = full.modelUrls ?? (full as any).model_urls ?? {}
       const modelPath = modelUrls['generic'] ?? Object.values(modelUrls)[0] ?? ''
       if (!modelPath) {
         toast.error('No 3D model available', { description: 'This listing does not have a previewable model yet.' })
@@ -147,11 +165,39 @@ export default function LibraryStore({ onRegisterBit }: LibraryStoreProps) {
         description: 'Click a joint on the skeleton to attach it.',
       })
     } catch (err) {
-      toast.error('Failed to load bit', { description: err instanceof Error ? err.message : 'Unknown error' })
+      toast.error('Failed to load listing', { description: err instanceof Error ? err.message : 'Unknown error' })
     } finally {
       setAddingId(null)
     }
   }
+
+  // Listen for marketplace preview events dispatched by EditorContent when
+  // the editor is opened via ?previewListing=<id>
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { listing } = (e as CustomEvent).detail as { listing: MarketplaceListing }
+      if (!listing) return
+      const card: MarketplaceListingCard = {
+        id: listing.id,
+        itemType: listing.itemType,
+        creatorId: listing.creatorId,
+        title: listing.title,
+        priceUsd: listing.priceUsd,
+        previewImages: listing.previewImages,
+        tags: listing.tags,
+        source: listing.source,
+        commercialUse: listing.commercialUse,
+        compatiblePlatforms: listing.compatiblePlatforms,
+        purchaseCount: listing.purchaseCount,
+        reviewCount: listing.reviewCount,
+        createdAt: listing.createdAt,
+        collectionId: listing.bitIds?.[0],
+      }
+      handleAddToAvatar(card, listing)
+    }
+    window.addEventListener('marketplacePreviewListing', handler)
+    return () => window.removeEventListener('marketplacePreviewListing', handler)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Active filter count ────────────────────────────────────────────────────
 

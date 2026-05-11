@@ -94,6 +94,17 @@ export async function GET(
       }
     }
 
+    // For collection listings: always fetch collection data for preview
+    let collectionData: import('@/lib/bitCollectionSchema').BitCollectionSchema | undefined
+    if (data.item_type === 'collection' && data.bit_ids?.[0]) {
+      const { data: collRow } = await supabase
+        .from('bit_collections')
+        .select('data')
+        .eq('id', data.bit_ids[0])
+        .maybeSingle()
+      if (collRow?.data) collectionData = collRow.data as import('@/lib/bitCollectionSchema').BitCollectionSchema
+    }
+
     const listing: MarketplaceListing = {
       id: data.id,
       itemType: data.item_type,
@@ -125,6 +136,7 @@ export async function GET(
       createdAt: data.created_at,
       updatedAt: data.updated_at,
       approvedAt: data.approved_at ?? undefined,
+      collectionData,
     }
 
     return NextResponse.json({ listing })

@@ -107,6 +107,9 @@ export interface MarketplaceListing {
 
   // Computed server-side — never stored in DB
   integrityWarnings?: string[]
+
+  // Only present for itemType === 'collection'; the full BitCollectionSchema for preview
+  collectionData?: import('@/lib/bitCollectionSchema').BitCollectionSchema
 }
 
 /** Lightweight card version used in browse grids */

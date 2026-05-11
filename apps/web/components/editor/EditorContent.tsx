@@ -169,6 +169,23 @@ export default function EditorContent() {
     }
   }, [searchParams])
 
+  // Handle ?previewListing=<id> — fetch the full listing and dispatch an event
+  // so LibraryStore can apply the collection/bit once it mounts
+  useEffect(() => {
+    const listingId = searchParams.get('previewListing')
+    if (!listingId) return
+    ;(async () => {
+      try {
+        const res = await fetch(`/api/marketplace/listings/${listingId}`)
+        if (!res.ok) return
+        const { listing } = await res.json()
+        window.dispatchEvent(new CustomEvent('marketplacePreviewListing', { detail: { listing } }))
+      } catch {
+        // silent — editor still opens normally
+      }
+    })()
+  }, [searchParams])
+
   // Expose minimal test helpers for Playwright/e2e tests
   useEffect(() => {
     if (typeof window === 'undefined') return
