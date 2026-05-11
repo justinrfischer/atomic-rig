@@ -118,10 +118,12 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
   // Load bit on open
   useEffect(() => {
     if (!bitId) { setBit(null); return }
+    let cancelled = false
     setLoading(true)
     fetch(`/api/bits/${bitId}`)
       .then((r) => r.json())
       .then(async (data: BitEditorData) => {
+        if (cancelled) return
         setBit(data)
         setName(data.name)
         setDescription(data.description ?? '')
@@ -140,13 +142,17 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
           const modelUrl = data.signedModelUrl ?? data.model_path
           const buf = await fetch(modelUrl).then((r) => r.arrayBuffer())
           const channels = await readMaterialFromGlb(buf)
-          setMaterialChannels(channels)
-        } catch {
-          setMaterialChannels(defaultChannels(null))
+          if (!cancelled) setMaterialChannels(channels)
+        } catch (e) {
+          if (!cancelled) {
+            console.warn('BitEditorModal: material readback failed, using defaults', e)
+            setMaterialChannels(defaultChannels(null))
+          }
         }
       })
-      .catch(() => toast.error('Failed to load bit'))
-      .finally(() => setLoading(false))
+      .catch(() => { if (!cancelled) toast.error('Failed to load bit') })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [bitId])
 
   // Fetch label categories
