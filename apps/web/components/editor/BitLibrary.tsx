@@ -86,20 +86,35 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
   // Cart badge: unpurchased marketplace bits currently on the avatar
   const unpurchasedCount = placedBits.filter(b => b.marketplaceItemId && !b.isPurchased).length
   
-  // Load starter bits, starter collections, user bits, and purchased bits on mount
+  // Load starter bits and starter collections once on mount — no auth needed.
+  // Kept separate from the isSignedIn effect so Clerk's auth-state transition
+  // (undefined → true) doesn't re-fire these public fetches and race against
+  // the already-in-flight responses.
   useEffect(() => {
-    loadStarterBitsClient().then(bits => { setStarterBits(bits); setStarterBitsLoading(false) })
+    let cancelled = false
+    loadStarterBitsClient().then(bits => {
+      if (!cancelled) { setStarterBits(bits); setStarterBitsLoading(false) }
+    })
     fetch('/api/bit-collections/catalog')
       .then(r => r.ok ? r.json() : { collections: [] })
       .then(({ collections }) => {
-        setStarterCollections(Array.isArray(collections) ? collections : [])
-        setStarterCollectionsLoading(false)
+        if (!cancelled) {
+          setStarterCollections(Array.isArray(collections) ? collections : [])
+          setStarterCollectionsLoading(false)
+        }
       })
-      .catch(() => setStarterCollectionsLoading(false))
-    loadUserBitsClient().then(bits => setCustomBits(bits))
+      .catch(() => { if (!cancelled) setStarterCollectionsLoading(false) })
+    return () => { cancelled = true }
+  }, [])
+
+  // Load user and purchased bits whenever auth state is known.
+  useEffect(() => {
+    let cancelled = false
+    loadUserBitsClient().then(bits => { if (!cancelled) setCustomBits(bits) })
     if (isSignedIn) {
-      loadPurchasedBitsClient().then(bits => setPurchasedBits(bits))
+      loadPurchasedBitsClient().then(bits => { if (!cancelled) setPurchasedBits(bits) })
     }
+    return () => { cancelled = true }
   }, [isSignedIn])
 
   // Listen for purchases completed in another tab (e.g., marketplace → editor)
@@ -519,7 +534,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
                         startDraggingBit(bit.id)
                       }}
                       onDragEnd={() => stopDraggingBit()}
-                      className={`part-preview aspect-square rounded-[28px] cursor-grab active:cursor-grabbing transition-all flex items-center justify-center overflow-hidden relative ${
+                      className={`group part-preview aspect-square rounded-[28px] cursor-grab active:cursor-grabbing transition-all flex items-center justify-center overflow-hidden relative ${
                         selectedBitId === bit.id ? 'ring-2 ring-blue-400 bg-blue-50/80' : 'hover:scale-[1.03]'
                       }`}
                       title={`${bit.name} — drag onto the skeleton to place`}
@@ -528,6 +543,18 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
                         <img src={bit.thumbnailPath} alt={bit.name} className="w-full h-full object-cover" />
                       ) : (
                         <span className="text-4xl">📦</span>
+                      )}
+                      {(user?.publicMetadata as any)?.role === 'admin' && (
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); setEditingBitId(bit.id) }}
+                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-blue-500/80 hover:bg-blue-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-sm z-10"
+                          title="Edit bit"
+                        >
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                          </svg>
+                        </button>
                       )}
                     </div>
                   ))}
@@ -615,7 +642,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); setEditingBitId(bit.id) }}
-                        className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/80 hover:bg-white text-slate-600 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-sm z-10"
+                        className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-blue-500/80 hover:bg-blue-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-sm z-10"
                         title="Edit bit"
                       >
                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">

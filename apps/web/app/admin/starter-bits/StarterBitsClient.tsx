@@ -12,6 +12,7 @@ import { useState, useMemo } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { BODY_REGIONS } from '@/lib/constants/bodyRegions'
+import BitEditorModal from '@/components/editor/BitEditorModal'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -70,6 +71,7 @@ export default function StarterBitsClient({ initialBits }: { initialBits: AdminB
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editState, setEditState] = useState<EditState | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
+  const [editorBitId, setEditorBitId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [filterCategory, setFilterCategory] = useState<string>('all')
@@ -274,6 +276,7 @@ export default function StarterBitsClient({ initialBits }: { initialBits: AdminB
                 onToggleStarter={() => toggleStarter(bit)}
                 onTogglePublic={() => togglePublic(bit)}
                 onStartEdit={() => startEdit(bit)}
+                onOpenEditor={() => setEditorBitId(bit.id)}
                 onSaveEdit={() => saveEdit(bit.id)}
                 onCancelEdit={cancelEdit}
                 onEditStateChange={setEditState}
@@ -282,6 +285,15 @@ export default function StarterBitsClient({ initialBits }: { initialBits: AdminB
           </div>
         )}
       </main>
+
+      <BitEditorModal
+        bitId={editorBitId}
+        onClose={() => setEditorBitId(null)}
+        onSaved={() => {
+          // Refresh thumbnail/name in the list after a save
+          setEditorBitId(null)
+        }}
+      />
     </div>
   )
 }
@@ -297,6 +309,7 @@ interface BitRowProps {
   onToggleStarter: () => void
   onTogglePublic: () => void
   onStartEdit: () => void
+  onOpenEditor: () => void
   onSaveEdit: () => void
   onCancelEdit: () => void
   onEditStateChange: (s: EditState) => void
@@ -305,7 +318,7 @@ interface BitRowProps {
 function BitRow({
   bit, isEditing, editState, isSaving,
   onToggleStarter, onTogglePublic,
-  onStartEdit, onSaveEdit, onCancelEdit, onEditStateChange,
+  onStartEdit, onOpenEditor, onSaveEdit, onCancelEdit, onEditStateChange,
 }: BitRowProps) {
   const thumb = thumbnailSrc(bit.thumbnail_path)
 
@@ -346,6 +359,7 @@ function BitRow({
               onToggleStarter={onToggleStarter}
               onTogglePublic={onTogglePublic}
               onStartEdit={onStartEdit}
+              onOpenEditor={onOpenEditor}
             />
           )}
         </div>
@@ -358,13 +372,14 @@ function BitRow({
 // ViewMode
 // ---------------------------------------------------------------------------
 function ViewMode({
-  bit, isSaving, onToggleStarter, onTogglePublic, onStartEdit,
+  bit, isSaving, onToggleStarter, onTogglePublic, onStartEdit, onOpenEditor,
 }: {
   bit: AdminBit
   isSaving: boolean
   onToggleStarter: () => void
   onTogglePublic: () => void
   onStartEdit: () => void
+  onOpenEditor: () => void
 }) {
   return (
     <>
@@ -413,6 +428,13 @@ function ViewMode({
             className="text-xs text-slate-500 hover:text-blue-600 border border-slate-200 hover:border-blue-300 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40"
           >
             Edit
+          </button>
+          <button
+            onClick={onOpenEditor}
+            disabled={isSaving}
+            className="text-xs text-slate-500 hover:text-violet-600 border border-slate-200 hover:border-violet-300 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40"
+          >
+            Bit Editor
           </button>
         </div>
       </div>
