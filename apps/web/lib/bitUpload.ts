@@ -281,7 +281,7 @@ export async function centerMeshPivot(fileBuffer: ArrayBuffer): Promise<ArrayBuf
 
 /**
  * Bakes MaterialChannels PBR values onto all meshes and re-exports the GLB.
- * Applies albedo color, roughness, metalness, emission, and clearcoat.
+ * Writes all channels that readMaterialFromGlb can read, ensuring round-trip fidelity.
  */
 export async function setDefaultMaterial(
   fileBuffer: ArrayBuffer,
@@ -291,10 +291,22 @@ export async function setDefaultMaterial(
     scene.traverse((child: any) => {
       const mesh = child as InstanceType<typeof THREE.Mesh>
       if (mesh.isMesh && mesh.material) {
-        const m = (mesh.material as InstanceType<typeof THREE.MeshPhysicalMaterial>).clone()
+        const existing = mesh.material as InstanceType<typeof THREE.MeshStandardMaterial>
+        // Always use MeshPhysicalMaterial so KHR extension properties (clearcoat,
+        // transmission, iridescence, sheen) are serialised by GLTFExporter.
+        const m = new THREE.MeshPhysicalMaterial({
+          map: existing.map ?? null,
+          normalMap: existing.normalMap ?? null,
+          aoMap: existing.aoMap ?? null,
+          emissiveMap: existing.emissiveMap ?? null,
+          roughnessMap: existing.roughnessMap ?? null,
+          metalnessMap: existing.metalnessMap ?? null,
+        })
         if (channels.albedo?.color) m.color = new THREE.Color(...channels.albedo.color)
         if (channels.roughness?.value !== undefined) m.roughness = channels.roughness.value
         if (channels.metalness?.value !== undefined) m.metalness = channels.metalness.value
+        if (channels.normal?.scale !== undefined) m.normalScale = new THREE.Vector2(channels.normal.scale, channels.normal.scale)
+        if (channels.ao?.intensity !== undefined) m.aoMapIntensity = channels.ao.intensity
         if (channels.emission) {
           m.emissive = new THREE.Color(...channels.emission.color)
           m.emissiveIntensity = channels.emission.intensity
@@ -302,6 +314,20 @@ export async function setDefaultMaterial(
         if (channels.clearcoat) {
           m.clearcoat = channels.clearcoat.value
           m.clearcoatRoughness = channels.clearcoat.roughness
+        }
+        if (channels.transmission) {
+          m.transmission = channels.transmission.value
+          m.ior = channels.transmission.ior
+          m.thickness = channels.transmission.thickness
+        }
+        if (channels.iridescence) {
+          m.iridescence = channels.iridescence.value
+          m.iridescenceIOR = channels.iridescence.ior
+        }
+        if (channels.sheen) {
+          m.sheen = 1.0
+          m.sheenRoughness = channels.sheen.roughness
+          m.sheenColor = new THREE.Color(...channels.sheen.color)
         }
         m.needsUpdate = true
         mesh.material = m

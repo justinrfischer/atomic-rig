@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
-import { readMaterialFromGlb } from '@/lib/bitUpload'
+import { readMaterialFromGlb, setDefaultMaterial } from '@/lib/bitUpload'
+import type { MaterialChannels } from '@/lib/materialTypes'
 
 // bitUpload.ts imports supabase which requires env vars — mock it out
 vi.mock('@/lib/supabase', () => ({
@@ -95,5 +96,62 @@ describe('readMaterialFromGlb', () => {
     expect(ch.roughness.value).toBe(0.5)
     expect(ch.metalness.value).toBe(0.0)
     expect(ch.presetId).toBeNull()
+  })
+})
+
+describe('setDefaultMaterial + readMaterialFromGlb round-trip', () => {
+  it('round-trips roughness, metalness, and albedo color', async () => {
+    const base = await makeTestGlb()
+    const input: MaterialChannels = {
+      albedo: { color: [0.3, 0.5, 0.8] },
+      roughness: { value: 0.9 },
+      metalness: { value: 0.6 },
+      normal: { scale: 1.0 },
+      ao: { intensity: 1.0 },
+      emission: { color: [1, 1, 1], intensity: 0 },
+      presetId: null,
+    }
+    const written = await setDefaultMaterial(base, input)
+    const ch = await readMaterialFromGlb(written)
+    expect(ch.roughness.value).toBeCloseTo(0.9, 2)
+    expect(ch.metalness.value).toBeCloseTo(0.6, 2)
+    expect(ch.albedo.color[0]).toBeCloseTo(0.3, 2)
+    expect(ch.albedo.color[1]).toBeCloseTo(0.5, 2)
+    expect(ch.albedo.color[2]).toBeCloseTo(0.8, 2)
+  })
+
+  it('round-trips emission color and intensity', async () => {
+    const base = await makeTestGlb()
+    const input: MaterialChannels = {
+      albedo: { color: [1, 1, 1] },
+      roughness: { value: 0.5 },
+      metalness: { value: 0.0 },
+      normal: { scale: 1.0 },
+      ao: { intensity: 1.0 },
+      emission: { color: [0, 1, 0], intensity: 3.0 },
+      presetId: null,
+    }
+    const written = await setDefaultMaterial(base, input)
+    const ch = await readMaterialFromGlb(written)
+    expect(ch.emission.color[1]).toBeCloseTo(1, 2)
+    expect(ch.emission.intensity).toBeCloseTo(3.0, 2)
+  })
+
+  it('round-trips clearcoat when set', async () => {
+    const base = await makeTestGlb()
+    const input: MaterialChannels = {
+      albedo: { color: [1, 1, 1] },
+      roughness: { value: 0.5 },
+      metalness: { value: 0.0 },
+      normal: { scale: 1.0 },
+      ao: { intensity: 1.0 },
+      emission: { color: [1, 1, 1], intensity: 0 },
+      clearcoat: { value: 0.8, roughness: 0.3 },
+      presetId: null,
+    }
+    const written = await setDefaultMaterial(base, input)
+    const ch = await readMaterialFromGlb(written)
+    expect(ch.clearcoat?.value).toBeCloseTo(0.8, 2)
+    expect(ch.clearcoat?.roughness).toBeCloseTo(0.3, 2)
   })
 })
