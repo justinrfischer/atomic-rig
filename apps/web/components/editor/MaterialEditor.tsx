@@ -137,10 +137,14 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
       .catch(() => {
         if (!cancelled) {
           console.warn('MaterialEditor: GLB material readback failed for', instance.bitId)
-          setBitMaterialFromGlb(instance.id, instance.material)
+          const fallback = useAvatarStore.getState().placedBits.find(b => b.id === instance.id)?.material
+            ?? instance.material
+          setBitMaterialFromGlb(instance.id, fallback)
         }
       })
     return () => { cancelled = true }
+    // instance.id is the correct sole dependency — this runs once per new instance.
+    // setBitMaterialFromGlb is a stable Zustand action reference (safe to omit).
   }, [instance.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [saveNameInput, setSaveNameInput] = useState('')
