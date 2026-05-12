@@ -517,14 +517,19 @@ export async function generateThumbnail(fileBuffer: ArrayBuffer, materialChannel
           // Create offscreen renderer with square resolution and alpha
           const width = 512
           const height = 512
-          const renderer = new THREE.WebGLRenderer({ 
-            antialias: true, 
+          const renderer = new THREE.WebGLRenderer({
+            antialias: true,
             alpha: true,
             preserveDrawingBuffer: true
           })
           renderer.setSize(width, height)
           renderer.setPixelRatio(2) // Crisp 2x
           renderer.setClearColor(0x000000, 0) // Fully transparent background
+          // Match R3F Canvas defaults — these three together are the main reason
+          // thumbnail renderers look darker than the editor
+          renderer.toneMapping = THREE.ACESFilmicToneMapping
+          renderer.toneMappingExposure = 1.0
+          renderer.outputColorSpace = THREE.SRGBColorSpace
           
           // Create camera — square canvas so aspect ratio is 1, fovY = 45°
           const fovYDeg = 45
@@ -585,28 +590,30 @@ export async function generateThumbnail(fileBuffer: ArrayBuffer, materialChannel
           camera.far  = D * 10
           camera.updateProjectionMatrix()
           
-          // Three-point light rig for crisp product-shot look
+          // Three-point light rig — intensities tuned to match editor
           const lightScene = new THREE.Scene()
-          
+
+          // IBL environment — matches the editor's <Environment preset="city">
+          // RoomEnvironment is built into Three.js and gives a similar neutral fill
+          const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js')
+          const pmremGenerator = new THREE.PMREMGenerator(renderer)
+          lightScene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture
+          pmremGenerator.dispose()
+
           // Key light — warm, from upper-right
-          const keyLight = new THREE.DirectionalLight(0xfff5e0, 1.4)
+          const keyLight = new THREE.DirectionalLight(0xfff5e0, 0.8)
           keyLight.position.set(5, 8, 6)
           lightScene.add(keyLight)
-          
+
           // Fill light — cool, from left
-          const fillLight = new THREE.DirectionalLight(0xd0e8ff, 0.5)
+          const fillLight = new THREE.DirectionalLight(0xd0e8ff, 0.3)
           fillLight.position.set(-6, 4, 3)
           lightScene.add(fillLight)
-          
-          // Rim light — from behind/below
-          const rimLight = new THREE.DirectionalLight(0xffffff, 0.35)
-          rimLight.position.set(0, -3, -6)
-          lightScene.add(rimLight)
-          
+
           // Ambient fill
-          const ambientLight = new THREE.AmbientLight(0xffffff, 0.4)
+          const ambientLight = new THREE.AmbientLight(0xffffff, 0.5)
           lightScene.add(ambientLight)
-          
+
           // Move model into light scene for rendering
           lightScene.add(scene)
           
