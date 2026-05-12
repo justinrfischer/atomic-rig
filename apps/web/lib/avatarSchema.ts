@@ -50,6 +50,7 @@ export interface BitInstanceSchema {
   transform: Transform       // Position, rotation, scale
   material: import('./materialTypes').MaterialChannels  // Full PBR material channels
   sourceCollectionId?: string // ID of the BitCollection this bit came from (if any)
+  materialLoadedFromGlb?: boolean  // true = material is authoritative; skip GLB readback on select
 }
 
 /**

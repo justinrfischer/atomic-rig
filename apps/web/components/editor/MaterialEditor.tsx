@@ -132,7 +132,11 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
       .then((r) => r.arrayBuffer())
       .then((buf) => readMaterialFromGlb(buf))
       .then((channels) => {
-        if (!cancelled) setBitMaterialFromGlb(instance.id, channels)
+        if (cancelled) return
+        // Skip if user edited material while fetch was in-flight
+        const current = useAvatarStore.getState().placedBits.find(b => b.id === instance.id)
+        if (current?.materialLoadedFromGlb) return
+        setBitMaterialFromGlb(instance.id, channels)
       })
       .catch(() => {
         if (!cancelled) {

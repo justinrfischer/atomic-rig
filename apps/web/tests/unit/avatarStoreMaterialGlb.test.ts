@@ -91,3 +91,15 @@ describe('setBitMaterialFromGlb', () => {
     expect(after).toEqual(before)
   })
 })
+
+describe('updateBitMaterialChannels', () => {
+  beforeEach(() => {
+    useAvatarStore.setState({ placedBits: [makeInstance()], isDirty: false })
+  })
+
+  it('sets materialLoadedFromGlb to true to guard against edit-during-fetch race', () => {
+    useAvatarStore.getState().updateBitMaterialChannels('inst-1', { roughness: { value: 0.3 } })
+    const inst = useAvatarStore.getState().placedBits.find(b => b.id === 'inst-1')!
+    expect(inst.materialLoadedFromGlb).toBe(true)
+  })
+})

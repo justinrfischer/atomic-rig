@@ -530,7 +530,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     const beforeState = state.placedBits
     const afterState = beforeState.map(bit =>
       bit.id === instanceId
-        ? { ...bit, material: { ...bit.material, ...channels } }
+        ? { ...bit, material: { ...bit.material, ...channels }, materialLoadedFromGlb: true }
         : bit
     )
     set((state) => ({

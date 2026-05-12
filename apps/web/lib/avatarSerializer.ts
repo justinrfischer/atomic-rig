@@ -106,7 +106,8 @@ export function serializeAvatar(
     },
     material: bit.material,  // MaterialChannels — serialize as-is
     isDirty: false,  // Serialized bits are always clean (bone-local transforms already applied)
-    ...(bit.sourceCollectionId ? { sourceCollectionId: bit.sourceCollectionId } : {})
+    ...(bit.sourceCollectionId ? { sourceCollectionId: bit.sourceCollectionId } : {}),
+    ...(bit.materialLoadedFromGlb ? { materialLoadedFromGlb: true } : {})
   }))
   
   // Build complete avatar object
@@ -231,9 +232,10 @@ export function hydrateStore(avatar: Avatar): {
       // should be applied as-is.  Anything else (undefined = MCP-created, true = needs
       // recalc) triggers auto-sizing in TransformableBit.
       isDirty: (bit as any).isDirty === false ? false : true,
-      ...(bit.sourceCollectionId ? { sourceCollectionId: bit.sourceCollectionId } : {})
+      ...(bit.sourceCollectionId ? { sourceCollectionId: bit.sourceCollectionId } : {}),
+      ...(bit.materialLoadedFromGlb ? { materialLoadedFromGlb: true } : {})
     }
-    
+
     validBits.push(runtimeBit)
   }
   
