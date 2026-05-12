@@ -79,12 +79,44 @@ function boneIndexForComponent(comp: ExportComponent, context: FormatterContext)
 // ---------------------------------------------------------------------------
 
 /**
- * Ensure all geometries have the same optional attribute set before
- * mergeGeometries(). THREE.BufferGeometryUtils.mergeGeometries() throws when
- * some geometries have an attribute (e.g. 'uv') and others do not.
+ * Return a fresh Float32Array-backed BufferAttribute whose gpuType is
+ * guaranteed to be FloatType (the constructor default).  For normalized
+ * integer attributes (e.g. normals stored as Int16 in compact GLBs) the
+ * integer values are remapped to [-1, 1] / [0, 1] float range.
  *
- * Any geometry that is missing an attribute present in at least one other
- * geometry gets a zero-filled attribute with the same itemSize as the reference.
+ * Unlike returning the original attribute, this always allocates a new
+ * BufferAttribute so the constructor resets gpuType regardless of what the
+ * GLTF loader may have stamped on the source.
+ */
+function asFloat32Attribute(attr: THREE.BufferAttribute): THREE.BufferAttribute {
+  let f32: Float32Array
+  if (attr.array instanceof Float32Array) {
+    f32 = attr.array.slice() // copy so we don't share the backing buffer
+  } else {
+    const src = attr.array as unknown as ArrayLike<number>
+    f32 = new Float32Array(src.length)
+    if (attr.normalized) {
+      const bytes = (attr.array as unknown as { BYTES_PER_ELEMENT: number }).BYTES_PER_ELEMENT
+      const isUnsigned = !(attr.array instanceof Int8Array || attr.array instanceof Int16Array || attr.array instanceof Int32Array)
+      const maxVal = Math.pow(2, bytes * 8 - (isUnsigned ? 0 : 1)) - 1
+      for (let i = 0; i < f32.length; i++) {
+        f32[i] = isUnsigned ? src[i] / maxVal : Math.max(-1, src[i] / maxVal)
+      }
+    } else {
+      for (let i = 0; i < f32.length; i++) f32[i] = src[i]
+    }
+  }
+  // new THREE.BufferAttribute always sets gpuType = FloatType in its constructor
+  return new THREE.BufferAttribute(f32, attr.itemSize, false)
+}
+
+/**
+ * Ensure all geometries have the same optional attribute set before
+ * mergeGeometries(). THREE.BufferGeometryUtils.mergeGeometries() throws when:
+ *   (a) some geometries have an attribute (e.g. 'uv') and others do not, OR
+ *   (b) the same attribute has different gpuType values across geometries —
+ *       common when GLBs pack normals/tangents as Int16 (ShortType) while
+ *       others use Float32 (FloatType).
  *
  * Core skin attributes (skinIndex / skinWeight) are excluded — they are added
  * explicitly and consistently by buildRigidSkinAttributes() above.
@@ -100,18 +132,29 @@ function normalizeGeometryAttributes(geometries: THREE.BufferGeometry[]): void {
     }
   }
 
-  // For each attribute, fill in zero-valued versions where absent
   for (const attrName of attrNames) {
-    // Find a reference geometry that has this attribute
     const refGeom = geometries.find((g) => g.attributes[attrName])
     if (!refGeom) continue
-    const refAttr = refGeom.attributes[attrName]
+    const refAttr = refGeom.attributes[attrName] as THREE.BufferAttribute
 
+    // Fill missing attributes with zero-valued Float32
     for (const geom of geometries) {
-      if (geom.attributes[attrName]) continue
-      const count = geom.attributes.position.count
-      const data = new Float32Array(count * refAttr.itemSize)
-      geom.setAttribute(attrName, new THREE.BufferAttribute(data, refAttr.itemSize))
+      if (!geom.attributes[attrName]) {
+        const count = geom.attributes.position.count
+        geom.setAttribute(attrName, new THREE.BufferAttribute(new Float32Array(count * refAttr.itemSize), refAttr.itemSize))
+      }
+    }
+
+    // Check gpuType consistency — if any geometry differs, rebuild ALL as fresh
+    // Float32 attributes so the BufferAttribute constructor resets gpuType.
+    // We cannot just patch gpuType on the existing attribute because the GLTF
+    // loader may have stamped a non-Float type even on a Float32Array-backed attr.
+    const gpuType0 = (geometries[0].attributes[attrName] as THREE.BufferAttribute).gpuType
+    const mismatch = geometries.some((g) => (g.attributes[attrName] as THREE.BufferAttribute).gpuType !== gpuType0)
+    if (mismatch) {
+      for (const geom of geometries) {
+        geom.setAttribute(attrName, asFloat32Attribute(geom.attributes[attrName] as THREE.BufferAttribute))
+      }
     }
   }
 }
