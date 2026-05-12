@@ -356,7 +356,7 @@ export async function readMaterialFromGlb(buffer: ArrayBuffer): Promise<Material
     }
   })
 
-  if (!mat) return defaultChannels(null)
+  if (!mat) return defaultChannels('default')
 
   const channels: MaterialChannels = {
     albedo: {
@@ -370,7 +370,9 @@ export async function readMaterialFromGlb(buffer: ArrayBuffer): Promise<Material
       color: [mat.emissive?.r ?? 1, mat.emissive?.g ?? 1, mat.emissive?.b ?? 1],
       intensity: mat.emissiveIntensity ?? 0,
     },
-    presetId: null,
+    // 'default' tells BitModel to use the original embedded GLB material (preserving
+    // textures and appearance). Scalar values above are still read for the editor UI.
+    presetId: 'default',
   }
 
   if ((mat.clearcoat ?? 0) > 0) {

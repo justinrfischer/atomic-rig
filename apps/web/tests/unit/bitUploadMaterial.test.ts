@@ -79,9 +79,12 @@ describe('readMaterialFromGlb', () => {
     expect(ch.emission.intensity).toBeCloseTo(2.5, 2)
   })
 
-  it('sets presetId to null', async () => {
+  it('sets presetId to default so BitModel preserves original embedded GLB materials', async () => {
+    // presetId:'default' tells BitModel to use Branch 1 (restore original glTF materials),
+    // which preserves embedded textures and appearance. presetId:null would trigger Branch 2
+    // (create new MeshPhysicalMaterial from flat channels), losing textures and showing white.
     const ch = await readMaterialFromGlb(glb075)
-    expect(ch.presetId).toBeNull()
+    expect(ch.presetId).toBe('default')
   })
 
   it('falls back to defaultChannels when buffer has no mesh', async () => {
@@ -95,7 +98,7 @@ describe('readMaterialFromGlb', () => {
     const ch = await readMaterialFromGlb(emptyBuf)
     expect(ch.roughness.value).toBe(0.5)
     expect(ch.metalness.value).toBe(0.0)
-    expect(ch.presetId).toBeNull()
+    expect(ch.presetId).toBe('default')
   })
 })
 

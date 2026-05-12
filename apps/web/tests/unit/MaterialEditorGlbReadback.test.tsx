@@ -152,7 +152,7 @@ describe('MaterialEditor GLB readback', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     const channels: MaterialChannels = {
-      ...defaultChannels(null),
+      ...defaultChannels('default'),  // readMaterialFromGlb always returns presetId:'default'
       roughness: { value: 0.75 },
     }
     mockReadMaterialFromGlb.mockResolvedValue(channels)
@@ -166,6 +166,10 @@ describe('MaterialEditor GLB readback', () => {
     const [calledInstanceId, calledChannels] = setBitMaterialFromGlb.mock.calls[0]
     expect(calledInstanceId).toBe('inst-1')
     expect(calledChannels.roughness.value).toBeCloseTo(0.75, 5)
+    // presetId must be 'default' so BitModel uses the original embedded GLB material
+    // (Branch 1 = restore original glTF materials including textures).
+    // presetId:null would trigger Branch 2 (new white MeshPhysicalMaterial, losing textures).
+    expect(calledChannels.presetId).toBe('default')
     expect(fetchMock).toHaveBeenCalledWith(
       'https://example.supabase.co/storage/v1/object/sign/bits/sig.glb',
     )
