@@ -72,10 +72,24 @@ interface ComparisonResult {
 /** Images must match at least this percent to be considered passing (full-quality baseline) */
 const SIMILARITY_THRESHOLD = 90
 
+/** Parse "WxH" textureDim strings and return the largest pixel area across all meshes. */
+function maxTexturePx(stats: SideStats): number {
+  let max = 0
+  for (const mesh of stats.meshes) {
+    const m = mesh.textureDim.match(/^(\d+)[×x](\d+)$/)
+    if (m) max = Math.max(max, parseInt(m[1]) * parseInt(m[2]))
+  }
+  return max
+}
+
 /**
- * Derive a quality-adjusted pass threshold (60–90 %) based on export settings.
- * Lower vertex count or texture resolution → lower threshold → wider pass band.
- * 60 % is the floor (maximum combined penalty from decimation + atlas).
+ * Derive a quality-adjusted pass threshold (60–90 %) based on actual data changes.
+ *
+ * Penalty budget = 30 pp → floor of 60 %.
+ *   Vert penalty  (0–20 pp): proportional to vert reduction ratio.
+ *   Texture penalty (0–10 pp): proportional to max-texture pixel-area reduction.
+ *
+ * When actual stats are unavailable, falls back to settings-based estimates.
  */
 function computeQualityThreshold(
   decimEnabled: boolean,
@@ -85,22 +99,31 @@ function computeQualityThreshold(
   liveStats: SideStats | null,
   exportedStats: SideStats | null,
 ): number {
-  let penalty = 0
-
-  // Vertex-count penalty (0–15 pp): use actual vert ratio when available, else estimate
-  if (decimEnabled) {
-    const ratio = (liveStats && exportedStats && liveStats.totalVerts > 0)
-      ? Math.min(exportedStats.totalVerts / liveStats.totalVerts, 1)
-      : Math.min(targetTris / 15_000, 1)
-    penalty += Math.round((1 - ratio) * 15)
+  // Vert-count penalty (0–20 pp)
+  let vertPenalty = 0
+  if (liveStats && exportedStats && liveStats.totalVerts > 0) {
+    const vertRatio = Math.min(exportedStats.totalVerts / liveStats.totalVerts, 1)
+    vertPenalty = Math.round((1 - vertRatio) * 20)
+  } else if (decimEnabled) {
+    const estimatedRatio = Math.min(targetTris / 15_000, 1)
+    vertPenalty = Math.round((1 - estimatedRatio) * 20)
   }
 
-  // Texture-resolution penalty (0–15 pp)
-  if (atlasEnabled) {
-    penalty += atlasRes >= 2048 ? 3 : atlasRes >= 1024 ? 8 : 15
+  // Texture-quality penalty (0–10 pp)
+  let texPenalty = 0
+  if (liveStats && exportedStats) {
+    const livePx = maxTexturePx(liveStats)
+    const exportedPx = maxTexturePx(exportedStats)
+    if (livePx > 0 && exportedPx < livePx) {
+      texPenalty = Math.round((1 - exportedPx / livePx) * 10)
+    } else if (livePx > 0 && exportedPx === 0) {
+      texPenalty = 10
+    }
+  } else if (atlasEnabled) {
+    texPenalty = atlasRes >= 2048 ? 2 : atlasRes >= 1024 ? 5 : 10
   }
 
-  return Math.max(60, SIMILARITY_THRESHOLD - penalty)
+  return Math.max(60, SIMILARITY_THRESHOLD - vertPenalty - texPenalty)
 }
 
 // ---------------------------------------------------------------------------
@@ -1712,7 +1735,7 @@ export default function ExportQualityDebug({ onClose }: ExportQualityDebugProps)
             <div className="flex rounded-lg overflow-hidden border border-gray-700 text-xs">
               {(() => {
                 const t = EXPORT_TARGETS.find((t) => t.id === targetId)
-                const supported = t?.supportedFormats ?? ['glb', 'fbx']
+                const supported = t?.supportedFormats ?? ['glb', 'fbx', 'usdz']
                 return supported.map((fmt) => (
                   <button
                     key={fmt}

@@ -1076,6 +1076,7 @@ export async function exportAvatar(
         errors: [],
         blob,
         filename,
+        steps,
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
