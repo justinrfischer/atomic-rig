@@ -527,6 +527,10 @@ async function _generateCollection3D(
     renderer.setSize(width, height)
     renderer.setPixelRatio(2)
     renderer.setClearColor(0x000000, 0)
+    // Match R3F Canvas defaults so thumbnails look identical to the editor
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.0
+    renderer.outputColorSpace = THREE.SRGBColorSpace
 
     // ── Step 6: Camera (same bounding-box fill as single-bit generator) ───────
     const fovYDeg = 45
@@ -561,20 +565,22 @@ async function _generateCollection3D(
     camera.far  = D * 10
     camera.updateProjectionMatrix()
 
-    // ── Step 7: Three-point light rig ─────────────────────────────────────────
-    const keyLight  = new THREE.DirectionalLight(0xfff5e0, 1.4)
+    // ── Step 7: Lighting — matches the editor's light rig + Environment city ──
+    // IBL environment (RoomEnvironment ≈ three.js built-in neutral studio fill)
+    const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js')
+    const pmremGenerator = new THREE.PMREMGenerator(renderer)
+    skelScene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture
+    pmremGenerator.dispose()
+
+    const keyLight  = new THREE.DirectionalLight(0xfff5e0, 0.8)
     keyLight.position.set(5, 8, 6)
     skelScene.add(keyLight)
 
-    const fillLight = new THREE.DirectionalLight(0xd0e8ff, 0.5)
+    const fillLight = new THREE.DirectionalLight(0xd0e8ff, 0.3)
     fillLight.position.set(-6, 4, 3)
     skelScene.add(fillLight)
 
-    const rimLight  = new THREE.DirectionalLight(0xffffff, 0.35)
-    rimLight.position.set(0, -3, -6)
-    skelScene.add(rimLight)
-
-    skelScene.add(new THREE.AmbientLight(0xffffff, 0.4))
+    skelScene.add(new THREE.AmbientLight(0xffffff, 0.5))
 
     renderer.render(skelScene, camera)
     const dataUrl = renderer.domElement.toDataURL('image/png')
