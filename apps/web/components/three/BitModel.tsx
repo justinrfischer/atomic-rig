@@ -12,6 +12,7 @@ import {
 } from 'three'
 import { type BitDefinition } from '@/lib/bitCatalog'
 import { type MaterialChannels } from '@/lib/materialTypes'
+import { useAvatarStore } from '@/lib/avatarStore'
 import { getTexture } from '@/lib/proceduralTextures'
 import { SELECTION_CONFIG } from '@/lib/selectionConfig'
 
@@ -22,6 +23,7 @@ interface BitModelProps {
   scale?: number
   materialOverride?: MaterialChannels
   selectionType?: 'primary' | 'secondary' | null
+  instanceId?: string
 }
 
 /**
@@ -29,13 +31,14 @@ interface BitModelProps {
  * Uses useGLTF from drei for efficient glTF loading with caching
  * Supports runtime PBR material overrides via MaterialChannels (MeshPhysicalMaterial)
  */
-export default function BitModel({ 
-  bit, 
+export default function BitModel({
+  bit,
   position = [0, 0, 0],
   rotation = [0, 0, 0],
   scale = 1,
   materialOverride,
-  selectionType = null
+  selectionType = null,
+  instanceId,
 }: BitModelProps) {
   // Load the glTF model
   const { scene } = useGLTF(bit.modelPath)
@@ -48,14 +51,19 @@ export default function BitModel({
 
   // Store original materials for restoration
   const originalMaterials = useRef<Map<Mesh, Material | Material[]>>(new Map())
-  
+
   // Track applied PBR materials so we can dispose them on next update
   const appliedPBRMaterials = useRef<MeshPhysicalMaterial[]>([])
 
   // Store outline meshes for cleanup
   const outlineMeshes = useRef<Mesh[]>([])
-  
-  // Store original materials on first render
+
+  const setBitMaterialFromGlb = useAvatarStore((s) => s.setBitMaterialFromGlb)
+
+  // Capture original materials and eagerly read PBR scalars for the store.
+  // Reads directly from the already-loaded Three.js scene — no re-fetch.
+  // This ensures the store has correct values from the first frame rather than
+  // waiting for MaterialEditor to open.
   useEffect(() => {
     if (clonedScene && originalMaterials.current.size === 0) {
       clonedScene.traverse((child) => {
@@ -63,8 +71,43 @@ export default function BitModel({
           originalMaterials.current.set(child, child.material)
         }
       })
+
+      if (instanceId) {
+        const inst = useAvatarStore.getState().placedBits.find(b => b.id === instanceId)
+        if (inst && !inst.materialLoadedFromGlb) {
+          const firstEntry = [...originalMaterials.current.values()][0]
+          const rawMat = Array.isArray(firstEntry) ? firstEntry[0] : firstEntry
+          const m = rawMat as MeshPhysicalMaterial | undefined
+          if (m && (m as any).isMeshStandardMaterial) {
+            const channels: MaterialChannels = {
+              albedo: { color: [m.color.r, m.color.g, m.color.b] },
+              roughness: { value: m.roughness ?? 0.5 },
+              metalness: { value: m.metalness ?? 0.0 },
+              normal: { scale: m.normalScale?.x ?? 1.0 },
+              ao: { intensity: m.aoMapIntensity ?? 1.0 },
+              emission: {
+                color: [m.emissive?.r ?? 1, m.emissive?.g ?? 1, m.emissive?.b ?? 1],
+                intensity: m.emissiveIntensity ?? 0,
+              },
+              presetId: 'default',
+            }
+            if ((m.clearcoat ?? 0) > 0)
+              channels.clearcoat = { value: m.clearcoat, roughness: m.clearcoatRoughness ?? 0 }
+            if ((m.transmission ?? 0) > 0)
+              channels.transmission = { value: m.transmission, ior: m.ior ?? 1.5, thickness: m.thickness ?? 0 }
+            if ((m.iridescence ?? 0) > 0)
+              channels.iridescence = { value: m.iridescence, ior: m.iridescenceIOR ?? 1.3 }
+            if ((m.sheen ?? 0) > 0)
+              channels.sheen = {
+                color: [m.sheenColor?.r ?? 1, m.sheenColor?.g ?? 1, m.sheenColor?.b ?? 1],
+                roughness: m.sheenRoughness ?? 0.5,
+              }
+            setBitMaterialFromGlb(instanceId, channels)
+          }
+        }
+      }
     }
-  }, [clonedScene])
+  }, [clonedScene, instanceId, setBitMaterialFromGlb])
   
   // Apply material override or restore original
   useEffect(() => {

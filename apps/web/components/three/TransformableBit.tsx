@@ -126,8 +126,10 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
     window.addEventListener('skeletonBoneObjectsReady', handleSkeletonReady)
     return () => window.removeEventListener('skeletonBoneObjectsReady', handleSkeletonReady)
   }, [instance.jointId])
-  // Pass the full MaterialChannels directly to BitModel — no preset lookup needed
-  const material = instance.material
+  // Only pass material override once GLB values have been read; before that, let BitModel
+  // show the original embedded GLB material directly (prevents defaultChannels scalars from
+  // overriding the embedded roughness/metalness and causing incorrect flat shading on placement).
+  const material = instance.materialLoadedFromGlb ? instance.material : undefined
   
   const isSelected = selectedInstanceId === instance.id
   const isMultiSelected = selectedInstanceIds.has(instance.id)
@@ -623,6 +625,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       >
         <BitModel
           bit={{ ...bit, modelPath }}
+          instanceId={instance.id}
           materialOverride={material}
           selectionType={
             isSelected 
