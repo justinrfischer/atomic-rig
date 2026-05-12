@@ -129,7 +129,14 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
     }
     let cancelled = false
     fetch(modelPath)
-      .then((r) => r.arrayBuffer())
+      .then((r) => {
+        // Guard against signed-URL expiry / 4xx returning HTML error bodies —
+        // without this, an HTML payload flows through to GLTFLoader and only
+        // fails inside readMaterialFromGlb, silently dropping the baked
+        // material (e.g. roughness=0.75 from the GLB) for the default 0.5.
+        if (!r.ok) throw new Error(`Material GLB fetch failed: HTTP ${r.status}`)
+        return r.arrayBuffer()
+      })
       .then((buf) => readMaterialFromGlb(buf))
       .then((channels) => {
         if (cancelled) return
