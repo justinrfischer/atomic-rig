@@ -167,13 +167,38 @@ export default function BitModel({
         }
       })
     } else {
-      // Restore original glTF materials
+      // Restore original glTF materials, overlaying any scalar overrides from materialChannels.
+      // Cloning the original preserves embedded textures while letting user edits (roughness,
+      // metalness, emission, etc.) take visual effect even when presetId is 'default'.
       clonedScene.traverse((child) => {
         if (child instanceof Mesh) {
-          const original = originalMaterials.current.get(child)
-          if (original) {
-            child.material = original
+          const original = originalMaterials.current.get(child) as MeshPhysicalMaterial | undefined
+          if (!original) return
+          const mat = original.clone() as MeshPhysicalMaterial
+          if (effectiveMaterial) {
+            const ch = effectiveMaterial
+            if (ch.albedo?.color) mat.color = new Color(...ch.albedo.color)
+            if (ch.roughness?.value !== undefined) mat.roughness = ch.roughness.value
+            if (ch.metalness?.value !== undefined) mat.metalness = ch.metalness.value
+            if (ch.normal?.scale !== undefined) mat.normalScale = new Vector2(ch.normal.scale, ch.normal.scale)
+            if (ch.ao?.intensity !== undefined) mat.aoMapIntensity = ch.ao.intensity
+            if (ch.emission) {
+              mat.emissive = new Color(...ch.emission.color)
+              mat.emissiveIntensity = ch.emission.intensity
+            }
+            if (ch.clearcoat) {
+              mat.clearcoat = ch.clearcoat.value
+              mat.clearcoatRoughness = ch.clearcoat.roughness
+            }
+            if (ch.transmission) {
+              mat.transmission = ch.transmission.value
+              mat.ior = ch.transmission.ior
+              mat.thickness = ch.transmission.thickness
+            }
           }
+          mat.needsUpdate = true
+          child.material = mat
+          appliedPBRMaterials.current.push(mat)
         }
       })
     }
