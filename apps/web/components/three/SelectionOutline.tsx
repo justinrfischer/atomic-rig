@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useEffect, useMemo, useReducer } from 'react'
 import { Color, Mesh, type Object3D } from 'three'
 import { EffectComposer, Outline } from '@react-three/postprocessing'
 import { BlendFunction } from 'postprocessing'
@@ -8,15 +8,12 @@ import { useAvatarStore } from '@/lib/avatarStore'
 import { useSelectionRegistry } from './selectionRegistry'
 import { SELECTION_CONFIG } from '@/lib/selectionConfig'
 
-// Convert a CSS hex string to the numeric form expected by OutlineEffect
 function toColorNum(hex: string): number {
   return new Color(hex).getHex()
 }
 
-// postprocessing's OutlineEffect uses Three.js layers: it calls
-// object.layers.enable(selectionLayer) on each selected object, then renders
-// only that layer to the mask buffer. Groups have no geometry, so only Mesh
-// children produce mask pixels. We must traverse groups and collect their meshes.
+// postprocessing OutlineEffect uses Three.js layers (object.layers.enable(selectionLayer))
+// so only Mesh objects produce mask pixels — Groups have no geometry.
 function collectMeshes(groups: Object3D[]): Mesh[] {
   const meshes: Mesh[] = []
   for (const group of groups) {
@@ -27,16 +24,25 @@ function collectMeshes(groups: Object3D[]): Mesh[] {
   return meshes
 }
 
-// Avoids the stateful Selection/Select context from @react-three/postprocessing
-// which causes infinite re-renders (children React elements in useEffect deps).
+// tick forces useMemo to recompute when a TransformableBit registers/unregisters.
+// Registration happens in a useEffect (after render), so selectedInstanceId can be
+// set before the group is in the registry. subscribe() bridges that gap.
+function useTick(registry: ReturnType<typeof useSelectionRegistry>) {
+  const [tick, bump] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => registry.subscribe(bump), [registry])
+  return tick
+}
+
 function PrimaryOutline() {
   const registry = useSelectionRegistry()
+  const tick = useTick(registry)
   const selectedInstanceId = useAvatarStore((s) => s.selectedInstanceId)
 
   const primaryMeshes = useMemo(() => {
     if (!selectedInstanceId) return []
     return collectMeshes(registry.getObjects(new Set([selectedInstanceId])))
-  }, [registry, selectedInstanceId])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registry, selectedInstanceId, tick])
 
   if (primaryMeshes.length === 0) return null
 
@@ -55,6 +61,7 @@ function PrimaryOutline() {
 
 function SecondaryOutline() {
   const registry = useSelectionRegistry()
+  const tick = useTick(registry)
   const selectedInstanceId = useAvatarStore((s) => s.selectedInstanceId)
   const selectedInstanceIds = useAvatarStore((s) => s.selectedInstanceIds)
 
@@ -62,7 +69,8 @@ function SecondaryOutline() {
     const secondaryIds = new Set(selectedInstanceIds)
     if (selectedInstanceId) secondaryIds.delete(selectedInstanceId)
     return collectMeshes(registry.getObjects(secondaryIds))
-  }, [registry, selectedInstanceId, selectedInstanceIds])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registry, selectedInstanceId, selectedInstanceIds, tick])
 
   if (secondaryMeshes.length === 0) return null
 
