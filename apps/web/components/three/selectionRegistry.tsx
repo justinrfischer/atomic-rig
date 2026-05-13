@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useRef, useCallback, type ReactNode } from 'react'
+import { createContext, useContext, useRef, useCallback, useMemo, type ReactNode } from 'react'
 import type { Object3D } from 'three'
 
 interface SelectionRegistry {
@@ -31,8 +31,10 @@ export function SelectionRegistryProvider({ children }: { children: ReactNode })
     return result
   }, [])
 
+  const value = useMemo(() => ({ register, unregister, getObjects }), [register, unregister, getObjects])
+
   return (
-    <SelectionRegistryContext.Provider value={{ register, unregister, getObjects }}>
+    <SelectionRegistryContext.Provider value={value}>
       {children}
     </SelectionRegistryContext.Provider>
   )
