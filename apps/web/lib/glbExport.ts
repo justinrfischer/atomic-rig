@@ -91,7 +91,6 @@ export function setSkeletonArmatureOriginalQuat(q: THREE.Quaternion | null) {
  * Looks for Three.js objects tagged with any of:
  *   userData.isBoneHelper       — bone-to-bone tube cylinders (BoneConnection)
  *   userData.isBoneHandle       — joint placement spheres (BoneVisualizer)
- *   userData.isSelectionOutline — selection highlight meshes (BitModel)
  *
  * Must operate on a *clone*, not the live scene.
  */
@@ -100,8 +99,7 @@ function stripHelperGeometry(root: THREE.Object3D): void {
   root.traverse((obj) => {
     if (
       obj.userData.isBoneHelper ||
-      obj.userData.isBoneHandle ||
-      obj.userData.isSelectionOutline
+      obj.userData.isBoneHandle
     ) {
       toRemove.push(obj)
     }
