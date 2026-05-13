@@ -16,7 +16,6 @@ import { clearSplatCache } from '@/lib/splatLoader'
 import { toast } from 'sonner'
 import { blendToPlacementPose, blendBackFromPlacementPose } from '@/lib/animationManager'
 import { captureChoreoState, applyCameraChoreography } from '@/lib/cameraChoreography'
-import { Selection } from '@react-three/postprocessing'
 import { SelectionRegistryProvider } from './selectionRegistry'
 import { SelectionOutline } from './SelectionOutline'
 
@@ -696,7 +695,6 @@ export default function Viewport() {
 
       <div ref={canvasRef} className="w-full h-full" style={{ touchAction: 'none' }}>
         <Canvas key={canvasKeyRef.current} {...canvasProps}>
-          <Selection>
           <SelectionOutline />
           <SceneClearColor color={backgroundColor} />
         {/* Lighting */}
@@ -794,7 +792,6 @@ export default function Viewport() {
 
         {/* Tracks total vertex count for Statistics panel */}
         <VertexCountTracker />
-      </Selection>
       </Canvas>
       </div>
       

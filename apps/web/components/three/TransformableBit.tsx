@@ -2,7 +2,6 @@
 
 import { useRef, useEffect, useState } from 'react'
 import { TransformControls } from '@react-three/drei'
-import { Select } from '@react-three/postprocessing'
 import { ThreeEvent, useThree } from '@react-three/fiber'
 import { useAvatarStore, type BitInstance } from '@/lib/avatarStore'
 import { getBit, type BitDefinition } from '@/lib/bitCatalog'
@@ -629,19 +628,17 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       {/* position/rotation/scale are owned imperatively by the parenting and
           intelligent-placement effects. Declarative props here would overwrite
           the imperative values on every React render, causing large offsets. */}
-      <Select enabled={isSelected}>
-        <group
-          ref={groupRef}
-          onClick={handleClick}
-          userData={{ instanceId: instance.id }}
-        >
-          <BitModel
-            bit={{ ...bit, modelPath }}
-            instanceId={instance.id}
-            materialOverride={material}
-          />
-        </group>
-      </Select>
+      <group
+        ref={groupRef}
+        onClick={handleClick}
+        userData={{ instanceId: instance.id }}
+      >
+        <BitModel
+          bit={{ ...bit, modelPath }}
+          instanceId={instance.id}
+          materialOverride={material}
+        />
+      </group>
 
       {isSelected && !isLocked && (
         <TransformControls
