@@ -611,8 +611,8 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const handleClick = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
     
-    // Ctrl/Cmd+Click for multi-select
-    if (e.nativeEvent.ctrlKey || e.nativeEvent.metaKey) {
+    // Ctrl/Cmd+Click or Shift+Click for multi-select
+    if (e.nativeEvent.ctrlKey || e.nativeEvent.metaKey || e.nativeEvent.shiftKey) {
       toggleInstanceSelection(instance.id)
     } else {
       selectInstance(instance.id)

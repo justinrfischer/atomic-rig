@@ -467,6 +467,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       placedBits: afterState,
       selectedBitId: null,  // Exit placement mode
       selectedInstanceId: newInstance.id,  // Select the newly placed bit
+      selectedInstanceIds: new Set([newInstance.id]),
       hoveredJointId: null,
       isDirty: true,  // Mark as dirty
       pendingMarketplaceContext: null,  // Clear marketplace context after placement
@@ -807,7 +808,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   
   // Selection Actions
   selectInstance: (instanceId) => {
-    set({ selectedInstanceId: instanceId, selectedBitId: null })
+    set({ selectedInstanceId: instanceId, selectedInstanceIds: new Set(instanceId ? [instanceId] : []), selectedBitId: null })
   },
   
   setHoveredJoint: (jointId) => {
@@ -848,11 +849,13 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   },
   
   setSelectedObject: (objectId, objectType) => {
+    const newInstanceId = objectType === 'bit' ? objectId : null
     set({ 
       selectedObjectId: objectId,
       selectedObjectType: objectType,
       // Sync with selectedInstanceId for bits
-      selectedInstanceId: objectType === 'bit' ? objectId : null
+      selectedInstanceId: newInstanceId,
+      selectedInstanceIds: new Set(newInstanceId ? [newInstanceId] : []),
     })
   },
   
@@ -1234,6 +1237,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       placedBits: afterState,
       isDirty: true,
       selectedInstanceId: duplicatedBit.id, // Select the new duplicate
+      selectedInstanceIds: new Set([duplicatedBit.id]),
       history: recordAction(
         state.history,
         'placeBit',

@@ -390,7 +390,7 @@ function ClearSelectionOnEmpty() {
   useEffect(() => {
     const handleClick = (event: MouseEvent) => {
       // Only handle left clicks without modifier keys
-      if (event.button !== 0 || event.ctrlKey || event.metaKey) return
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return
       
       // Calculate mouse position in normalized device coordinates
       const canvas = event.target as HTMLCanvasElement
