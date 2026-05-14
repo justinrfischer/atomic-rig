@@ -16,6 +16,8 @@ import { clearSplatCache } from '@/lib/splatLoader'
 import { toast } from 'sonner'
 import { blendToPlacementPose, blendBackFromPlacementPose } from '@/lib/animationManager'
 import { captureChoreoState, applyCameraChoreography } from '@/lib/cameraChoreography'
+import { SelectionRegistryProvider } from './selectionRegistry'
+import { SelectionOutline } from './SelectionOutline'
 
 // Sets the WebGL clear color to match the light page background
 function SceneClearColor({ color }: { color: string }) {
@@ -388,7 +390,7 @@ function ClearSelectionOnEmpty() {
   useEffect(() => {
     const handleClick = (event: MouseEvent) => {
       // Only handle left clicks without modifier keys
-      if (event.button !== 0 || event.ctrlKey || event.metaKey) return
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return
       
       // Calculate mouse position in normalized device coordinates
       const canvas = event.target as HTMLCanvasElement
@@ -564,7 +566,6 @@ export default function Viewport() {
       powerPreference: 'high-performance' as const,
       failIfMajorPerformanceCaveat: false,
       alpha: false,
-      stencil: true,  // Required for selection outline stencil masking
     },
     dpr: [1, 2] as [number, number],
     onCreated: () => {
@@ -574,6 +575,7 @@ export default function Viewport() {
   }), [])
   
   return (
+    <SelectionRegistryProvider>
     <div className="w-full h-full bg-[#f8faff] relative" data-tour="viewport">
       {/* Viewport Controls — Transform Mode */}
       <div className="absolute top-24 left-4 z-10 bg-white/80 backdrop-blur-xl rounded-2xl p-2 border border-blue-100/60 shadow-lg">
@@ -693,7 +695,8 @@ export default function Viewport() {
 
       <div ref={canvasRef} className="w-full h-full" style={{ touchAction: 'none' }}>
         <Canvas key={canvasKeyRef.current} {...canvasProps}>
-        <SceneClearColor color={backgroundColor} />
+          <SelectionOutline />
+          <SceneClearColor color={backgroundColor} />
         {/* Lighting */}
         <ambientLight intensity={0.5} />
         <directionalLight 
@@ -798,5 +801,6 @@ export default function Viewport() {
         onClose={() => setShowMirrorDialog(false)} 
       />
     </div>
+    </SelectionRegistryProvider>
   )
 }

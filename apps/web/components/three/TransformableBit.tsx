@@ -6,6 +6,7 @@ import { ThreeEvent, useThree } from '@react-three/fiber'
 import { useAvatarStore, type BitInstance } from '@/lib/avatarStore'
 import { getBit, type BitDefinition } from '@/lib/bitCatalog'
 import { getBone, getBoneObject } from '@/lib/skeleton'
+import { useSelectionRegistry } from './selectionRegistry'
 import BitModel from './BitModel'
 import * as THREE from 'three'
 import type { Group, Vector3 } from 'three'
@@ -114,6 +115,15 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   // Without this, TransformableBit would read a null ref on first render after
   // a Viewport remount and never retry — causing invisible/misplaced bits.
   const [boneObject, setBoneObjectState] = useState(() => getBoneObject(instance.jointId))
+
+  const registry = useSelectionRegistry()
+
+  useEffect(() => {
+    const obj = groupRef.current
+    if (!obj) return
+    registry.register(instance.id, obj)
+    return () => registry.unregister(instance.id)
+  }, [instance.id, registry])
 
   // Re-read boneObject whenever the skeleton fires a ready event or joint changes
   useEffect(() => {
@@ -601,8 +611,8 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
   const handleClick = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
     
-    // Ctrl/Cmd+Click for multi-select
-    if (e.nativeEvent.ctrlKey || e.nativeEvent.metaKey) {
+    // Ctrl/Cmd+Click or Shift+Click for multi-select
+    if (e.nativeEvent.ctrlKey || e.nativeEvent.metaKey || e.nativeEvent.shiftKey) {
       toggleInstanceSelection(instance.id)
     } else {
       selectInstance(instance.id)
@@ -618,7 +628,7 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
       {/* position/rotation/scale are owned imperatively by the parenting and
           intelligent-placement effects. Declarative props here would overwrite
           the imperative values on every React render, causing large offsets. */}
-      <group 
+      <group
         ref={groupRef}
         onClick={handleClick}
         userData={{ instanceId: instance.id }}
@@ -627,16 +637,9 @@ export default function TransformableBit({ instance }: TransformableBitProps) {
           bit={{ ...bit, modelPath }}
           instanceId={instance.id}
           materialOverride={material}
-          selectionType={
-            isSelected 
-              ? 'primary'
-              : isMultiSelected 
-                ? 'secondary'
-                : null
-          }
         />
       </group>
-      
+
       {isSelected && !isLocked && (
         <TransformControls
           ref={transformRef}

@@ -1,38 +1,45 @@
 /**
  * Selection Visual Configuration
- * 
- * High-level controls for selection appearance in the viewport.
- * Adjust these values to tweak the visual feedback for selected objects.
- * 
- * Uses a stencil buffer technique for clean edge-only outlines:
- * 1. Original mesh writes to stencil (marks where geometry is)
- * 2. Scaled outline mesh only renders where stencil is NOT set
- * 3. Result: crisp outline only at the outside edge of the shape
+ *
+ * Colors and outline effect settings for the post-process outline effect
+ * (SelectionOutline.tsx) and the sidebar outliner (SceneOutliner.tsx).
  */
 
 export const SELECTION_CONFIG = {
-  // Primary Selection (the main selected object)
   primary: {
-    color: '#3b9eff',        // Bright electric blue
-    thickness: 3.5,            // Outline thickness (higher = thicker)
-    opacity: 1.0,            // Full opacity for maximum visibility
+    color: '#3b9eff',
+    hiddenEdgeColor: '#1a3d6b',
+    edgeStrength: 800,
+    pulseSpeed: 0,
+    blur: true,
+    kernelSize: 1, // KernelSize: 0=VERY_SMALL … 5=HUGE
+    xRay: true,
+    resolutionScale: 0.25, // lower = thicker edge
+    multisampling: 0,
+    patternScale: 1,
+    selectionLayer: 10, // Three.js layer used for depth pass — must differ from secondary
+    blendFunction: 'SCREEN', // ALPHA=opaque edge only, SCREEN=additive, NORMAL=replaces full screen
   },
-  
-  // Secondary Selection (multi-selected objects)
+
   secondary: {
-    color: '#1e4d8f',        // Dull navy blue
-    thickness: 2.0,            // Thinner than primary
-    opacity: 0.75,            // More transparent
+    color: '#5b8fbf',        // muted steel blue, distinct from primary bright blue
+    hiddenEdgeColor: '#2a4060',
+    edgeStrength: 300,       // visibly weaker than primary (800) to show hierarchy
+    pulseSpeed: 0,
+    blur: true,
+    kernelSize: 1,
+    xRay: true,
+    resolutionScale: 0.5,    // slightly thinner than primary (0.25)
+    multisampling: 0,
+    patternScale: 1,
+    selectionLayer: 11,      // Must differ from primary
+    blendFunction: 'ALPHA',  // ALPHA gives clean opaque color, SCREEN washes out on bright backgrounds
   },
-  
-  // Outline rendering
-  outlineScale: 0.02,        // How much to scale per thickness unit (0.02 = 2%)
-  
-  // Outliner (sidebar tree view) colors
+
   outliner: {
     primaryBg: 'bg-blue-500/50 ring-2 ring-blue-400',
     primaryHover: 'hover:bg-blue-500/60',
     secondaryBg: 'bg-blue-700/20',
     secondaryHover: 'hover:bg-blue-700/30',
-  }
+  },
 } as const
