@@ -598,6 +598,32 @@ function captureSceneSnapshot(scene: THREE.Object3D, size = 512): string {
   threeScene.add(scene)
   scene.updateMatrixWorld(true)
 
+  // Hide meshes with NaN positions before rendering to prevent Three.js from
+  // logging "computeBoundingSphere: Computed radius is NaN" during the render
+  // call.  We check via getX/getY/getZ rather than .array directly because
+  // InterleavedBufferAttribute.getX() reads at the correct stride offset while
+  // .array returns the full interleaved buffer where position values are
+  // interleaved with other attribute components.
+  const hiddenMeshes: THREE.Object3D[] = []
+  scene.traverse((obj) => {
+    const m = obj as THREE.Mesh
+    if (!m.isMesh || !m.geometry) return
+    const pos = m.geometry.attributes.position as THREE.BufferAttribute | undefined
+    if (!pos) return
+    const count = pos.count
+    for (let i = 0; i < count; i++) {
+      if (isNaN(pos.getX(i)) || isNaN(pos.getY(i)) || isNaN(pos.getZ(i))) {
+        m.visible = false
+        hiddenMeshes.push(m)
+        // Pre-fill a valid bounding sphere so Three.js skips recomputation
+        // during the render pass and never reaches the console.error inside
+        // computeBoundingSphere().
+        m.geometry.boundingSphere = new THREE.Sphere()
+        break
+      }
+    }
+  })
+
   const box = new THREE.Box3().setFromObject(scene, true)
   if (!box.isEmpty()) {
     const center = box.getCenter(new THREE.Vector3())
@@ -610,6 +636,9 @@ function captureSceneSnapshot(scene: THREE.Object3D, size = 512): string {
 
   renderer.render(threeScene, camera)
   const dataUrl = canvas.toDataURL('image/png')
+
+  // Restore visibility of any meshes hidden for NaN-position guard above.
+  for (const m of hiddenMeshes) m.visible = true
 
   // Detach from local threeScene, then re-attach to original parent if any.
   threeScene.remove(scene)

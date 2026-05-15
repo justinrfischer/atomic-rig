@@ -8,6 +8,17 @@ export const BUCKETS = {
   GENERATED_MODELS: 'generated-models'
 } as const
 
+// Cache-Control max-age values (seconds) per bucket type, used as defaults in uploadFile.
+// Supabase Storage sets Cache-Control: max-age={value} using this field.
+// Public bits are immutable once uploaded (versioned by timestamp in filename).
+// User and generated assets are private and shorter-lived.
+const BUCKET_CACHE_CONTROL: Record<keyof typeof BUCKETS, string> = {
+  PUBLIC_BITS: '31536000',    // 1 year — content is immutable (timestamp-versioned)
+  USER_UPLOADS: '3600',       // 1 hour
+  THUMBNAILS: '86400',        // 24 hours
+  GENERATED_MODELS: '3600',   // 1 hour
+}
+
 // Storage limits
 export const STORAGE_LIMITS = {
   MAX_FILE_SIZE: 50 * 1024 * 1024, // 50MB per file
@@ -35,7 +46,7 @@ export async function uploadFile(
     .from(bucketName)
     .upload(path, file, {
       contentType: options?.contentType,
-      cacheControl: options?.cacheControl || '3600',
+      cacheControl: options?.cacheControl ?? BUCKET_CACHE_CONTROL[bucket],
       upsert: options?.upsert || false
     })
 

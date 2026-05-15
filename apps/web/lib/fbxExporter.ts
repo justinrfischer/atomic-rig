@@ -26,6 +26,7 @@ import {
   captureBoneSnapshotFromMatrices,
   type BoneSnapshot as DebugBoneSnapshot,
 } from './skeletonDebug'
+import { toCompactFloat32 } from './formatters/meshDecimator'
 
 // ---------------------------------------------------------------------------
 // Texture extraction — pulls PNG bytes from CanvasTexture / Texture.image
@@ -395,14 +396,40 @@ interface GeoData {
 }
 
 function extractGeo(mesh: THREE.SkinnedMesh, boneInverseMatrices?: THREE.Matrix4[]): GeoData {
+  // GLTFLoader can produce InterleavedBufferAttribute when a GLB packs multiple
+  // vertex streams into one buffer view.  BufferGeometry.clone() preserves the
+  // interleaved structure (it passes a shared `data` map to attribute.clone(data)),
+  // so cloning alone does not fix the issue.  For an InterleavedBufferAttribute,
+  // `.array` returns the full stride buffer and
+  //   count = fullBufferLength / itemSize  →  fractional  →  "Invalid array length"
+  // when used in `new Array(n * 3)` or `normals.length = n * 3`.
+  //
+  // Fix: use toCompactFloat32() which reads each component via getX/getY/getZ,
+  // correctly handling both regular BufferAttribute and InterleavedBufferAttribute.
+  // Vertex count is taken from attribute.count which is correct for both types.
   const geo = mesh.geometry
-  const posAttr  = geo.attributes.position as THREE.BufferAttribute
-  const normAttr = geo.attributes.normal   as THREE.BufferAttribute | undefined
-  const uvAttr   = geo.attributes.uv       as THREE.BufferAttribute | undefined
-  const siAttr   = geo.attributes.skinIndex  as THREE.BufferAttribute | undefined
-  const swAttr   = geo.attributes.skinWeight as THREE.BufferAttribute | undefined
+  const rawPos  = geo.attributes.position  as THREE.BufferAttribute | THREE.InterleavedBufferAttribute
+  const rawNorm = geo.attributes.normal    as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined
+  const rawUV   = geo.attributes.uv        as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined
+  const rawSI   = geo.attributes.skinIndex  as THREE.BufferAttribute | undefined
+  const rawSW   = geo.attributes.skinWeight as THREE.BufferAttribute | undefined
 
-  const n = posAttr.count
+  // n is the true vertex count — correct for both interleaved and plain attrs.
+  const n = rawPos.count
+
+  // Compact float arrays — safe to index as [i*itemSize + component].
+  const posFlat  = toCompactFloat32(rawPos, 3)
+  const normFlat = rawNorm ? toCompactFloat32(rawNorm, 3) : null
+  const uvFlat   = rawUV   ? toCompactFloat32(rawUV, 2)   : null
+
+  // Wrap compact arrays in plain BufferAttributes so the rest of extractGeo
+  // can use the same getX/getY/getZ API uniformly.
+  const posAttr  = new THREE.BufferAttribute(posFlat, 3)
+  const normAttr = normFlat ? new THREE.BufferAttribute(normFlat, 3) : undefined
+  const uvAttr   = uvFlat   ? new THREE.BufferAttribute(uvFlat, 2)   : undefined
+  // skinIndex/skinWeight are always rigid non-interleaved attrs set by our pipeline.
+  const siAttr   = rawSI
+  const swAttr   = rawSW
 
   // Control point positions — written in centimetres (source metres × 100).
   // UnitScaleFactor=1 means 1 FBX unit = 1 cm; multiplying here keeps vertex

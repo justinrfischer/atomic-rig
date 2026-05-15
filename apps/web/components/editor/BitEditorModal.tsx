@@ -6,6 +6,7 @@ import LabelPicker, { type LabelCategoryDef } from './LabelPicker'
 import BitRotationPreview from './BitRotationPreview'
 import StandaloneMaterialEditor from './StandaloneMaterialEditor'
 import { bakeRotation, generateThumbnail, computeNormals, centerMeshPivot, setDefaultMaterial, readMaterialFromGlb } from '@/lib/bitUpload'
+import { fetchGlbCached, evictGlbCache } from '@/lib/glbCache'
 import { defaultChannels, type MaterialChannels } from '@/lib/materialTypes'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -140,7 +141,7 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
 
         try {
           const modelUrl = data.signedModelUrl ?? data.model_path
-          const buf = await fetch(modelUrl).then((r) => r.arrayBuffer())
+          const buf = await fetchGlbCached(modelUrl)
           const channels = await readMaterialFromGlb(buf)
           if (!cancelled) setMaterialChannels(channels)
         } catch (e) {
@@ -180,7 +181,7 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
 
   const getBaseBuffer = useCallback(async (): Promise<ArrayBuffer> => {
     if (processedModelBuffer) return processedModelBuffer
-    return fetch(bit!.signedModelUrl ?? bit!.model_path).then((r) => r.arrayBuffer())
+    return fetchGlbCached(bit!.signedModelUrl ?? bit!.model_path)
   }, [bit, processedModelBuffer])
 
   async function applyGeometryOp(
@@ -258,6 +259,8 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
 
       const res = await fetch(`/api/bits/${bit.id}`, { method: 'PATCH', body: fd })
       if (!res.ok) { const { error } = await res.json(); throw new Error(error ?? 'Save failed') }
+      // Evict the cached buffer so the next open re-fetches the freshly-baked GLB
+      evictGlbCache(bit.signedModelUrl ?? bit.model_path)
       toast.success('Bit saved')
       onSaved?.()
       onClose()

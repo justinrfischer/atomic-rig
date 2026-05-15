@@ -4,6 +4,7 @@
  * Captures viewport canvas as thumbnail image
  */
 import { type MaterialChannels } from './materialTypes'
+import { fetchGlbCached } from './glbCache'
 
 /**
  * Generate thumbnail from Three.js canvas
@@ -405,8 +406,7 @@ async function _generateCollection3D(
 
     const parseGLB = (url: string): Promise<any> =>
       new Promise((resolve, reject) => {
-        fetch(url)
-          .then(r => { if (!r.ok) throw new Error(`Fetch failed ${url}: ${r.status}`); return r.arrayBuffer() })
+        fetchGlbCached(url)
           .then(buf => new GLTFLoader().parse(buf, '', resolve, reject))
           .catch(reject)
       })

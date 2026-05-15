@@ -135,6 +135,7 @@ export async function POST(request: NextRequest) {
         .from('user-uploads')
         .upload(modelFileName, file as File, {
           contentType: 'model/gltf-binary',
+          cacheControl: '3600',
           upsert: false
         })
       modelData = res.data

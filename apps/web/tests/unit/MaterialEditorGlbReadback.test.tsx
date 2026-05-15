@@ -17,6 +17,7 @@ import type { BitInstance } from '@/lib/avatarStore'
 import { defaultChannels, type MaterialChannels } from '@/lib/materialTypes'
 
 // ─── Heavy deps that MaterialEditor pulls in via avatarStore ─────────────────
+vi.mock('@sentry/nextjs', () => ({ addBreadcrumb: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({ supabase: {}, getSupabaseAdmin: () => ({}) }))
 vi.mock('@/lib/skeleton', () => ({
   getBone: () => null,
@@ -106,6 +107,7 @@ const placedBitsRef = (avatarStoreMock as unknown as {
 
 // Imports must come AFTER the mocks (and after the captured-ref import above)
 import MaterialEditor from '@/components/editor/MaterialEditor'
+import { _clearGlbCacheForTests } from '@/lib/glbCache'
 
 function makeInstance(): BitInstance {
   return {
@@ -128,6 +130,7 @@ describe('MaterialEditor GLB readback', () => {
     mockReadMaterialFromGlb.mockReset()
     setBitMaterialFromGlb.mockReset()
     placedBitsRef.current = []
+    _clearGlbCacheForTests()
   })
   afterEach(() => cleanup())
 

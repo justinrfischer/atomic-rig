@@ -12,6 +12,7 @@ import type {
 } from '@/lib/materialTypes'
 import { defaultChannels } from '@/lib/materialTypes'
 import { readMaterialFromGlb } from '@/lib/bitUpload'
+import { fetchGlbCached } from '@/lib/glbCache'
 import MaterialChannelRow from './MaterialChannelRow'
 import ProceduralMapSlot from './ProceduralMapSlot'
 
@@ -128,15 +129,7 @@ export default function MaterialEditor({ instance }: MaterialEditorProps) {
       return
     }
     let cancelled = false
-    fetch(modelPath)
-      .then((r) => {
-        // Guard against signed-URL expiry / 4xx returning HTML error bodies —
-        // without this, an HTML payload flows through to GLTFLoader and only
-        // fails inside readMaterialFromGlb, silently dropping the baked
-        // material (e.g. roughness=0.75 from the GLB) for the default 0.5.
-        if (!r.ok) throw new Error(`Material GLB fetch failed: HTTP ${r.status}`)
-        return r.arrayBuffer()
-      })
+    fetchGlbCached(modelPath)
       .then((buf) => readMaterialFromGlb(buf))
       .then((channels) => {
         if (cancelled) return
