@@ -104,6 +104,9 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
   // to the already-centered buffer, not the original.
   const [processedModelBuffer, setProcessedModelBuffer] = useState<ArrayBuffer | null>(null)
   const [processedModelUrl, setProcessedModelUrl] = useState<string | null>(null)
+  // Blob URL created from the cached ArrayBuffer — lets BitRotationPreview's
+  // useGLTF load from a local blob instead of issuing a second network request.
+  const [cachedModelBlobUrl, setCachedModelBlobUrl] = useState<string | null>(null)
   const [centering, setCentering] = useState(false)
   const [repairingNormals, setRepairingNormals] = useState(false)
   const [pivotApplied, setPivotApplied] = useState(false)
@@ -133,6 +136,7 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
         setRotationDirty(false)
         setProcessedModelBuffer(null)
         setProcessedModelUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return null })
+        setCachedModelBlobUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return null })
         setPivotApplied(false)
         setNormalsApplied(false)
         setMaterialDirty(false)
@@ -142,6 +146,10 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
         try {
           const modelUrl = data.signedModelUrl ?? data.model_path
           const buf = await fetchGlbCached(modelUrl)
+          if (!cancelled) {
+            const blobUrl = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }))
+            setCachedModelBlobUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return blobUrl })
+          }
           const channels = await readMaterialFromGlb(buf)
           if (!cancelled) setMaterialChannels(channels)
         } catch (e) {
@@ -168,6 +176,7 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
   // Revoke object URLs when they change
   useEffect(() => () => { if (pendingThumbnailUrl) URL.revokeObjectURL(pendingThumbnailUrl) }, [pendingThumbnailUrl])
   useEffect(() => () => { if (processedModelUrl) URL.revokeObjectURL(processedModelUrl) }, [processedModelUrl])
+  useEffect(() => () => { if (cachedModelBlobUrl) URL.revokeObjectURL(cachedModelBlobUrl) }, [cachedModelBlobUrl])
 
   const handleEulerChange = useCallback((e: [number, number, number]) => {
     setEuler(e)
@@ -277,8 +286,10 @@ export default function BitEditorModal({ bitId, onClose, onSaved }: BitEditorMod
   const title = loading ? 'Loading…' : isOwner ? 'Edit Bit' : 'View Bit'
   const DEG = 180 / Math.PI
 
-  // processedModelUrl (blob URL) reflects the latest geometry op result
-  const modelUrl = processedModelUrl ?? bit?.signedModelUrl ?? bit?.model_path ?? ''
+  // processedModelUrl (blob URL) reflects the latest geometry op result.
+  // cachedModelBlobUrl is the blob created from the fetchGlbCached buffer —
+  // keeps BitRotationPreview's useGLTF from issuing a second network request.
+  const modelUrl = processedModelUrl ?? cachedModelBlobUrl ?? ''
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
