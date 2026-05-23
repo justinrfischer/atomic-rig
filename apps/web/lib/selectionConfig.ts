@@ -9,12 +9,12 @@ export const SELECTION_CONFIG = {
   primary: {
     color: '#3b9eff',
     hiddenEdgeColor: '#1a3d6b',
-    edgeStrength: 800,
+    edgeStrength: 1200,
     pulseSpeed: 0,
     blur: true,
     kernelSize: 1, // KernelSize: 0=VERY_SMALL … 5=HUGE
     xRay: true,
-    resolutionScale: 0.25, // lower = thicker edge
+    resolutionScale: 0.15, // lower = thicker edge
     multisampling: 0,
     patternScale: 1,
     selectionLayer: 10, // Three.js layer used for depth pass — must differ from secondary
@@ -24,12 +24,12 @@ export const SELECTION_CONFIG = {
   secondary: {
     color: '#5b8fbf',        // muted steel blue, distinct from primary bright blue
     hiddenEdgeColor: '#2a4060',
-    edgeStrength: 300,       // visibly weaker than primary (800) to show hierarchy
+    edgeStrength: 500,       // visibly weaker than primary (1200) to show hierarchy
     pulseSpeed: 0,
     blur: true,
     kernelSize: 1,
     xRay: true,
-    resolutionScale: 0.5,    // slightly thinner than primary (0.25)
+    resolutionScale: 0.25,    // slightly thinner than primary (0.15)
     multisampling: 0,
     patternScale: 1,
     selectionLayer: 11,      // Must differ from primary
