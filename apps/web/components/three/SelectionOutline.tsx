@@ -119,9 +119,8 @@ export function SelectionOutline() {
         blur={SELECTION_CONFIG.primary.blur}
         kernelSize={SELECTION_CONFIG.primary.kernelSize}
         xRay={SELECTION_CONFIG.primary.xRay}
-        resolutionScale={SELECTION_CONFIG.primary.resolutionScale}
-        multisampling={SELECTION_CONFIG.primary.multisampling}
-        patternScale={SELECTION_CONFIG.primary.patternScale}
+        width={SELECTION_CONFIG.primary.width}
+        height={SELECTION_CONFIG.primary.height}
         blendFunction={BLEND_FUNCTIONS[SELECTION_CONFIG.primary.blendFunction]}
       />
       <Outline
@@ -134,9 +133,8 @@ export function SelectionOutline() {
         blur={SELECTION_CONFIG.secondary.blur}
         kernelSize={SELECTION_CONFIG.secondary.kernelSize}
         xRay={SELECTION_CONFIG.secondary.xRay}
-        resolutionScale={SELECTION_CONFIG.secondary.resolutionScale}
-        multisampling={SELECTION_CONFIG.secondary.multisampling}
-        patternScale={SELECTION_CONFIG.secondary.patternScale}
+        width={SELECTION_CONFIG.secondary.width}
+        height={SELECTION_CONFIG.secondary.height}
         blendFunction={BLEND_FUNCTIONS[SELECTION_CONFIG.secondary.blendFunction]}
       />
     </EffectComposer>

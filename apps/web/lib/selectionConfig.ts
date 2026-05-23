@@ -14,11 +14,10 @@ export const SELECTION_CONFIG = {
     blur: true,
     kernelSize: 1, // KernelSize: 0=VERY_SMALL … 5=HUGE
     xRay: true,
-    resolutionScale: 0.15, // lower = thicker edge
-    multisampling: 0,
-    patternScale: 1,
+    width: 256,  // absolute pixels — DPR-independent; lower = thicker edge
+    height: 256,
     selectionLayer: 10, // Three.js layer used for depth pass — must differ from secondary
-    blendFunction: 'SCREEN', // ALPHA=opaque edge only, SCREEN=additive, NORMAL=replaces full screen
+    blendFunction: 'ALPHA', // ALPHA=opaque solid edge; SCREEN=additive (invisible on dark bg)
   },
 
   secondary: {
@@ -29,11 +28,10 @@ export const SELECTION_CONFIG = {
     blur: true,
     kernelSize: 1,
     xRay: true,
-    resolutionScale: 0.25,    // slightly thinner than primary (0.15)
-    multisampling: 0,
-    patternScale: 1,
+    width: 384,  // slightly higher res = slightly thinner than primary
+    height: 384,
     selectionLayer: 11,      // Must differ from primary
-    blendFunction: 'ALPHA',  // ALPHA gives clean opaque color, SCREEN washes out on bright backgrounds
+    blendFunction: 'ALPHA',
   },
 
   outliner: {
