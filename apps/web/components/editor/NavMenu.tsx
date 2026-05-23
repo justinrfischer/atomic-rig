@@ -362,13 +362,16 @@ export default function NavMenu(props: NavMenuProps) {
               onClick={wrap(props.onSave)}
               data-testid="menu-item-save"
             />
-            <MenuItem
-              label="Share Avatar"
-              icon={<IconShare />}
-              disabled={props.shareDisabled}
-              onClick={wrap(props.onShare)}
-              data-testid="menu-item-share"
-            />
+            {/* Share Avatar — temporarily disabled */}
+            {false && (
+              <MenuItem
+                label="Share Avatar"
+                icon={<IconShare />}
+                disabled={props.shareDisabled}
+                onClick={wrap(props.onShare)}
+                data-testid="menu-item-share"
+              />
+            )}
             <MenuItem
               label="Download"
               icon={<IconExport />}

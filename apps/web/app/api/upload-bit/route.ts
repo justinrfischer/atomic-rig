@@ -172,15 +172,11 @@ export async function POST(request: NextRequest) {
       }
     }
     
-    // 11. Get public URLs
-    const { data: modelUrlData } = supabaseAdmin.storage
-      .from('user-uploads')
-      .getPublicUrl(modelFileName)
-    
+    // 11. Get thumbnail public URL (thumbnails bucket is intentionally public)
     const { data: thumbnailUrlData } = thumbnailData
       ? supabaseAdmin.storage.from('thumbnails').getPublicUrl(thumbnailFileName)
       : { data: null }
-    
+
     // 12. Insert metadata into bits table
     const { data: bitData, error: dbError } = await (supabaseAdmin as any)
       .from('bits')
@@ -188,7 +184,7 @@ export async function POST(request: NextRequest) {
         user_id: userId,
         name: finalName,
         description: description || null,
-        model_path: modelUrlData.publicUrl,
+        model_path: `user-uploads:${modelFileName}`,
         thumbnail_path: thumbnailUrlData?.publicUrl || null,
         category,
         tags,

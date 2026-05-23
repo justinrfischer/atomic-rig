@@ -190,7 +190,7 @@ describe('NavMenu', () => {
       expect(within(menu).getByTestId('menu-item-save')).toHaveTextContent('Saving…')
     })
 
-    it('calls onShare and closes the menu', async () => {
+    it.skip('calls onShare and closes the menu', async () => {
       const onShare = vi.fn()
       const menu = await openMenu(user, buildProps({ onShare }))
       await user.click(within(menu).getByTestId('menu-item-share'))
@@ -198,7 +198,7 @@ describe('NavMenu', () => {
       expect(screen.queryByTestId('nav-menu-dropdown')).toBeNull()
     })
 
-    it('disables Share when shareDisabled is true', async () => {
+    it.skip('disables Share when shareDisabled is true', async () => {
       const menu = await openMenu(user, buildProps({ shareDisabled: true }))
       expect(within(menu).getByTestId('menu-item-share')).toBeDisabled()
     })
