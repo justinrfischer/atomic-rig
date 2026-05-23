@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import fs from 'fs'
+import path from 'path'
 import { getSupabaseAdmin } from '@/lib/supabase'
 
 // Shared with /api/user-bits — extracts bucket + relative path from any stored path format.
@@ -60,22 +62,28 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ bits: [] })
     }
 
-    // Generate signed URLs so bits in private buckets load correctly.
-    // Signed URLs expire in 7 days — consistent with /api/user-bits.
+    const catalogDir = path.join(process.cwd(), 'public', 'models', 'bits', 'catalog')
+
+    // Resolve model_path: use bundled /public file when available, else fall back to signed URL.
     const bits = await Promise.all(
       dbBits.map(async (bit: any) => {
         let model_path = bit.model_path
         let thumbnail_path = bit.thumbnail_path
 
         if (model_path) {
-          const { bucket, path } = resolveStoragePath(model_path, 'user-uploads')
-          const { data } = await supabase.storage.from(bucket).createSignedUrl(path, 604800)
-          if (data?.signedUrl) model_path = data.signedUrl
+          const localFile = path.join(catalogDir, `${bit.id}.glb`)
+          if (fs.existsSync(localFile)) {
+            model_path = `/models/bits/catalog/${bit.id}.glb`
+          } else {
+            const { bucket, path: storagePath } = resolveStoragePath(model_path, 'user-uploads')
+            const { data } = await supabase.storage.from(bucket).createSignedUrl(storagePath, 604800)
+            if (data?.signedUrl) model_path = data.signedUrl
+          }
         }
 
         if (thumbnail_path) {
-          const { bucket, path } = resolveStoragePath(thumbnail_path, 'thumbnails')
-          const { data } = await supabase.storage.from(bucket).createSignedUrl(path, 604800)
+          const { bucket, path: storagePath } = resolveStoragePath(thumbnail_path, 'thumbnails')
+          const { data } = await supabase.storage.from(bucket).createSignedUrl(storagePath, 604800)
           if (data?.signedUrl) thumbnail_path = data.signedUrl
         }
 
