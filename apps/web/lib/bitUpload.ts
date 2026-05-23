@@ -8,7 +8,6 @@
  * Only call analyzeModel and generateThumbnail from client components.
  */
 
-import { supabase } from './supabase'
 import { defaultChannels, type MaterialChannels } from './materialTypes'
 
 // Dynamic imports for Three.js (client-only)
@@ -55,12 +54,6 @@ export interface BitMetadata {
   category: string
   tags: string[]
   preferredJointTypes: string[]
-}
-
-export interface UploadResult {
-  success: boolean
-  bitId?: string
-  error?: string
 }
 
 // ============================================
@@ -644,116 +637,4 @@ export async function generateThumbnail(fileBuffer: ArrayBuffer, materialChannel
       }
     )
   })
-}
-
-// ============================================
-// Upload to Supabase
-// ============================================
-
-export async function uploadToSupabase(
-  file: File,
-  metadata: BitMetadata,
-  userId: string
-): Promise<UploadResult> {
-  try {
-    // Read file as ArrayBuffer
-    const fileBuffer = await file.arrayBuffer()
-    
-    // Generate unique filenames
-    const timestamp = Date.now()
-    const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
-    const modelFileName = `${userId}/${timestamp}_${sanitizedFileName}`
-    const thumbnailFileName = `${userId}/${timestamp}_${sanitizedFileName.replace('.glb', '.png')}`
-    
-    // 1. Analyze model
-    console.log('Analyzing model...')
-    const analysis = await analyzeModel(fileBuffer)
-    
-    // 2. Generate thumbnail
-    console.log('Generating thumbnail...')
-    const thumbnailBlob = await generateThumbnail(fileBuffer)
-    
-    // 3. Upload model to Supabase Storage
-    console.log('Uploading model to storage...')
-    const { data: modelData, error: modelError } = await supabase.storage
-      .from('user-uploads')
-      .upload(modelFileName, file, {
-        contentType: 'model/gltf-binary',
-        upsert: false
-      })
-    
-    if (modelError) {
-      throw new Error(`Failed to upload model: ${modelError.message}`)
-    }
-    
-    // 4. Upload thumbnail to Supabase Storage
-    console.log('Uploading thumbnail to storage...')
-    const { data: thumbnailData, error: thumbnailError } = await supabase.storage
-      .from('thumbnails')
-      .upload(thumbnailFileName, thumbnailBlob, {
-        contentType: 'image/png',
-        upsert: false
-      })
-    
-    if (thumbnailError) {
-      console.warn('Failed to upload thumbnail:', thumbnailError.message)
-      // Continue anyway - thumbnail is optional
-    }
-    
-    // 5. Get public URLs
-    const { data: modelUrlData } = supabase.storage
-      .from('user-uploads')
-      .getPublicUrl(modelFileName)
-    
-    const { data: thumbnailUrlData } = thumbnailData
-      ? supabase.storage.from('thumbnails').getPublicUrl(thumbnailFileName)
-      : { data: null }
-    
-    // 6. Insert metadata into bits table
-    console.log('Saving metadata to database...')
-    const { data: bitData, error: dbError } = await (supabase as any)
-      .from('bits')
-      .insert({
-        user_id: userId,
-        name: metadata.name,
-        description: metadata.description || null,
-        model_path: modelUrlData.publicUrl,
-        thumbnail_path: thumbnailUrlData?.publicUrl || null,
-        category: metadata.category,
-        tags: metadata.tags,
-        preferred_joint_types: metadata.preferredJointTypes,
-        bounding_box: {
-          x: analysis.boundingBox.x,
-          y: analysis.boundingBox.y,
-          z: analysis.boundingBox.z
-        },
-        vertex_count: analysis.vertexCount,
-        default_material: 'plastic',
-        is_public: false,
-        is_approved: true
-      })
-      .select('id')
-      .single()
-    
-    if (dbError) {
-      // Cleanup: Delete uploaded files if database insert fails
-      await supabase.storage.from('user-uploads').remove([modelFileName])
-      if (thumbnailData) {
-        await supabase.storage.from('thumbnails').remove([thumbnailFileName])
-      }
-      throw new Error(`Failed to save to database: ${dbError.message}`)
-    }
-    
-    console.log('Upload complete!')
-    return {
-      success: true,
-      bitId: bitData.id
-    }
-  } catch (error) {
-    console.error('Upload failed:', error)
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred'
-    }
-  }
 }
