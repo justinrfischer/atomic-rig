@@ -7,6 +7,7 @@ import { getBone, getAllBoneNames, type SkeletonBone } from '@/lib/skeleton'
 import { ChevronDown, ChevronRight, Save } from 'lucide-react'
 import MaterialEditor from './MaterialEditor'
 import { useSaveAvatar } from '@/lib/hooks/useSaveAvatar'
+import { STUDIO_PRESETS, type StudioPreset } from '@/lib/studioPresets'
 import { useUser } from '@clerk/nextjs'
 import BitEditorModal from './BitEditorModal'
 
@@ -418,14 +419,6 @@ function BitActions({ instance }: { instance: BitInstance }) {
 /**
  * Background color presets
  */
-const BG_PRESETS = [
-  '#e8eef8',
-  '#ffffff',
-  '#f0f0f0',
-  '#808080',
-  '#1a1a2e',
-  '#000000',
-]
 
 /**
  * Avatar Properties Component
@@ -445,17 +438,8 @@ function AvatarProperties() {
     toggleEnvironment,
     toggleJointHandles,
     toggleGrid,
-    backgroundColor,
-    setBackgroundColor,
-    splatPosition,
-    splatRotation,
-    splatScale,
-    splatVisible,
-    setSplatPosition,
-    setSplatRotation,
-    setSplatScale,
-    setSplatVisible,
-    resetSplat,
+    studioBaseColor,
+    setStudioBaseColor,
     vertexCount,
   } = useAvatarStore()
 
@@ -500,115 +484,40 @@ function AvatarProperties() {
         </div>
       </PropertySection>
 
-      <PropertySection title="Background" defaultOpen={true}>
-        <div className="flex items-center gap-2 flex-wrap">
-          {BG_PRESETS.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              title={preset}
-              onClick={() => setBackgroundColor(preset)}
-              className={`w-6 h-6 rounded border-2 transition-all ${
-                backgroundColor === preset
-                  ? 'border-blue-500 scale-110'
-                  : 'border-transparent hover:border-blue-300'
-              }`}
-              style={{ backgroundColor: preset }}
-            />
-          ))}
-          <div title="Custom color" className="relative w-6 h-6">
-            <div
-              className="block w-6 h-6 rounded border-2 border-dashed border-blue-200 cursor-pointer focus-within:border-blue-500"
-              style={{ backgroundColor }}
-            />
-            <input
-              type="color"
-              value={backgroundColor}
-              onChange={(e) => setBackgroundColor(e.target.value)}
-              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-            />
+      <PropertySection title="Scene" defaultOpen={true}>
+        <div className="space-y-3">
+          <div className="flex gap-1.5">
+            {(Object.keys(STUDIO_PRESETS) as StudioPreset[]).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setStudioBaseColor(STUDIO_PRESETS[preset])}
+                className={`flex-1 px-2 py-1.5 text-xs rounded-lg border transition-colors capitalize ${
+                  studioBaseColor === STUDIO_PRESETS[preset]
+                    ? 'bg-blue-500 text-white border-blue-400'
+                    : 'bg-white/60 text-slate-600 border-blue-100 hover:border-blue-300'
+                }`}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+          <div>
+            <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 block mb-1">
+              Custom
+            </label>
+            <div className="relative w-full h-8 rounded-lg overflow-hidden border border-blue-100">
+              <div className="absolute inset-0" style={{ backgroundColor: studioBaseColor }} />
+              <input
+                type="color"
+                value={studioBaseColor}
+                onChange={(e) => setStudioBaseColor(e.target.value)}
+                className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+              />
+            </div>
           </div>
         </div>
       </PropertySection>
-
-      {showEnvironment && (
-        <PropertySection title="Scene Environment" defaultOpen={true}>
-          <div className="space-y-3">
-            {/* Visibility */}
-            <label className="flex items-center justify-between cursor-pointer">
-              <span className="text-xs text-slate-500">Background Visible</span>
-              <input type="checkbox" checked={splatVisible} onChange={() => setSplatVisible(!splatVisible)}
-                className="w-4 h-4 rounded border-blue-200 text-blue-600 accent-blue-500 cursor-pointer" />
-            </label>
-
-            {/* Position */}
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Position</label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(['X', 'Y', 'Z'] as const).map((axis, i) => (
-                  <div key={axis}>
-                    <label className="text-[10px] text-slate-400">{axis}</label>
-                    <input type="number" step="0.1"
-                      value={splatPosition[i].toFixed(2)}
-                      onChange={(e) => {
-                        const v = parseFloat(e.target.value) || 0
-                        const next: [number, number, number] = [...splatPosition] as [number, number, number]
-                        next[i] = v
-                        setSplatPosition(next)
-                      }}
-                      className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-100 text-slate-700 rounded-lg focus:outline-none focus:border-blue-300"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Rotation */}
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Rotation (rad)</label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(['X', 'Y', 'Z'] as const).map((axis, i) => (
-                  <div key={axis}>
-                    <label className="text-[10px] text-slate-400">{axis}</label>
-                    <input type="number" step="0.1"
-                      value={splatRotation[i].toFixed(2)}
-                      onChange={(e) => {
-                        const v = parseFloat(e.target.value) || 0
-                        const next: [number, number, number] = [...splatRotation] as [number, number, number]
-                        next[i] = v
-                        setSplatRotation(next)
-                      }}
-                      className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-100 text-slate-700 rounded-lg focus:outline-none focus:border-blue-300"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Scale */}
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Scale</label>
-              <input type="number" step="0.1" min="0.01"
-                value={splatScale}
-                onChange={(e) => setSplatScale(parseFloat(e.target.value) || 1)}
-                className="w-full px-2 py-1 text-xs bg-white/60 border border-blue-100 text-slate-700 rounded-lg focus:outline-none focus:border-blue-300"
-              />
-            </div>
-
-            {/* Actions */}
-            <div className="flex gap-1.5 pt-1 border-t border-blue-50">
-              <button onClick={resetSplat}
-                className="flex-1 px-2 py-1.5 text-xs bg-white/60 hover:bg-slate-100 text-slate-600 border border-blue-100 rounded-lg transition-colors">
-                Reset
-              </button>
-              <button onClick={() => setSplatRotation([splatRotation[0], splatRotation[1], (splatRotation[2] + Math.PI) % (2 * Math.PI)])}
-                className="flex-1 px-2 py-1.5 text-xs bg-white/60 hover:bg-slate-100 text-slate-600 border border-blue-100 rounded-lg transition-colors">
-                Flip 180°
-              </button>
-            </div>
-          </div>
-        </PropertySection>
-      )}
       
       <PropertySection title="Statistics" defaultOpen={false}>
         <div className="space-y-2 text-xs">
