@@ -15,8 +15,6 @@ export const SELECTION_CONFIG = {
     kernelSize: 1, // KernelSize: 0=VERY_SMALL … 5=HUGE
     xRay: true,
     resolutionScale: 0.25, // lower = thicker edge
-    multisampling: 0,
-    patternScale: 1,
     selectionLayer: 10, // Three.js layer used for depth pass — must differ from secondary
     blendFunction: 'SCREEN', // ALPHA=opaque edge only, SCREEN=additive, NORMAL=replaces full screen
   },
@@ -30,8 +28,6 @@ export const SELECTION_CONFIG = {
     kernelSize: 1,
     xRay: true,
     resolutionScale: 0.5,    // slightly thinner than primary (0.25)
-    multisampling: 0,
-    patternScale: 1,
     selectionLayer: 11,      // Must differ from primary
     blendFunction: 'ALPHA',  // ALPHA gives clean opaque color, SCREEN washes out on bright backgrounds
   },
