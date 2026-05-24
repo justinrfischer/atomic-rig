@@ -114,6 +114,7 @@ interface AvatarStore {
   // Viewport Settings
   showSkeletonHelpers: boolean         // Show/hide skeleton helper meshes (bone cylinders + joint spheres)
   showEnvironment: boolean            // Show/hide environment (splat) in viewport
+  studioBaseColor: string             // HSL base color for studio environment; drives full palette
   showJointHandles: boolean           // Show/hide joint selection handles
   showGrid: boolean                   // Show/hide ground plane grid
   backgroundColor: string              // Viewport clear color, persisted to localStorage
@@ -191,6 +192,7 @@ interface AvatarStore {
   // Actions - Viewport Settings
   toggleSkeletonHelpers: () => void
   toggleEnvironment: () => void
+  setStudioBaseColor: (color: string) => void
   toggleJointHandles: () => void
   toggleGrid: () => void
   setBackgroundColor: (color: string) => void
@@ -297,6 +299,9 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
   showEnvironment: typeof window !== 'undefined'
     ? localStorage.getItem('showEnvironment') !== 'false'
     : true,
+  studioBaseColor: typeof window !== 'undefined' && localStorage.getItem('studioBaseColor')
+    ? localStorage.getItem('studioBaseColor')!
+    : '#e0e0e0',
   showJointHandles: true,
   showGrid: true,
   backgroundColor: typeof window !== 'undefined' && localStorage.getItem('backgroundColor')
@@ -904,7 +909,12 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
       return { showEnvironment: newValue }
     })
   },
-  
+
+  setStudioBaseColor: (color: string) => {
+    if (typeof window !== 'undefined') localStorage.setItem('studioBaseColor', color)
+    set({ studioBaseColor: color })
+  },
+
   toggleJointHandles: () => {
     set((state) => ({ showJointHandles: !state.showJointHandles }))
   },
