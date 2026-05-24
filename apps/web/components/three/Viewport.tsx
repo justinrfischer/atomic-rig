@@ -6,13 +6,13 @@ import { OrbitControls, Grid, Environment } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import Skeleton from './Skeleton'
 import TransformableBit from './TransformableBit'
-import SplatMesh from './SplatMesh'
+import { StudioEnvironment } from './StudioEnvironment'
 import { VertexCountTracker } from './VertexCountTracker'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { WebGLErrorBoundary } from './WebGLErrorBoundary'
 import MirrorDialog from '../ui/MirrorDialog'
 import { Box3, Vector3, Sphere, Raycaster, Vector2 } from 'three'
-import { clearSplatCache } from '@/lib/splatLoader'
+import { deriveStudioColors } from '@/lib/studioPresets'
 import { toast } from 'sonner'
 import { blendToPlacementPose, blendBackFromPlacementPose } from '@/lib/animationManager'
 import { captureChoreoState, applyCameraChoreography } from '@/lib/cameraChoreography'
@@ -442,11 +442,7 @@ export default function Viewport() {
     showEnvironment,
     showJointHandles,
     showGrid,
-    backgroundColor,
-    splatPosition,
-    splatRotation,
-    splatScale,
-    splatVisible,
+    studioBaseColor,
   } = useAvatarStore()
   
   const [isLoading, setIsLoading] = useState(false)
@@ -459,12 +455,6 @@ export default function Viewport() {
   const canvasKeyRef = useRef('stable-canvas-key')
   
   // Clear splat cache on unmount to prevent rendering issues when navigating
-  useEffect(() => {
-    return () => {
-      clearSplatCache()
-    }
-  }, [])
-  
   // Focus on selected object - triggers event for FocusHelper inside Canvas
   const focusOnSelected = useCallback(() => {
     window.dispatchEvent(new Event('triggerFocus'))
@@ -696,7 +686,7 @@ export default function Viewport() {
       <div ref={canvasRef} className="w-full h-full" style={{ touchAction: 'none' }}>
         <Canvas key={canvasKeyRef.current} {...canvasProps}>
           <SelectionOutline />
-          <SceneClearColor color={backgroundColor} />
+          <SceneClearColor color={deriveStudioColors(studioBaseColor).backgroundColor} />
         {/* Lighting */}
         <ambientLight intensity={0.5} />
         <directionalLight 
@@ -716,23 +706,7 @@ export default function Viewport() {
           />
         )}
         
-        {/* Gaussian Splat Environment */}
-        {showEnvironment && splatVisible && (
-          <Suspense fallback={
-            <mesh position={[0, 0, 0]}>
-              <boxGeometry args={[0.1, 0.1, 0.1]} />
-              <meshStandardMaterial color="red" />
-            </mesh>
-          }>
-            <SplatMesh 
-              url="/models/environment/robo_room_scene.ply"
-              position={splatPosition}
-              rotation={splatRotation}
-              scale={splatScale}
-              visible={splatVisible}
-            />
-          </Suspense>
-        )}
+        {showEnvironment && <StudioEnvironment baseColor={studioBaseColor} />}
         
         {/* 3D Content */}
         <Skeleton
