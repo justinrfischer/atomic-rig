@@ -80,6 +80,13 @@ export function StudioEnvironment({ baseColor }: Props) {
     []
   )
 
+  const shadowMat = useMemo(() => {
+    const m = new THREE.ShadowMaterial({ opacity: 0.35 })
+    m.polygonOffset = true
+    m.polygonOffsetFactor = -1
+    return m
+  }, [])
+
   useEffect(() => {
     wallMat.uniforms.uFloorColor.value.set(colors.floorColor)
     wallMat.uniforms.uWallColor.value.set(colors.wallColor)
@@ -94,6 +101,8 @@ export function StudioEnvironment({ baseColor }: Props) {
       <mesh geometry={wallGeo} material={wallMat} />
       {/* Flat floor disc — FrontSide (normal points up, camera looks down at it) */}
       <mesh geometry={floorGeo} material={floorMat} rotation={[-Math.PI / 2, 0, 0]} />
+      {/* Shadow-only overlay — ShadowMaterial darkens only where shadows fall */}
+      <mesh geometry={floorGeo} material={shadowMat} rotation={[-Math.PI / 2, 0, 0]} receiveShadow />
     </group>
   )
 }
