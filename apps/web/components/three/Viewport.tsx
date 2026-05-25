@@ -2,22 +2,22 @@
 
 import { useState, useRef, useEffect, Suspense, useMemo, useCallback } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
-import { OrbitControls, Grid, Environment } from '@react-three/drei'
+import { OrbitControls, Grid, Stage, Environment } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import Skeleton from './Skeleton'
 import TransformableBit from './TransformableBit'
-import SplatMesh from './SplatMesh'
 import { VertexCountTracker } from './VertexCountTracker'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { WebGLErrorBoundary } from './WebGLErrorBoundary'
 import MirrorDialog from '../ui/MirrorDialog'
 import { Box3, Vector3, Sphere, Raycaster, Vector2 } from 'three'
-import { clearSplatCache } from '@/lib/splatLoader'
+import { deriveStudioColors } from '@/lib/studioPresets'
 import { toast } from 'sonner'
 import { blendToPlacementPose, blendBackFromPlacementPose } from '@/lib/animationManager'
 import { captureChoreoState, applyCameraChoreography } from '@/lib/cameraChoreography'
 import { SelectionRegistryProvider } from './selectionRegistry'
 import { SelectionOutline } from './SelectionOutline'
+import { StudioEnvironment } from './StudioEnvironment'
 
 // Sets the WebGL clear color to match the light page background
 function SceneClearColor({ color }: { color: string }) {
@@ -442,11 +442,7 @@ export default function Viewport() {
     showEnvironment,
     showJointHandles,
     showGrid,
-    backgroundColor,
-    splatPosition,
-    splatRotation,
-    splatScale,
-    splatVisible,
+    studioBaseColor,
   } = useAvatarStore()
   
   const [isLoading, setIsLoading] = useState(false)
@@ -459,12 +455,6 @@ export default function Viewport() {
   const canvasKeyRef = useRef('stable-canvas-key')
   
   // Clear splat cache on unmount to prevent rendering issues when navigating
-  useEffect(() => {
-    return () => {
-      clearSplatCache()
-    }
-  }, [])
-  
   // Focus on selected object - triggers event for FocusHelper inside Canvas
   const focusOnSelected = useCallback(() => {
     window.dispatchEvent(new Event('triggerFocus'))
@@ -696,52 +686,25 @@ export default function Viewport() {
       <div ref={canvasRef} className="w-full h-full" style={{ touchAction: 'none' }}>
         <Canvas key={canvasKeyRef.current} {...canvasProps}>
           <SelectionOutline />
-          <SceneClearColor color={backgroundColor} />
+          <SceneClearColor color={deriveStudioColors(studioBaseColor).backgroundColor} />
         {/* Lighting */}
         <ambientLight intensity={0.5} />
-        <directionalLight 
-          position={[5, 5, 5]} 
-          intensity={0.8}
-          castShadow
-          shadow-mapSize={[1024, 1024]}
-        />
+        <directionalLight position={[5, 5, 5]} intensity={0.8} castShadow shadow-mapSize={[1024, 1024]} />
         <directionalLight position={[-5, 3, -5]} intensity={0.3} />
-        
-        {/* HDRI Environment */}
-        {showEnvironment && (
-          <Environment
-            preset="city"
-            background={false}
-            blur={0}
-          />
-        )}
-        
-        {/* Gaussian Splat Environment */}
-        {showEnvironment && splatVisible && (
-          <Suspense fallback={
-            <mesh position={[0, 0, 0]}>
-              <boxGeometry args={[0.1, 0.1, 0.1]} />
-              <meshStandardMaterial color="red" />
-            </mesh>
-          }>
-            <SplatMesh 
-              url="/models/environment/robo_room_scene.ply"
-              position={splatPosition}
-              rotation={splatRotation}
-              scale={splatScale}
-              visible={splatVisible}
-            />
-          </Suspense>
-        )}
-        
+
+        {/* HDRI for reflections on bits */}
+        {showEnvironment && <Environment preset="city" background={false} />}
+
+        {/* Visual infinity cove backdrop */}
+        {showEnvironment && <StudioEnvironment baseColor={studioBaseColor} />}
+
         {/* 3D Content */}
         <Skeleton
           showHelpers={showSkeletonHelpers}
           enablePlacement={true}
           showJointHandles={showJointHandles}
         />
-        
-        {/* Render Placed Bits with Transform Controls */}
+
         {placedBits.map((instance) => (
           <WebGLErrorBoundary key={instance.id} fallback={null}>
             <Suspense fallback={null}>
