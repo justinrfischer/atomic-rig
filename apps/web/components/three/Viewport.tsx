@@ -2,11 +2,10 @@
 
 import { useState, useRef, useEffect, Suspense, useMemo, useCallback } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
-import { OrbitControls, Grid, Environment } from '@react-three/drei'
+import { OrbitControls, Grid, Stage, Environment } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import Skeleton from './Skeleton'
 import TransformableBit from './TransformableBit'
-import { StudioEnvironment } from './StudioEnvironment'
 import { VertexCountTracker } from './VertexCountTracker'
 import { useAvatarStore } from '@/lib/avatarStore'
 import { WebGLErrorBoundary } from './WebGLErrorBoundary'
@@ -18,6 +17,7 @@ import { blendToPlacementPose, blendBackFromPlacementPose } from '@/lib/animatio
 import { captureChoreoState, applyCameraChoreography } from '@/lib/cameraChoreography'
 import { SelectionRegistryProvider } from './selectionRegistry'
 import { SelectionOutline } from './SelectionOutline'
+import { StudioEnvironment } from './StudioEnvironment'
 
 // Sets the WebGL clear color to match the light page background
 function SceneClearColor({ color }: { color: string }) {
@@ -689,33 +689,22 @@ export default function Viewport() {
           <SceneClearColor color={deriveStudioColors(studioBaseColor).backgroundColor} />
         {/* Lighting */}
         <ambientLight intensity={0.5} />
-        <directionalLight 
-          position={[5, 5, 5]} 
-          intensity={0.8}
-          castShadow
-          shadow-mapSize={[1024, 1024]}
-        />
+        <directionalLight position={[5, 5, 5]} intensity={0.8} castShadow shadow-mapSize={[1024, 1024]} />
         <directionalLight position={[-5, 3, -5]} intensity={0.3} />
-        
-        {/* HDRI Environment */}
-        {showEnvironment && (
-          <Environment
-            preset="city"
-            background={false}
-            blur={0}
-          />
-        )}
-        
+
+        {/* HDRI for reflections on bits */}
+        {showEnvironment && <Environment preset="city" background={false} />}
+
+        {/* Visual infinity cove backdrop */}
         {showEnvironment && <StudioEnvironment baseColor={studioBaseColor} />}
-        
+
         {/* 3D Content */}
         <Skeleton
           showHelpers={showSkeletonHelpers}
           enablePlacement={true}
           showJointHandles={showJointHandles}
         />
-        
-        {/* Render Placed Bits with Transform Controls */}
+
         {placedBits.map((instance) => (
           <WebGLErrorBoundary key={instance.id} fallback={null}>
             <Suspense fallback={null}>

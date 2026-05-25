@@ -58,8 +58,8 @@ function hslToHex(h: number, s: number, l: number): string {
 export function deriveStudioColors(baseColor: string): StudioColors {
   const [h, s, l] = hexToHsl(baseColor)
   return {
-    floorColor:      hslToHex(h, s, Math.max(0,   l - 18)),
+    floorColor:      hslToHex(h, s, Math.min(100, l + 18)),
     wallColor:       baseColor,
-    backgroundColor: hslToHex(h, s, Math.min(100, l + 18)),
+    backgroundColor: hslToHex(h, s, Math.min(100, l + 8)),
   }
 }

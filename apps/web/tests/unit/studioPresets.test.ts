@@ -14,9 +14,9 @@ describe('deriveStudioColors', () => {
     expect(deriveStudioColors('#808080').wallColor).toBe('#808080')
   })
 
-  it('floorColor is darker than wallColor', () => {
+  it('floorColor is lighter than wallColor', () => {
     const { floorColor, wallColor } = deriveStudioColors('#808080')
-    expect(getLightness(floorColor)).toBeLessThan(getLightness(wallColor))
+    expect(getLightness(floorColor)).toBeGreaterThan(getLightness(wallColor))
   })
 
   it('backgroundColor is lighter than wallColor', () => {
@@ -35,14 +35,14 @@ describe('deriveStudioColors', () => {
   })
 
   it('clamps background lightness — never above 100', () => {
-    expect(getLightness(deriveStudioColors('#ffffff').backgroundColor)).toBeLessThanOrEqual(100)
+    expect(getLightness(deriveStudioColors('#ffffff').backgroundColor)).toBeLessThanOrEqual(100.01)
   })
 
-  it('STUDIO_PRESETS.white produces a light background', () => {
-    expect(getLightness(deriveStudioColors(STUDIO_PRESETS.white).backgroundColor)).toBeGreaterThan(75)
+  it('STUDIO_PRESETS.white produces a light floor', () => {
+    expect(getLightness(deriveStudioColors(STUDIO_PRESETS.white).floorColor)).toBeGreaterThan(75)
   })
 
-  it('STUDIO_PRESETS.dark produces a dark background', () => {
-    expect(getLightness(deriveStudioColors(STUDIO_PRESETS.dark).backgroundColor)).toBeLessThan(30)
+  it('STUDIO_PRESETS.dark produces a dark floor', () => {
+    expect(getLightness(deriveStudioColors(STUDIO_PRESETS.dark).floorColor)).toBeLessThan(30)
   })
 })

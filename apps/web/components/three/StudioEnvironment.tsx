@@ -4,107 +4,96 @@ import { useMemo, useEffect } from 'react'
 import * as THREE from 'three'
 import { deriveStudioColors } from '@/lib/studioPresets'
 
-const VERT = /* glsl */`
+const WALL_VERT = /* glsl */`
   varying float vGradient;
   void main() {
     vGradient = uv.y;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `
-
-const FRAG = /* glsl */`
+// Three-stop gradient: floor (bright) → wall (midtone) → sky (dark).
+// Both smoothsteps share the same midpoint so there is no gap or plateau —
+// the gradient is monotonically smooth with no double-bump artefact.
+const WALL_FRAG = /* glsl */`
   uniform vec3 uFloorColor;
   uniform vec3 uWallColor;
+  uniform vec3 uSkyColor;
   varying float vGradient;
   void main() {
-    float t = pow(vGradient, 0.6);
-    gl_FragColor = vec4(mix(uFloorColor, uWallColor, t), 1.0);
+    const float mid = 0.4;
+    float tWall = smoothstep(0.0, mid, vGradient);
+    float tSky  = smoothstep(mid, 1.0, vGradient);
+    vec3 color  = mix(uFloorColor, uWallColor, tWall);
+    color       = mix(color, uSkyColor, tSky);
+    gl_FragColor = vec4(color, 1.0);
   }
 `
 
-function buildCoveGeometry(): THREE.BufferGeometry {
-  const halfWidth   = 6    // ±6 m in X — wide enough for any orbit angle
-  const floorDepth  = 8    // floor front at Z = +8
-  const curveRadius = 2    // quarter-circle radius at floor/wall junction
-  const wallHeight  = 5    // flat wall above curve top
-  const curveSegs   = 12   // segments in the curved transition
+const RADIUS       = 8    // cylinder radius; camera (~r=3.8) is always inside
+const CURVE_RADIUS = 3.0  // quarter-circle transition radius
+const WALL_HEIGHT  = 5    // flat wall above curve top
+const CURVE_SEGS   = 20
+const LATHE_SEGS   = 64
+const FLOOR_RADIUS = RADIUS - CURVE_RADIUS  // floor disc matches curve base exactly
 
-  // Cross-section profile: { y, z, v }
-  // v = 0 at floor front, v = 1 at wall top (drives gradient)
-  const profile: Array<{ y: number; z: number; v: number }> = []
-
-  profile.push({ y: 0, z: floorDepth, v: 0 })    // floor front
-  profile.push({ y: 0, z: 0,          v: 0.05 })  // floor back / curve start
-
-  // Quarter-circle: center at (y=0, z=-curveRadius), sweeping 0 → π/2
-  // At angle 0:   z = -curveRadius + curveRadius = 0,          y = 0
-  // At angle π/2: z = -curveRadius + 0 = -curveRadius,         y = curveRadius
-  for (let i = 1; i <= curveSegs; i++) {
-    const angle = (i / curveSegs) * (Math.PI / 2)
-    profile.push({
-      y: curveRadius * Math.sin(angle),
-      z: -curveRadius + curveRadius * Math.cos(angle),
-      v: 0.05 + (i / curveSegs) * 0.45,
-    })
+function buildWallGeometry(): THREE.LatheGeometry {
+  // Profile in (r, y) — revolved around Y axis.
+  // Starts at curve base (floor level) so no flat disc is included.
+  // The flat disc is a separate mesh with FrontSide normals.
+  const points: THREE.Vector2[] = []
+  points.push(new THREE.Vector2(FLOOR_RADIUS, 0))
+  for (let i = 1; i <= CURVE_SEGS; i++) {
+    const angle = -Math.PI / 2 + (i / CURVE_SEGS) * (Math.PI / 2)
+    points.push(new THREE.Vector2(
+      FLOOR_RADIUS + CURVE_RADIUS * Math.cos(angle),
+      CURVE_RADIUS + CURVE_RADIUS * Math.sin(angle),
+    ))
   }
-
-  profile.push({ y: curveRadius + wallHeight, z: -curveRadius, v: 1.0 }) // wall top
-
-  const positions: number[] = []
-  const uvs: number[] = []
-  const indices: number[] = []
-
-  // Each profile point → two vertices (left: x=-halfWidth, right: x=+halfWidth)
-  for (const { y, z, v } of profile) {
-    positions.push(-halfWidth, y, z)
-    uvs.push(0, v)
-    positions.push(halfWidth, y, z)
-    uvs.push(1, v)
-  }
-
-  // Quads between consecutive profile rows (a=left-cur, b=right-cur, c=left-next, d=right-next)
-  for (let i = 0; i < profile.length - 1; i++) {
-    const a = i * 2, b = i * 2 + 1, c = (i + 1) * 2, d = (i + 1) * 2 + 1
-    indices.push(a, b, c)
-    indices.push(b, d, c)
-  }
-
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geo.setAttribute('uv',       new THREE.Float32BufferAttribute(uvs, 2))
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
-  return geo
+  points.push(new THREE.Vector2(RADIUS, CURVE_RADIUS + WALL_HEIGHT))
+  return new THREE.LatheGeometry(points, LATHE_SEGS)
 }
 
-interface Props {
-  baseColor: string
-}
+interface Props { baseColor: string }
 
 export function StudioEnvironment({ baseColor }: Props) {
-  const colors   = useMemo(() => deriveStudioColors(baseColor), [baseColor])
-  const geometry = useMemo(() => buildCoveGeometry(), [])
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: {
-          uFloorColor: { value: new THREE.Color(colors.floorColor) },
-          uWallColor:  { value: new THREE.Color(colors.wallColor) },
-        },
-        vertexShader:   VERT,
-        fragmentShader: FRAG,
-        side: THREE.FrontSide,
-      }),
+  const colors  = useMemo(() => deriveStudioColors(baseColor), [baseColor])
+  const wallGeo = useMemo(() => buildWallGeometry(), [])
+  const floorGeo = useMemo(() => new THREE.CircleGeometry(FLOOR_RADIUS, LATHE_SEGS), [])
+
+  const wallMat = useMemo(
+    () => new THREE.ShaderMaterial({
+      uniforms: {
+        uFloorColor: { value: new THREE.Color(colors.floorColor) },
+        uWallColor:  { value: new THREE.Color(colors.wallColor) },
+        uSkyColor:   { value: new THREE.Color(colors.backgroundColor) },
+      },
+      vertexShader: WALL_VERT, fragmentShader: WALL_FRAG,
+      side: THREE.BackSide,
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [] // created once; uniforms updated imperatively below
+    []
   )
 
-  // Update shader uniforms when colors change without recreating the material
-  useEffect(() => {
-    material.uniforms.uFloorColor.value.set(colors.floorColor)
-    material.uniforms.uWallColor.value.set(colors.wallColor)
-    material.uniformsNeedUpdate = true
-  }, [material, colors])
+  const floorMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: new THREE.Color(colors.floorColor) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  )
 
-  return <mesh geometry={geometry} material={material} receiveShadow />
+  useEffect(() => {
+    wallMat.uniforms.uFloorColor.value.set(colors.floorColor)
+    wallMat.uniforms.uWallColor.value.set(colors.wallColor)
+    wallMat.uniforms.uSkyColor.value.set(colors.backgroundColor)
+    wallMat.uniformsNeedUpdate = true
+    floorMat.color.set(colors.floorColor)
+  }, [wallMat, floorMat, colors])
+
+  return (
+    <group>
+      {/* Curved wall + vertical wall — BackSide so camera inside sees the inner surface */}
+      <mesh geometry={wallGeo} material={wallMat} />
+      {/* Flat floor disc — FrontSide (normal points up, camera looks down at it) */}
+      <mesh geometry={floorGeo} material={floorMat} rotation={[-Math.PI / 2, 0, 0]} />
+    </group>
+  )
 }
