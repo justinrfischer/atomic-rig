@@ -303,7 +303,7 @@ export const useAvatarStore = create<AvatarStore>((set, get) => ({
     ? localStorage.getItem('studioBaseColor')!
     : '#e0e0e0',
   showJointHandles: true,
-  showGrid: true,
+  showGrid: false,
   backgroundColor: typeof window !== 'undefined' && localStorage.getItem('backgroundColor')
     ? localStorage.getItem('backgroundColor')!
     : '#e8eef8',

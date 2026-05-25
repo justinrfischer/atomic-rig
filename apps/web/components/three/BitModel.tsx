@@ -61,6 +61,8 @@ const setBitMaterialFromGlb = useAvatarStore((s) => s.setBitMaterialFromGlb)
       clonedScene.traverse((child) => {
         if (child instanceof Mesh) {
           originalMaterials.current.set(child, child.material)
+          child.castShadow = true
+          child.receiveShadow = true
         }
       })
 
