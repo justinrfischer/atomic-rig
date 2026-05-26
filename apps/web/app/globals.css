@@ -38,6 +38,88 @@
   --radius-input: 0.75rem; /* 12px — inputs, selects */
 }
 
+/* ─── Dark mode token overrides ─────────────────────────────── */
+[data-theme="dark"] {
+  --color-page-bg: #050912;
+  --color-electric-blue: #3b82f6;
+  --color-indigo-deep: #0d1120;
+  --color-charcoal-blue: #080d1a;
+  --color-soft-blue-btn: rgba(59, 130, 246, 0.18);
+  --color-glass-border: rgba(59, 130, 246, 0.45);
+
+  --color-surface: rgba(8, 12, 28, 0.92);
+  --color-surface-raised: rgba(10, 15, 35, 0.85);
+  --color-border-subtle: rgba(59, 130, 246, 0.18);
+  --color-border-default: rgba(59, 130, 246, 0.38);
+
+  --color-text-primary: #e2e8f0;
+  --color-text-muted: #475569;
+  --color-text-faint: #334155;
+}
+
+/* ─── Dark glass panel ───────────────────────────────────────── */
+[data-theme="dark"] .glass-panel {
+  background: rgba(8, 12, 28, 0.95);
+  border-color: rgba(59, 130, 246, 0.42);
+  box-shadow:
+    0 0 20px rgba(59, 130, 246, 0.12),
+    0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* ─── Dark glass pill ────────────────────────────────────────── */
+[data-theme="dark"] .glass-pill {
+  background: rgba(8, 12, 28, 0.97);
+  border-color: rgba(59, 130, 246, 0.3);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(59, 130, 246, 0.08) inset;
+}
+
+/* ─── Dark active tab ────────────────────────────────────────── */
+[data-theme="dark"] .tab-active {
+  background: #0d1120;
+  color: #e2e8f0;
+  box-shadow: 0 2px 12px rgba(59, 130, 246, 0.2);
+}
+
+/* ─── Dark part preview ──────────────────────────────────────── */
+[data-theme="dark"] .part-preview {
+  background: radial-gradient(
+    circle at center,
+    rgba(13, 17, 40, 1) 0%,
+    rgba(5, 9, 18, 0.9) 100%
+  );
+}
+
+/* ─── Dark tree rows ─────────────────────────────────────────── */
+[data-theme="dark"] .tree-row:hover {
+  background-color: rgba(59, 130, 246, 0.1);
+}
+[data-theme="dark"] .tree-row.selected {
+  background-color: rgba(59, 130, 246, 0.2);
+}
+[data-theme="dark"] .tree-row.multi-selected {
+  background-color: rgba(59, 130, 246, 0.12);
+}
+
+/* ─── Dark range inputs ──────────────────────────────────────── */
+[data-theme="dark"] input[type="range"] {
+  background: rgba(59, 130, 246, 0.22);
+}
+
+/* ─── Dark scrollbars ────────────────────────────────────────── */
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: rgba(59, 130, 246, 0.3);
+}
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(59, 130, 246, 0.5);
+}
+
+/* ─── Dark viewport grid ─────────────────────────────────────── */
+[data-theme="dark"] .viewport-grid {
+  background-image:
+    linear-gradient(to right,  rgba(59, 130, 246, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(59, 130, 246, 0.08) 1px, transparent 1px);
+}
+
 /* ─── Base ───────────────────────────────────────────────────── */
 body {
   background: var(--color-page-bg);
