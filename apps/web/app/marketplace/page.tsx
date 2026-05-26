@@ -5,6 +5,7 @@ import type { BrowseResult } from '@/lib/types/marketplace'
 import MarketplaceBrowseGrid, { BrowseGridSkeleton } from '@/components/marketplace/MarketplaceBrowseGrid'
 import MarketplaceFilters from '@/components/marketplace/MarketplaceFilters'
 import MarketplaceCreatorCTA from '@/components/marketplace/MarketplaceCreatorCTA'
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton'
 
 export const metadata: Metadata = {
   title: 'Marketplace — Atomic Rig',
@@ -85,9 +86,9 @@ export default async function MarketplacePage({
   const q = params.q ?? ''
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
+    <div className="min-h-screen bg-[var(--color-page-bg)]">
       {/* Header */}
-      <header className="bg-white/80 backdrop-blur-sm border-b border-slate-200/60 sticky top-0 z-30">
+      <header className="glass-pill sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-4">
           <Link href="/editor" className="text-slate-700 hover:text-blue-600 transition-colors text-sm font-medium">
             ← Editor
@@ -113,6 +114,7 @@ export default async function MarketplacePage({
 
           {/* Sell / Dashboard CTA */}
           <MarketplaceCreatorCTA variant="header" />
+          <ThemeToggleButton />
         </div>
       </header>
 
