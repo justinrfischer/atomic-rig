@@ -20,6 +20,7 @@ import { BitGrid } from "@/components/bits/BitGrid";
 import BitCollectionGrid from "@/components/bits/BitCollectionGrid";
 import BitUploadModal from "@/components/editor/BitUploadModal";
 import BitEditorModal from "@/components/editor/BitEditorModal";
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import {
   listAvatars,
   loadAvatarFromCollection,
@@ -395,9 +396,9 @@ export default function ProfilePage() {
         onSuccess={handleUploadSuccess}
       />
 
-      <div className="h-screen bg-[#f8faff] flex overflow-hidden">
+      <div className="h-screen bg-[var(--color-page-bg)] flex overflow-hidden">
         {/* Left Sidebar */}
-        <aside className="w-56 bg-white/80 backdrop-blur-xl border-r border-blue-100/60 flex flex-col">
+        <aside className="w-56 glass-pill border-r border-[var(--color-border-subtle)] flex flex-col rounded-none">
           {/* Logo */}
           <div className="p-6 border-b border-blue-100/40">
             <h1 className="text-2xl font-bold text-slate-800">Atomic Rig</h1>
@@ -488,16 +489,20 @@ export default function ProfilePage() {
                     </p>
                   </div>
                 )}
+                <ThemeToggleButton />
               </div>
             </SignedIn>
             <SignedOut>
-              <p className="text-sm text-slate-500">Sign in to continue</p>
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-slate-500">Sign in to continue</p>
+                <ThemeToggleButton />
+              </div>
             </SignedOut>
           </div>
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 overflow-y-auto bg-[#f8faff]">
+        <main className="flex-1 overflow-y-auto bg-[var(--color-page-bg)]">
           <SignedOut>
             <div className="flex flex-col items-center justify-center min-h-screen text-center px-4">
               <User className="w-24 h-24 text-slate-300 mb-6" />
