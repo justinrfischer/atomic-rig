@@ -21,6 +21,12 @@ vi.mock('@/components/ui/AutoSaveIndicator', () => ({
   AutoSaveIndicator: () => React.createElement('div', { 'data-testid': 'auto-save-indicator' }),
 }))
 
+// ─── mock ThemeProvider ───────────────────────────────────────────────────────
+const mockToggleTheme = vi.fn()
+vi.mock('@/components/ui/ThemeProvider', () => ({
+  useTheme: () => ({ theme: 'light', toggleTheme: mockToggleTheme }),
+}))
+
 // ─── import the component under test AFTER mocks ────────────────────────────
 import NavMenu, { NavMenuProps } from '@/components/editor/NavMenu'
 
@@ -269,6 +275,14 @@ describe('NavMenu', () => {
       const menu = await openMenu(user, buildProps({ onShowShortcuts }))
       await user.click(within(menu).getByTestId('menu-item-shortcuts'))
       expect(onShowShortcuts).toHaveBeenCalledOnce()
+    })
+
+    it('clicking Dark Mode calls toggleTheme and closes the menu', async () => {
+      mockToggleTheme.mockClear()
+      const menu = await openMenu(user)
+      await user.click(within(menu).getByTestId('menu-item-theme-toggle'))
+      expect(mockToggleTheme).toHaveBeenCalledOnce()
+      expect(screen.queryByTestId('nav-menu-dropdown')).toBeNull()
     })
   })
 
