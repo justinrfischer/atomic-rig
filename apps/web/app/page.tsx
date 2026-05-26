@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'
 import HomeAuthButton from '@/app/_components/HomeAuthButton'
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton'
 
 export const metadata: Metadata = {
   title: 'Atomic Rig — Modular 3D Avatar Builder',
@@ -30,6 +31,7 @@ export default function HomePage() {
             Open Editor
           </Link>
           <HomeAuthButton />
+          <ThemeToggleButton />
         </nav>
       </header>
 
