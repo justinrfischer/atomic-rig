@@ -13,7 +13,7 @@ const originalResolve = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (
     moduleName === './supabase' &&
-    context.originModulePath.includes('RoboMill-app/lib')
+    context.originModulePath.replace(/\\/g, '/').includes('RoboMill-app/lib')
   ) {
     return {
       filePath: path.resolve(__dirname, 'lib/supabase.ts'),

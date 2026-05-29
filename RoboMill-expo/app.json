@@ -1,7 +1,8 @@
 {
   "expo": {
-    "name": "RoboMill-expo",
-    "slug": "RoboMill-expo",
+    "name": "Atomic Rig",
+    "slug": "atomic-rig",
+    "scheme": "atomic-rig",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -20,6 +21,10 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-web-browser",
+      "expo-router"
+    ]
   }
 }
