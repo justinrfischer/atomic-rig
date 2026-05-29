@@ -1,0 +1,10 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@lib/*": ["../RoboMill-app/lib/*"],
+      "@/lib/*": ["../RoboMill-app/lib/*"]
+    }
+  }
+}

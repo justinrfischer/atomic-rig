@@ -1,0 +1,35 @@
+{
+  "name": "robomill-expo",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "dependencies": {
+    "@clerk/clerk-expo": "^2.19.31",
+    "@react-three/drei": "^10.7.7",
+    "@react-three/fiber": "^9.6.1",
+    "@supabase/supabase-js": "^2.106.2",
+    "expo": "~56.0.8",
+    "expo-gl": "~56.0.5",
+    "expo-secure-store": "~56.0.4",
+    "expo-status-bar": "~56.0.4",
+    "react": "19.2.3",
+    "react-native": "0.85.3",
+    "three": "^0.184.0",
+    "uuid": "^14.0.0",
+    "zustand": "^5.0.14"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "@types/three": "^0.184.1",
+    "@types/uuid": "^10.0.0",
+    "babel-plugin-module-resolver": "^5.0.3",
+    "babel-preset-expo": "^56.0.14",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web"
+  },
+  "private": true
+}
