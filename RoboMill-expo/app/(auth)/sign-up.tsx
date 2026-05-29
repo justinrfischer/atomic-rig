@@ -37,6 +37,8 @@ export default function SignUp() {
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId });
         router.replace('/(editor)/');
+      } else {
+        Alert.alert('Verification failed', `Unexpected status: ${result.status}`);
       }
     } catch (e: any) {
       Alert.alert('Verification failed', e.errors?.[0]?.message ?? 'Unknown error');
@@ -60,6 +62,7 @@ export default function SignUp() {
           keyboardType="number-pad"
           value={code}
           onChangeText={setCode}
+          accessibilityLabel="Verification code"
         />
         <Pressable
           style={[styles.button, loading && styles.buttonDisabled]}
@@ -67,6 +70,9 @@ export default function SignUp() {
           disabled={loading}
         >
           <Text style={styles.buttonText}>{loading ? 'Verifying…' : 'Verify'}</Text>
+        </Pressable>
+        <Pressable onPress={() => { setPendingVerification(false); setCode(''); }}>
+          <Text style={styles.link}>Wrong email? Start over</Text>
         </Pressable>
       </KeyboardAvoidingView>
     );
@@ -86,6 +92,7 @@ export default function SignUp() {
         keyboardType="email-address"
         value={email}
         onChangeText={setEmail}
+        accessibilityLabel="Email address"
       />
       <TextInput
         style={styles.input}
@@ -94,6 +101,9 @@ export default function SignUp() {
         secureTextEntry
         value={password}
         onChangeText={setPassword}
+        accessibilityLabel="Password"
+        returnKeyType="done"
+        onSubmitEditing={onSignUp}
       />
       <Pressable
         style={[styles.button, loading && styles.buttonDisabled]}

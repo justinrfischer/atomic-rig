@@ -21,6 +21,8 @@ export default function SignIn() {
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId });
         router.replace('/(editor)/');
+      } else {
+        Alert.alert('Sign in failed', `Unexpected status: ${result.status}`);
       }
     } catch (e: any) {
       Alert.alert('Sign in failed', e.errors?.[0]?.message ?? 'Unknown error');
@@ -43,6 +45,7 @@ export default function SignIn() {
         keyboardType="email-address"
         value={email}
         onChangeText={setEmail}
+        accessibilityLabel="Email address"
       />
       <TextInput
         style={styles.input}
@@ -51,6 +54,9 @@ export default function SignIn() {
         secureTextEntry
         value={password}
         onChangeText={setPassword}
+        accessibilityLabel="Password"
+        returnKeyType="done"
+        onSubmitEditing={onSignIn}
       />
       <Pressable
         style={[styles.button, loading && styles.buttonDisabled]}
