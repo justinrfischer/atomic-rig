@@ -13,6 +13,7 @@ module.exports = function (api) {
           },
         },
       ],
+      'react-native-reanimated/plugin',  // MUST be last
     ],
   };
 };

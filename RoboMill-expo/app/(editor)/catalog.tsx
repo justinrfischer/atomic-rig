@@ -58,6 +58,7 @@ export default function CatalogScreen() {
         placeholderTextColor="#555"
         value={search}
         onChangeText={setSearch}
+        autoCapitalize="none"
       />
       <CategoryChips selected={category} onSelect={setCategory} />
       {loading ? (
