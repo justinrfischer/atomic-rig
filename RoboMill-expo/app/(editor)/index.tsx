@@ -1,13 +1,15 @@
-import { StyleSheet, Text, View } from 'react-native';
+// RoboMill-expo/app/(editor)/index.tsx
+import { StyleSheet, View } from 'react-native';
+import { ViewportNative } from '../../components/three/ViewportNative';
 
 export default function EditorScreen() {
   return (
     <View style={styles.container}>
-      <Text style={styles.text}>Viewport coming in Task 5</Text>
+      <ViewportNative />
     </View>
   );
 }
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0a0a0a', justifyContent: 'center', alignItems: 'center' },
-  text: { color: '#555' },
+  container: { flex: 1, backgroundColor: '#0a0a0a' },
 });
