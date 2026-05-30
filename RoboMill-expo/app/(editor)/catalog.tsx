@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, FlatList, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { BitCard } from '../../components/catalog/BitCard';
 import { CategoryChips } from '../../components/catalog/CategoryChips';
@@ -19,17 +19,22 @@ export default function CatalogScreen() {
   const [bits, setBits] = useState<CatalogBit[]>([]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
+  const [loading, setLoading] = useState(true);
   const { apiFetch, apiUrl } = useApiClient();
   const placeBit = useAvatarStore((s) => s.placeBit);
   const router = useRouter();
 
   useEffect(() => {
     apiFetch('/api/bits/catalog')
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then(({ bits: data }: { bits: CatalogBit[] }) => {
         if (Array.isArray(data)) setBits(data);
       })
-      .catch(() => Alert.alert('Error', 'Could not load catalog. Is the dev server running?'));
+      .catch(() => Alert.alert('Error', 'Could not load catalog. Is the dev server running?'))
+      .finally(() => setLoading(false));
   }, []);
 
   const filtered = bits.filter((b) => {
@@ -55,19 +60,24 @@ export default function CatalogScreen() {
         onChangeText={setSearch}
       />
       <CategoryChips selected={category} onSelect={setCategory} />
-      <FlatList
-        data={filtered}
-        keyExtractor={(item) => item.id}
-        numColumns={2}
-        renderItem={({ item }) => (
-          <BitCard
-            name={item.name}
-            thumbnailUrl={item.thumbnail_path}
-            onPress={() => handleAdd(item)}
-          />
-        )}
-        contentContainerStyle={styles.list}
-      />
+      {loading ? (
+        <ActivityIndicator color="#6366f1" style={styles.loader} />
+      ) : (
+        <FlatList
+          data={filtered}
+          keyExtractor={(item) => item.id}
+          numColumns={2}
+          renderItem={({ item }) => (
+            <BitCard
+              name={item.name}
+              thumbnailUrl={item.thumbnail_path}
+              onPress={() => handleAdd(item)}
+            />
+          )}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={<Text style={styles.empty}>No bits found</Text>}
+        />
+      )}
     </View>
   );
 }
@@ -79,4 +89,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#1a1a1a', borderRadius: 10, color: '#fff', fontSize: 15,
   },
   list: { padding: 6 },
+  loader: { marginTop: 40 },
+  empty: { color: '#555', textAlign: 'center', marginTop: 40 },
 });
