@@ -1,5 +1,5 @@
 // RoboMill-expo/components/three/TransformDrawer.tsx
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated, StyleSheet, Text, TextInput, View,
 } from 'react-native';
@@ -47,11 +47,13 @@ export function TransformDrawer() {
 
   const translateY = useRef(new Animated.Value(220)).current;
   const [visible, setVisible] = useState(false);
+  const pendingDismiss = useRef(false);
 
   const bit = bits.find((b) => b.id === selectedId);
 
   useEffect(() => {
     if (bit) {
+      pendingDismiss.current = false;  // cancel any pending dismiss
       setVisible(true);
       Animated.spring(translateY, {
         toValue: 0,
@@ -59,11 +61,14 @@ export function TransformDrawer() {
         bounciness: 4,
       }).start();
     } else {
+      pendingDismiss.current = true;
       Animated.spring(translateY, {
         toValue: 220,
         useNativeDriver: true,
         bounciness: 4,
-      }).start(() => setVisible(false));
+      }).start(() => {
+        if (pendingDismiss.current) setVisible(false);
+      });
     }
   }, [bit]);
 
@@ -73,7 +78,7 @@ export function TransformDrawer() {
     <Animated.View style={[styles.drawer, { transform: [{ translateY }] }]}>
       <View style={styles.handle} />
       {bit && (
-        <>
+        <React.Fragment key={bit.id}>
           <AxisRow
             label="Position"
             values={bit.transform.position}
@@ -89,7 +94,7 @@ export function TransformDrawer() {
             values={bit.transform.scale}
             onChange={(v) => updateScale(bit.id, v)}
           />
-        </>
+        </React.Fragment>
       )}
     </Animated.View>
   );
