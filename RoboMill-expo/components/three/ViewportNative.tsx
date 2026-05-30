@@ -1,10 +1,10 @@
 // RoboMill-expo/components/three/ViewportNative.tsx
+import { OrbitControls, useGLTF } from '@react-three/drei/native';
 import { Canvas } from '@react-three/fiber/native';
 import { Suspense } from 'react';
 import { StyleSheet, View } from 'react-native';
-
-// @react-three/drei/native exports OrbitControls and useGLTF without DOM dependencies
-import { OrbitControls, useGLTF } from '@react-three/drei/native';
+import { type BitInstance, useAvatarStore } from '@lib/avatarStore';
+import { getBitModelUrl } from '../../lib/bitUrlRegistry';
 
 const SKELETON_URL = `${process.env.EXPO_PUBLIC_API_URL}/models/skeleton/mixamo_skel.glb`;
 
@@ -13,7 +13,35 @@ function SkeletonMesh() {
   return <primitive object={scene} />;
 }
 
+function BitMesh({ bit }: { bit: BitInstance }) {
+  const { scene } = useGLTF(getBitModelUrl(bit.bitId)!);
+  const selectInstance = useAvatarStore((s) => s.selectInstance);
+
+  return (
+    <group
+      position={bit.transform.position}
+      rotation={bit.transform.rotation}
+      scale={bit.transform.scale}
+      onClick={() => selectInstance(bit.id)}
+    >
+      <primitive object={scene.clone()} />
+    </group>
+  );
+}
+
+function BitWithUrl({ bit }: { bit: BitInstance }) {
+  const modelUrl = getBitModelUrl(bit.bitId);
+  if (!modelUrl) return null;
+  return (
+    <Suspense fallback={null}>
+      <BitMesh bit={bit} />
+    </Suspense>
+  );
+}
+
 function Scene() {
+  const bits = useAvatarStore((s) => s.placedBits);
+
   return (
     <>
       <ambientLight intensity={0.6} />
@@ -21,6 +49,9 @@ function Scene() {
       <Suspense fallback={null}>
         <SkeletonMesh />
       </Suspense>
+      {bits.map((bit) => (
+        <BitWithUrl key={bit.id} bit={bit} />
+      ))}
       <OrbitControls />
     </>
   );

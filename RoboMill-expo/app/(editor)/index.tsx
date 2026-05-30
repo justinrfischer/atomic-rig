@@ -1,11 +1,13 @@
 // RoboMill-expo/app/(editor)/index.tsx
 import { StyleSheet, View } from 'react-native';
 import { ViewportNative } from '../../components/three/ViewportNative';
+import { TransformDrawer } from '../../components/three/TransformDrawer';
 
 export default function EditorScreen() {
   return (
     <View style={styles.container}>
       <ViewportNative />
+      <TransformDrawer />
     </View>
   );
 }
