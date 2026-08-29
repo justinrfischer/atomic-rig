@@ -16,8 +16,10 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { Redis } from '@upstash/redis'
 import { requireAdminAuth } from '@/lib/adminAuth'
 import { getSupabaseAdmin } from '@/lib/supabase'
+import { CATALOG_CACHE_KEY } from '@/app/api/bits/catalog/route'
 
 export async function PATCH(
   request: NextRequest,
@@ -78,6 +80,16 @@ export async function PATCH(
 
   if (!data) {
     return NextResponse.json({ error: 'Bit not found or not owned by you' }, { status: 404 })
+  }
+
+  // Invalidate catalog cache so the next request gets fresh data.
+  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+    try {
+      const redis = Redis.fromEnv()
+      await redis.del(CATALOG_CACHE_KEY)
+    } catch (e) {
+      console.warn('[admin/starter-bits/[id]] Redis cache invalidation failed:', e)
+    }
   }
 
   return NextResponse.json({ bit: data })

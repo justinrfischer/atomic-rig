@@ -1,7 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import fs from 'fs'
 import path from 'path'
+import { Redis } from '@upstash/redis'
 import { getSupabaseAdmin } from '@/lib/supabase'
+
+export const CATALOG_CACHE_KEY = 'bits:catalog:v1'
+const CATALOG_CACHE_TTL = 3600 // 1 hour
+const CACHE_CONTROL = 'public, s-maxage=3600, stale-while-revalidate=86400'
+
+function getRedis(): Redis | null {
+  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) return null
+  try {
+    return Redis.fromEnv()
+  } catch {
+    return null
+  }
+}
 
 // Shared with /api/user-bits — extracts bucket + relative path from any stored path format.
 function resolveStoragePath(raw: string, defaultBucket: string): { bucket: string; path: string } {
@@ -32,6 +46,22 @@ export async function GET(request: NextRequest) {
     const tagsParam = searchParams.get('tags')
     const filterTags = tagsParam ? tagsParam.split(',').map((t) => t.trim()).filter(Boolean) : []
 
+    // Redis cache: only for unfiltered requests (the common case from loadStarterBitsClient).
+    // Filtered requests are less frequent and bypass the cache to keep invalidation simple.
+    const isUnfiltered = !category && filterTags.length === 0
+    const redis = isUnfiltered ? getRedis() : null
+
+    if (redis) {
+      try {
+        const cached = await redis.get<{ bits: unknown[] }>(CATALOG_CACHE_KEY)
+        if (cached) {
+          return NextResponse.json(cached, { headers: { 'Cache-Control': CACHE_CONTROL } })
+        }
+      } catch (e) {
+        console.warn('[bits/catalog] Redis get failed, falling through to DB:', e)
+      }
+    }
+
     // ── DB starter bits — only what the admin has explicitly selected ────────
     const supabase = getSupabaseAdmin()
     let query = (supabase as any)
@@ -59,7 +89,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (!dbBits?.length) {
-      return NextResponse.json({ bits: [] })
+      return NextResponse.json({ bits: [] }, { headers: { 'Cache-Control': CACHE_CONTROL } })
     }
 
     const catalogDir = path.join(process.cwd(), 'public', 'models', 'bits', 'catalog')
@@ -91,7 +121,15 @@ export async function GET(request: NextRequest) {
       })
     )
 
-    return NextResponse.json({ bits })
+    if (redis) {
+      try {
+        await redis.setex(CATALOG_CACHE_KEY, CATALOG_CACHE_TTL, { bits })
+      } catch (e) {
+        console.warn('[bits/catalog] Redis setex failed:', e)
+      }
+    }
+
+    return NextResponse.json({ bits }, { headers: { 'Cache-Control': CACHE_CONTROL } })
   } catch (error) {
     console.error('[bits/catalog] Error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

@@ -36,9 +36,6 @@ export default withSentryConfig(nextConfig, {
   // For all available options, see:
   // https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/
 
-  // Upload a larger set of source maps for prettier stack traces (increases build time)
-  widenClientFileUpload: true,
-
   // Automatically annotate React components to show their full name in breadcrumbs and session replay
   reactComponentAnnotation: {
     enabled: true,
@@ -52,6 +49,11 @@ export default withSentryConfig(nextConfig, {
 
   // Controls source map generation for Sentry
   sourcemaps: { disable: true },
+
+  // Source maps are disabled above, so there is nothing to attach a release to.
+  // Skipping release creation avoids a build-time sentry-cli call that requires a
+  // SENTRY_AUTH_TOKEN with `project:releases` scope (it was 403-ing on deploy).
+  release: { create: false },
 
   // Automatically tree-shake Sentry logger statements to reduce bundle size
   disableLogger: true,
