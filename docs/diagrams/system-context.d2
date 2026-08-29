@@ -1,0 +1,38 @@
+direction: right
+title: |md # Atomic Rig — System Context | { near: top-center }
+
+browser: Browser {
+  editor: Editor\n(React Three Fiber)
+  store: Zustand store
+  editor -> store
+}
+
+vercel: Vercel {
+  app: Next.js 16\nApp Router
+  api: API routes
+  mw: Clerk middleware
+  mw -> api
+  app -> api
+}
+
+supabase: Supabase {
+  db: Postgres\n(RLS)
+  storage: Storage\n(models, thumbnails)
+}
+
+clerk: Clerk\n(auth)
+stripe: Stripe\n(payments)
+modal: Modal.com\n(GPU inference)
+redis: Upstash Redis\n(catalog cache)
+sentry: Sentry
+cdn: Asset CDN\n(GLB / FBX / PLY)
+
+browser -> vercel: HTTPS
+browser -> cdn: fetch models
+vercel.mw -> clerk: verify session
+vercel.api -> supabase.db: service_role
+vercel.api -> supabase.storage: signed URLs
+vercel.api -> stripe: checkout, webhooks
+vercel.api -> modal: image-to-3D jobs
+vercel.api -> redis: bit catalog cache
+vercel -> sentry: errors

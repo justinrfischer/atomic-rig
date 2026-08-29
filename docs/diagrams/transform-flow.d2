@@ -1,0 +1,48 @@
+direction: right
+title: |md # Event-Driven Transform Flow | { near: top-center }
+
+ui: UI {
+  gizmo: TransformControls
+  panel: Properties panel
+}
+
+store: Zustand store\n(lib/avatarStore.ts) {
+  note: |md Single source of truth.\nOnly store actions mutate state.\nAlso owns startTransform() / endTransform(). |
+}
+
+history: History manager\n(lib/historyManager.ts) {
+  record: recordAction()
+  undoredo: undo() / redo()
+  note: |md Pure functions over a\nHistoryState — no DOM access. |
+}
+
+event: window event\n'avatarTransformsUpdated' {
+  style.fill: "#fff3cd"
+}
+
+three: Three.js scene {
+  bit: TransformableBit
+  mesh: Mesh matrix
+  bit -> mesh
+}
+
+ui.gizmo -> store: startTransform()\n(drag begins)
+ui.gizmo -> three.bit: drag manipulates\nObject3D directly
+three.bit -> store: updateBitTransform()\n(rAF-throttled 'change')
+ui.gizmo -> store: endTransform()\n(drag ends)
+store -> history.record: recordAction()
+
+ui.panel -> store: updateBitPosition/\nRotation/Scale()
+ui.panel -> event: dispatch\n(synchronously after store write)
+event -> three.bit: listener re-reads\nstore, sets Object3D
+
+store.undoredo: undo() / redo()
+store.undoredo -> history.undoredo: delegate
+history.undoredo -> store: stateToRestore
+store -> micro
+micro: queueMicrotask(...) {
+  style.fill: "#fff3cd"
+}
+micro -> event: dispatch after React renders
+
+why: |md **Why events, not useEffect**\nSubscribing to `instance.transform.position`\ncaused stale closures and a re-render per\nframe. During a live gizmo drag the Object3D\nis the source of truth and the store write is\none-way (object → store); the event exists so\nexternal writers (panel input, undo/redo) can\npush the store's state back into the live\nThree.js object without React re-render timing\nraces. |

@@ -1,0 +1,37 @@
+direction: down
+title: |md # Export Pipeline | { near: top-center }
+
+scene: Live Three.js scene graph {
+  shape: rectangle
+  note: |md Source of truth.\nTransforms and parenting are\ncorrect here, never patched later. |
+}
+
+bake: Armature bake {
+  scale: Bake armature scale
+  zup: Detect Z-up orientation\n(geometric, not metadata)
+  rot: Apply rotation to\nroot bone children
+  scale -> zup -> rot
+}
+
+fmt: Per-platform formatter {
+  pc: VRChat PC
+  quest: VRChat Quest
+  generic: Generic glTF
+}
+
+writers: Writers {
+  glb: GLB\n(three GLTFExporter)
+  fbx: Binary FBX 7.4\n(hand-written)
+}
+
+validate: Validation {
+  bones: Bone hierarchy
+  poly: Polygon budget
+  mat: Material slots
+}
+
+scene -> bake -> fmt -> writers -> validate -> out
+out: Downloadable asset
+
+writers.fbx -> notes
+notes: |md **FBX specifics**\n- BindPose from `matrixWorld`, scale removed\n- TransformLink at scale 1\n- Phong only; no ORM slot\n- Normal map wired to `Bump` **and** `NormalMap` |

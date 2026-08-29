@@ -1,0 +1,176 @@
+direction: right
+title: |md # Atomic Rig — Data Model (Supabase) | { near: top-center }
+
+avatars: "avatars (RLS: read own + public, write own)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  user_id: text
+  name: text
+  description: text
+  data: jsonb
+  thumbnail_url: text
+  is_public: boolean
+  created_at: timestamptz
+  updated_at: timestamptz
+}
+
+bit_library: "bit_library (RLS: read active, write admin only)" {
+  shape: sql_table
+  id: text {constraint: primary_key}
+  name: text
+  category: text
+  description: text
+  tags: "text[]"
+  model_url: text
+  thumbnail_url: text
+  attachment_points: "text[]"
+  is_active: boolean
+  created_at: timestamptz
+  updated_at: timestamptz
+}
+
+bit_collections: "bit_collections (RLS: read/write own)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  user_id: text
+  name: text
+  description: text
+  data: jsonb
+  thumbnail_url: text
+  root_bone: text
+  tags: "text[]"
+  bit_count: integer
+  is_public: boolean
+  is_approved: boolean
+  created_at: timestamptz
+  updated_at: timestamptz
+}
+
+marketplace_items: "marketplace_items (RLS: read active, creator read/write own)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  item_type: text
+  creator_id: text
+  title: text
+  description: text
+  price_usd: decimal
+  preview_images: "text[]"
+  model_urls: jsonb
+  bit_id: uuid
+  bit_ids: "uuid[]"
+  avatar_id: uuid
+  tags: "text[]"
+  category: text
+  status: text
+  rejection_reason: text
+  view_count: integer
+  purchase_count: integer
+  total_revenue: decimal
+  platform_commission_rate: decimal
+  approved_at: timestamptz
+  created_at: timestamptz
+  updated_at: timestamptz
+}
+
+marketplace_purchases: "marketplace_purchases (RLS: buyers read own)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  listing_id: uuid {constraint: foreign_key}
+  buyer_id: text
+  amount_paid_usd: decimal
+  stripe_payment_intent_id: text
+  created_at: timestamptz
+}
+
+marketplace_reports: "marketplace_reports (RLS: not documented)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  listing_id: uuid {constraint: foreign_key}
+  reporter_id: text
+  reason: text
+  details: text
+  status: text
+  reviewed_by: text
+  created_at: timestamptz
+  updated_at: timestamptz
+}
+
+user_credits: "user_credits (RLS: not documented)" {
+  shape: sql_table
+  user_id: text {constraint: primary_key}
+  remaining: integer
+  total_purchased: integer
+  free_trial_used: boolean
+  last_purchase_at: timestamptz
+  created_at: timestamptz
+}
+
+image_to_3d_jobs: "image_to_3d_jobs (RLS: read own only)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  user_id: text
+  image_path: text
+  status: text
+  progress: integer
+  quality: text
+  model_name: text
+  output_model_path: text
+  thumbnail_path: text
+  model_stats: jsonb
+  error_message: text
+  retry_count: integer
+  created_at: timestamptz
+  completed_at: timestamptz
+}
+
+credit_purchases: "credit_purchases (RLS: not documented)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  user_id: text
+  amount_credits: integer
+  amount_usd: decimal
+  stripe_payment_intent_id: text
+  created_at: timestamptz
+}
+
+avatar_shares: "avatar_shares (RLS: read published, owner read/write/delete own)" {
+  shape: sql_table
+  id: text {constraint: primary_key}
+  user_id: text
+  avatar_id: uuid {constraint: foreign_key}
+  format: text
+  media_url: text
+  thumbnail_url: text
+  caption: text
+  published: boolean
+  view_count: integer
+  created_at: timestamptz
+}
+
+beta_signups: "beta_signups (no user_id — anonymous signup, RLS: not documented)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  email: text {constraint: unique}
+  name: text
+  created_at: timestamptz
+}
+
+feedback: "feedback (user_id nullable — unauthenticated allowed, RLS: not documented)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  user_id: text
+  message: text
+  page: text
+  created_at: timestamptz
+}
+
+starter_bits: |md **`starter_bits` is not a real table.**\ndocs/database.md lists it as one of 13 tables but only points\nto `supabase_starter_bits_migration.sql`, which instead adds\nthree columns to an existing `bits` table:\n- `is_starter boolean default false`\n- `display_order int default 0`\n- (`is_approved` set implicitly by the admin API)\nNo separate id/user_id/PK is documented for a `starter_bits` table. |
+
+marketplace_purchases.listing_id -> marketplace_items.id
+marketplace_reports.listing_id -> marketplace_items.id: ON DELETE CASCADE
+avatar_shares.avatar_id -> avatars.id: ON DELETE SET NULL
+
+credit_purchases -> image_to_3d_jobs: {
+  style.stroke-dash: 4
+  label: "linked via stripe_payment_intent_id (not a FK)"
+}
