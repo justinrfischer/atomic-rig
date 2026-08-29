@@ -23,13 +23,17 @@ test.describe('Gaussian Splat Environment', () => {
   })
 
   test('falls back to the studio environment with no CDN configured', async ({ page }) => {
-    // StudioEnvironment renders a floor mesh; the canvas must still paint a scene.
+    const consoleLogs: string[] = []
+    page.on('console', msg => { if (msg.type() === 'log') consoleLogs.push(msg.text()) })
+
     await page.goto('/editor')
-    const canvas = page.locator('canvas').first()
-    await canvas.waitFor({ state: 'visible', timeout: 15000 })
-    await page.waitForTimeout(3000)
-    const box = await canvas.boundingBox()
-    expect(box?.width ?? 0).toBeGreaterThan(0)
-    expect(box?.height ?? 0).toBeGreaterThan(0)
+    await page.locator('canvas').first().waitFor({ state: 'visible', timeout: 15000 })
+    await page.waitForTimeout(5000)
+
+    // With NEXT_PUBLIC_ASSET_CDN_URL unset, hasAssetCdn() is false, so the splat branch
+    // must never mount and the loader must never run.
+    const splatLogs = consoleLogs.filter(l =>
+      l.includes('[useSplatLoader]') || l.includes('[SplatMesh]'))
+    expect(splatLogs, `splat loader ran despite no CDN: ${splatLogs.join(' | ')}`).toHaveLength(0)
   })
 })

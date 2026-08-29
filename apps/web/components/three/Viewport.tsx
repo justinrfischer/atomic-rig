@@ -710,19 +710,19 @@ export default function Viewport() {
         {showEnvironment && <Environment preset="city" background={false} />}
 
         {/* Visual infinity cove backdrop */}
-        {/* Gaussian splat environment when an asset CDN is configured;
-            the procedural studio is the fallback so a fresh clone still renders. */}
+        {/* Gaussian splat environment when an asset CDN is configured, otherwise the
+            procedural studio — so a fresh clone with no configuration still renders a
+            scene. Note the splat pops in when it finishes streaming; the environment is
+            briefly empty during load, because useSplatLoader resolves via state rather
+            than by suspending. */}
         {showEnvironment && (
           hasAssetCdn() && splatVisible ? (
-            <Suspense fallback={<StudioEnvironment baseColor={studioBaseColor} />}>
-              <SplatMesh
-                url={assetUrl('/models/environment/robo_room_scene.ply')}
-                position={splatPosition}
-                rotation={splatRotation}
-                scale={splatScale}
-                visible={splatVisible}
-              />
-            </Suspense>
+            <SplatMesh
+              url={assetUrl('/models/environment/robo_room_scene.ply')}
+              position={splatPosition}
+              rotation={splatRotation}
+              scale={splatScale}
+            />
           ) : (
             <StudioEnvironment baseColor={studioBaseColor} />
           )
