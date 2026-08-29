@@ -30,8 +30,8 @@ validate: Validation {
   mat: Material slots
 }
 
-scene -> bake -> fmt -> writers -> validate -> out
+scene -> bake -> fmt -> validate -> writers -> out
 out: Downloadable asset
 
 writers.fbx -> notes
-notes: |md **FBX specifics**\n- BindPose from `matrixWorld`, scale removed\n- TransformLink at scale 1\n- Phong only; no ORM slot\n- Normal map wired to `Bump` **and** `NormalMap` |
+notes: |md **FBX specifics**\n- Vertices stored in **bone-local** space\n- `TransformLink` and `BindPose` matrices are **identity**\n- Rest pose comes from the `Lcl Translation` / `Lcl Rotation` chain\n- Phong only; no ORM slot\n- Normal map wired to **both** `Bump` and `NormalMap` |
