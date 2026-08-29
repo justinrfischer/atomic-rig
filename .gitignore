@@ -85,3 +85,9 @@ __pycache__/
 # Playwright saved auth state (contains session tokens)
 tests/.auth/
 **/tests/.auth/
+
+# Local-only large 3D assets. Served from R2 in production; see
+# NEXT_PUBLIC_ASSET_CDN_URL in RoboMill-app/.env.example.
+# Committed .ply files are removed in the Plan B history rewrite.
+*.full.ply
+*.decimated.ply
