@@ -96,4 +96,4 @@ Key decisions made during Atomic Rig development and *why* — so these don't ne
 - The Stripe webhook is the authoritative trigger — tier is only elevated after payment confirmation, never by client-side code.
 - Keeps billing logic out of Supabase RLS policies (which would be complex to maintain).
 
-**Status:** Stripe subscription products (Pro $10/mo, Dev $25/mo) not yet created. Clerk `publicMetadata.tier` not yet being written. This is a known gap tracked in `.claude/tasks/02-marketplace-features.md`.
+**Status:** Stripe subscription products (Pro $10/mo, Dev $25/mo) not yet created. Clerk `publicMetadata.tier` not yet being written. This is a known gap in the marketplace subsystem — see the Marketplace section of [`architecture.md`](architecture.md).

@@ -139,7 +139,7 @@ Live Three.js scene
   Downloadable .glb file
 ```
 
-Most complex area technically. See `.claude/tasks/glb-export-plan.md` and `glb-export-advanced-processing.md`.
+Most complex area technically. See `lib/glbExport.ts`, `lib/exportFormatter.ts`, and `lib/exportTargets/` for the implementation.
 
 ### FBX Export Pipeline
 
@@ -155,10 +155,10 @@ Live Three.js scene
 ```
 
 **Critical conventions** — must be read before modifying `lib/fbxExporter.ts`:
-- **Matrix layout:** FBX uses row-vector convention with translation in the last row. Write `m.elements` in storage order (no transpose). See [`docs/fbx-exporter-conventions.md`](docs/fbx-exporter-conventions.md#1-matrix-layout--mat4fbx).
-- **Euler order:** FBX `eEulerXYZ` maps to Three.js `'ZYX'`, not `'XYZ'`. Wrong order silently breaks multi-axis bones (shoulders). See [`docs/fbx-exporter-conventions.md`](docs/fbx-exporter-conventions.md#2-euler-order-for-lcl-rotation--eulerdegxyz).
-- **Unit scale:** Bone positions are in metres. Do NOT multiply `Lcl Translation` by 100 despite `UnitScaleFactor=100`. See [`docs/fbx-exporter-conventions.md`](docs/fbx-exporter-conventions.md#3-unit-scale--unitscalefactor).
-- **BindPose vs Lcl hierarchy:** Blender ignores `PoseNode::Matrix`; it rebuilds rest pose from `Lcl Translation`/`Lcl Rotation`. See [`docs/fbx-exporter-conventions.md`](docs/fbx-exporter-conventions.md#4-bindpose-matrices-are-ignored-by-blender).
+- **Matrix layout:** FBX uses row-vector convention with translation in the last row. Write `m.elements` in storage order (no transpose). See [`fbx-exporter-conventions.md`](fbx-exporter-conventions.md#1-matrix-layout--mat4fbx).
+- **Euler order:** FBX `eEulerXYZ` maps to Three.js `'ZYX'`, not `'XYZ'`. Wrong order silently breaks multi-axis bones (shoulders). See [`fbx-exporter-conventions.md`](fbx-exporter-conventions.md#2-euler-order-for-lcl-rotation--eulerdegxyz).
+- **Unit scale:** `UnitScaleFactor = 1.0` (centimetres). Bone/vertex positions arrive from `glbExport.ts` in metres and `fbxExporter.ts` multiplies every position value by 100 before writing, so Unity's cm→m import path (÷100) applies uniformly to geometry and transforms. `UnitScaleFactor = 100` was an earlier, buggy convention — see [`fbx-exporter-conventions.md`](fbx-exporter-conventions.md#3-unit-scale--unitscalefactor).
+- **Vertex storage:** vertices are written in bone-local space, not world space — Unity ignores `TransformLink`. See [`fbx-exporter-conventions.md`](fbx-exporter-conventions.md#4-vertex-storage--bone-local-space).
 
 ### Marketplace
 
@@ -254,7 +254,7 @@ marketplace_items         — All listings (bits, collections, avatars)
   └── marketplace_reports   — Flagged listings (admin review)
 ```
 
-See `DATABASE.md` for full column reference.
+See [`database.md`](database.md) for full column reference.
 
 ### Listing Lifecycle
 
@@ -348,7 +348,7 @@ VERCEL_PROJECT_ID=<vercel.com → Project Settings → General>
 
 ## Decisions Log
 
-Full rationale is in `.claude/decisions.md`. Summary:
+Full rationale is in [`decisions.md`](decisions.md). Summary:
 
 | ADR | Decision | Why |
 |-----|----------|-----|
