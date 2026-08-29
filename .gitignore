@@ -60,3 +60,25 @@ coverage/
 # Tool config
 .playwright-mcp/
 .superpowers/
+
+# Secrets & local agent state (added 2026-08-28 after service_role key audit)
+.clerk/
+**/.clerk/
+.expo/
+**/.expo/
+.claude/settings.local.json
+.env*.local
+!.env.example
+!.env.local.example
+
+# Accidental vendored SDK / tool exports — see docs spec 2026-08-28
+stitch/
+stitch_*/
+google-cloud-sdk/
+
+# Test artifacts
+test-results/
+playwright-report/
+*.tsbuildinfo
+__pycache__/
+*.pyc

@@ -71,10 +71,10 @@ export default function HomePage() {
         <section className="px-4 pb-16 max-w-5xl mx-auto w-full">
           <div className="relative bg-slate-900 rounded-2xl overflow-hidden shadow-2xl">
             <Image
-              src="/editor-screenshot.png"
+              src="/editor-screenshot.webp"
               alt="Atomic Rig editor — 3D avatar viewport with bit library and transform controls"
-              width={2992}
-              height={1614}
+              width={2048}
+              height={1105}
               className="w-full h-auto opacity-90"
             />
             <AnnotationBadge label="Live preview" className="top-[20%] left-[40%]" />
