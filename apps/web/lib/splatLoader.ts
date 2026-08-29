@@ -19,7 +19,7 @@ const splatCache = new Map<string, SplatMesh>()
  * @returns SplatMesh instance or null if still loading
  * 
  * @example
- * const splatMesh = useSplatLoader('/models/environment/room.ply')
+ * const splatMesh = useSplatLoader(assetUrl('/models/environment/room.ply'))
  * if (splatMesh) {
  *   return <primitive object={splatMesh} />
  * }

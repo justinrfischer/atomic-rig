@@ -29,8 +29,8 @@ interface SplatMeshProps {
  * Follows the same pattern as BitModel for consistency
  * 
  * @example
- * <SplatMesh 
- *   url="/models/environment/room.ply"
+ * <SplatMesh
+ *   url={assetUrl('/models/environment/room.ply')}
  *   position={[0, 0, 0]}
  *   scale={2}
  * />

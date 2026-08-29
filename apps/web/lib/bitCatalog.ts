@@ -9,6 +9,7 @@
 import { supabase } from './supabase'
 import { AttachmentType } from '@/lib/skeletonMapping'
 import type { MaterialChannels } from './materialTypes'
+import { assetUrl } from './assetUrl'
 
 export interface BitDefinition {
   id: string
@@ -62,7 +63,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'damaged-helmet': {
     id: 'damaged-helmet',
     name: 'Damaged Helmet',
-    modelPath: '/models/bits/DamagedHelmet.glb',
+    modelPath: assetUrl('/models/bits/DamagedHelmet.glb'),
     thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/damaged-helmet.png`,
     category: 'foundation',
     attachmentType: 'head',
@@ -72,7 +73,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'materials-shoe': {
     id: 'materials-shoe',
     name: 'Materials Shoe',
-    modelPath: '/models/bits/MaterialsVariantsShoe.glb',
+    modelPath: assetUrl('/models/bits/MaterialsVariantsShoe.glb'),
     thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/materials-shoe.png`,
     category: 'foundation',
     attachmentType: 'foot',
@@ -82,7 +83,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'boombox': {
     id: 'boombox',
     name: 'BoomBox',
-    modelPath: '/models/bits/BoomBox.glb',
+    modelPath: assetUrl('/models/bits/BoomBox.glb'),
     thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/boombox.png`,
     category: 'foundation',
     attachmentType: 'torso',
@@ -92,7 +93,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'barramundi-fish': {
     id: 'barramundi-fish',
     name: 'Barramundi Fish',
-    modelPath: '/models/bits/BarramundiFish.glb',
+    modelPath: assetUrl('/models/bits/BarramundiFish.glb'),
     thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/barramundi-fish.png`,
     category: 'foundation',
     attachmentType: 'leg',
@@ -102,7 +103,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'water-bottle': {
     id: 'water-bottle',
     name: 'Water Bottle',
-    modelPath: '/models/bits/WaterBottle.glb',
+    modelPath: assetUrl('/models/bits/WaterBottle.glb'),
     thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/water-bottle.png`,
     category: 'foundation',
     attachmentType: 'arm',
@@ -113,7 +114,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'avocado': {
     id: 'avocado',
     name: 'Avocado',
-    modelPath: '/models/bits/Avocado.glb',
+    modelPath: assetUrl('/models/bits/Avocado.glb'),
     thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/avocado.png`,
     category: 'details',
     attachmentType: 'any',
@@ -123,7 +124,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'sunglasses': {
     id: 'sunglasses',
     name: 'Sunglasses',
-    modelPath: '/models/bits/SunglassesKhronos.glb',
+    modelPath: assetUrl('/models/bits/SunglassesKhronos.glb'),
     thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/sunglasses.png`,
     category: 'details',
     attachmentType: 'head',
@@ -133,7 +134,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'rigged-figure': {
     id: 'rigged-figure',
     name: 'Rigged Figure',
-    modelPath: '/models/bits/RiggedFigure.glb',
+    modelPath: assetUrl('/models/bits/RiggedFigure.glb'),
     thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/rigged-figure.png`,
     category: 'specialized',
     attachmentType: 'any',
@@ -143,7 +144,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'car-paint': {
     id: 'car-paint',
     name: 'Car Paint',
-    modelPath: '/models/bits/ClearCoatCarPaint.glb',
+    modelPath: assetUrl('/models/bits/ClearCoatCarPaint.glb'),
     thumbnailPath: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/thumbnails/catalog/car-paint.png`,
     category: 'plating',
     attachmentType: 'any',
@@ -154,7 +155,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'primitive-box': {
     id: 'primitive-box',
     name: 'Box',
-    modelPath: '/models/primitives/box.glb',
+    modelPath: assetUrl('/models/primitives/box.glb'),
     category: 'primitives',
     attachmentType: 'any',
     description: 'Unit cube (1×1×1)',
@@ -164,7 +165,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'primitive-sphere': {
     id: 'primitive-sphere',
     name: 'Sphere',
-    modelPath: '/models/primitives/sphere.glb',
+    modelPath: assetUrl('/models/primitives/sphere.glb'),
     category: 'primitives',
     attachmentType: 'any',
     description: 'Unit sphere (radius 0.5)',
@@ -174,7 +175,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'primitive-cylinder': {
     id: 'primitive-cylinder',
     name: 'Cylinder',
-    modelPath: '/models/primitives/cylinder.glb',
+    modelPath: assetUrl('/models/primitives/cylinder.glb'),
     category: 'primitives',
     attachmentType: 'any',
     description: 'Unit cylinder (radius 0.5, height 1)',
@@ -184,7 +185,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'primitive-capsule': {
     id: 'primitive-capsule',
     name: 'Capsule',
-    modelPath: '/models/primitives/capsule.glb',
+    modelPath: assetUrl('/models/primitives/capsule.glb'),
     category: 'primitives',
     attachmentType: 'any',
     description: 'Capsule (radius 0.3, height 1)',
@@ -194,7 +195,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'primitive-cone': {
     id: 'primitive-cone',
     name: 'Cone',
-    modelPath: '/models/primitives/cone.glb',
+    modelPath: assetUrl('/models/primitives/cone.glb'),
     category: 'primitives',
     attachmentType: 'any',
     description: 'Unit cone (radius 0.5, height 1)',
@@ -204,7 +205,7 @@ export const BitCatalog: Record<string, BitDefinition> = {
   'primitive-torus': {
     id: 'primitive-torus',
     name: 'Torus',
-    modelPath: '/models/primitives/torus.glb',
+    modelPath: assetUrl('/models/primitives/torus.glb'),
     category: 'primitives',
     attachmentType: 'any',
     description: 'Torus ring (radius 0.4, tube 0.15)',

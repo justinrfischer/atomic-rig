@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as THREE from 'three'
 import * as AnimationManager from '@/lib/animationManager'
 import { loadAllAnimations } from '@/lib/animationLoader'
+import { assetUrl } from '@/lib/assetUrl'
 
 interface SkeletonProps {
   showHelpers?: boolean
@@ -49,7 +50,7 @@ export default function Skeleton({
 
   // The GLB is loaded ONCE here via R3F's Suspense-aware useLoader.
   // This suspends the component until the file is ready — no second HTTP request.
-  const gltf = useLoader(GLTFLoader, '/models/skeleton/mixamo_skel.glb')
+  const gltf = useLoader(GLTFLoader, assetUrl('/models/skeleton/mixamo_skel.glb'))
 
   // Cleanup on unmount — reset module-level skeleton state so that the next
   // Skeleton instance (after a Viewport remount) starts fresh.

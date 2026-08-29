@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import fs from 'fs'
-import path from 'path'
 import { Redis } from '@upstash/redis'
 import { getSupabaseAdmin } from '@/lib/supabase'
 
@@ -92,23 +90,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ bits: [] }, { headers: { 'Cache-Control': CACHE_CONTROL } })
     }
 
-    const catalogDir = path.join(process.cwd(), 'public', 'models', 'bits', 'catalog')
-
-    // Resolve model_path: use bundled /public file when available, else fall back to signed URL.
+    // Resolve model_path: always sign, since bundled /public catalog files are no longer used.
     const bits = await Promise.all(
       dbBits.map(async (bit: any) => {
         let model_path = bit.model_path
         let thumbnail_path = bit.thumbnail_path
 
         if (model_path) {
-          const localFile = path.join(catalogDir, `${bit.id}.glb`)
-          if (fs.existsSync(localFile)) {
-            model_path = `/models/bits/catalog/${bit.id}.glb`
-          } else {
-            const { bucket, path: storagePath } = resolveStoragePath(model_path, 'user-uploads')
-            const { data } = await supabase.storage.from(bucket).createSignedUrl(storagePath, 604800)
-            if (data?.signedUrl) model_path = data.signedUrl
-          }
+          const { bucket, path: storagePath } = resolveStoragePath(model_path, 'user-uploads')
+          const { data } = await supabase.storage.from(bucket).createSignedUrl(storagePath, 604800)
+          if (data?.signedUrl) model_path = data.signedUrl
         }
 
         if (thumbnail_path) {

@@ -25,6 +25,7 @@
 
 import * as THREE from 'three'
 import { loadFBXAnimation } from './animationLoader'
+import { assetUrl } from './assetUrl'
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -71,7 +72,7 @@ export const POSE_DEFINITIONS: Record<PoseId, PoseDefinition> = {
 }
 
 // Path to the authoritative T-Pose FBX animation (inside /public)
-const T_POSE_FBX_PATH = '/models/animations/T-Pose.fbx'
+const T_POSE_FBX_PATH = assetUrl('/models/animations/T-Pose.fbx')
 
 // World-Z rotation angles for A-pose upper arms (character faces ±Z, arms horizontal in T-pose).
 // LeftArm  T-pose → +X.  R_Z(-45°) * (+X) = (+0.707, -0.707, 0).  Arm swings down in XY plane.

@@ -7,6 +7,7 @@
 
 import { Vector3, Quaternion, Bone as ThreeBone, Object3D } from 'three'
 import { loadSkeletonFromGLB, type SkeletonData, type SkeletonBone } from './skeletonLoader'
+import { assetUrl } from './assetUrl'
 
 // Re-export types
 export type { SkeletonData, SkeletonBone }
@@ -26,7 +27,7 @@ let boneObjects: Map<string, ThreeBone | Object3D> = new Map()
  * Skeleton configuration
  */
 export const SKELETON_CONFIG = {
-  meshPath: '/models/skeleton/mixamo_skel.glb',
+  meshPath: assetUrl('/models/skeleton/mixamo_skel.glb'),
   sphereSize: 0.03, // Size of selection spheres (smaller for more bones)
   sphereColor: 0x00ff00,
   hoverColor: 0x00ffff,

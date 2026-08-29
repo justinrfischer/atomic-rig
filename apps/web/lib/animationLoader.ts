@@ -6,6 +6,7 @@
 
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { AnimationClip, KeyframeTrack, Quaternion as ThreeQuaternion } from 'three'
+import { assetUrl } from './assetUrl'
 
 /**
  * Remove "mixamorig" prefix from bone names in animation tracks
@@ -73,12 +74,12 @@ export interface AnimationFile {
  * List of available animation files
  */
 export const ANIMATION_FILES: AnimationFile[] = [
-  { name: 'T-Pose', path: '/models/animations/T-Pose.fbx' },
-  { name: 'Idle', path: '/models/animations/idle.fbx' },
-  { name: 'Idle 2', path: '/models/animations/idle (2).fbx' },
-  { name: 'Idle 3', path: '/models/animations/idle (3).fbx' },
-  { name: 'Idle 4', path: '/models/animations/idle (4).fbx' },
-  { name: 'Idle 5', path: '/models/animations/idle (5).fbx' },
+  { name: 'T-Pose', path: assetUrl('/models/animations/T-Pose.fbx') },
+  { name: 'Idle', path: assetUrl('/models/animations/idle.fbx') },
+  { name: 'Idle 2', path: assetUrl('/models/animations/idle (2).fbx') },
+  { name: 'Idle 3', path: assetUrl('/models/animations/idle (3).fbx') },
+  { name: 'Idle 4', path: assetUrl('/models/animations/idle (4).fbx') },
+  { name: 'Idle 5', path: assetUrl('/models/animations/idle (5).fbx') },
 ]
 
 /**

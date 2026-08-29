@@ -5,6 +5,7 @@
  */
 import { type MaterialChannels } from './materialTypes'
 import { fetchGlbCached } from './glbCache'
+import { assetUrl } from './assetUrl'
 
 /**
  * Generate thumbnail from Three.js canvas
@@ -412,7 +413,7 @@ async function _generateCollection3D(
       })
 
     // ── Step 1: Load skeleton; build bone-name → Object3D map ────────────────
-    const skelGLTF = await parseGLB('/models/skeleton/mixamo_skel.glb')
+    const skelGLTF = await parseGLB(assetUrl('/models/skeleton/mixamo_skel.glb'))
     const skelScene = skelGLTF.scene
 
     // GLTFLoader r152+ sets matrixWorldAutoUpdate=false; force all nodes live

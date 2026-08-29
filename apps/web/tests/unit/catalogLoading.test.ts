@@ -635,56 +635,7 @@ describe('GET /api/bits/catalog', () => {
     delete process.env.UPSTASH_REDIS_REST_TOKEN
   })
 
-  // ── CDN path (local /public file) tests ────────────────────────────────────
-  // Uses a real committed UUID so fs.existsSync finds the actual file on disk.
-  // Fake IDs (no .glb on disk) naturally exercise the signed-URL fallback.
-  const REAL_CDN_BIT_ID = 'ad8b2dc9-c0e4-4837-8a4b-2c14c0f806ca'
-
-  it('returns /models/bits/catalog/<id>.glb when local GLB file exists', async () => {
-    vi.doMock('@/lib/supabase', () => ({
-      getSupabaseAdmin: () => makeSupabaseMock([
-        makeBitRow({
-          id: REAL_CDN_BIT_ID,
-          model_path: 'https://proj.supabase.co/storage/v1/object/public/user-uploads/user_abc/model.glb',
-          thumbnail_path: null,
-        }),
-      ]),
-    }))
-
-    const { GET } = await import('@/app/api/bits/catalog/route')
-    const res = await GET(new Request('http://localhost/api/bits/catalog') as any)
-    const body = await res.json()
-    expect(body.bits[0].model_path).toBe(`/models/bits/catalog/${REAL_CDN_BIT_ID}.glb`)
-  })
-
-  it('does not call createSignedUrl for model_path when local GLB file exists', async () => {
-    const createSignedUrl = vi.fn().mockResolvedValue({
-      data: { signedUrl: 'https://signed.url?token=signed' }, error: null,
-    })
-    vi.doMock('@/lib/supabase', () => ({
-      getSupabaseAdmin: () => {
-        const builder: Record<string, unknown> = {}
-        const chain = () => builder
-        builder.select = vi.fn(chain); builder.eq = vi.fn(chain)
-        builder.order = vi.fn(chain); builder.overlaps = vi.fn(chain)
-        builder.then = (resolve: (v: unknown) => void) => resolve({
-          data: [makeBitRow({
-            id: REAL_CDN_BIT_ID,
-            model_path: 'https://proj.supabase.co/storage/v1/object/public/user-uploads/user_abc/model.glb',
-            thumbnail_path: null,
-          })],
-          error: null,
-        })
-        return { from: vi.fn(() => builder), storage: { from: () => ({ createSignedUrl }) } }
-      },
-    }))
-
-    const { GET } = await import('@/app/api/bits/catalog/route')
-    await GET(new Request('http://localhost/api/bits/catalog') as any)
-    expect(createSignedUrl).not.toHaveBeenCalled()
-  })
-
-  it('falls back to signed URL for model_path when local GLB file is absent', async () => {
+  it('returns a signed URL for model_path', async () => {
     vi.doMock('@/lib/supabase', () => ({
       getSupabaseAdmin: () => makeSupabaseMock([
         makeBitRow({
@@ -700,11 +651,11 @@ describe('GET /api/bits/catalog', () => {
     expect(body.bits[0].model_path).toContain('token=signed')
   })
 
-  it('still signs thumbnail_path even when model uses CDN path', async () => {
+  it('signs both model_path and thumbnail_path', async () => {
     vi.doMock('@/lib/supabase', () => ({
       getSupabaseAdmin: () => makeSupabaseMock([
         makeBitRow({
-          id: REAL_CDN_BIT_ID,
+          id: 'some-bit-id',
           model_path: 'https://proj.supabase.co/storage/v1/object/public/user-uploads/user_abc/model.glb',
           thumbnail_path: 'https://proj.supabase.co/storage/v1/object/public/thumbnails/thumb.png',
         }),
@@ -714,7 +665,7 @@ describe('GET /api/bits/catalog', () => {
     const { GET } = await import('@/app/api/bits/catalog/route')
     const res = await GET(new Request('http://localhost/api/bits/catalog') as any)
     const body = await res.json()
-    expect(body.bits[0].model_path).toBe(`/models/bits/catalog/${REAL_CDN_BIT_ID}.glb`)
+    expect(body.bits[0].model_path).toContain('token=signed')
     expect(body.bits[0].thumbnail_path).toContain('token=signed')
   })
 
@@ -1028,5 +979,30 @@ describe('PATCH /api/admin/starter-bits/[id] cache invalidation', () => {
 
     delete process.env.UPSTASH_REDIS_REST_URL
     delete process.env.UPSTASH_REDIS_REST_TOKEN
+  })
+})
+
+describe('catalog model paths respect the asset CDN', () => {
+  beforeEach(() => {
+    // An earlier test (hydrateStoreAsync) leaves a vi.doMock('@/lib/bitCatalog', ...)
+    // registered; resetModules() alone doesn't clear it, so unmock explicitly here
+    // to get the real module.
+    vi.doUnmock('@/lib/bitCatalog')
+  })
+
+  it('prefixes bundled bit model paths with the CDN base', async () => {
+    vi.resetModules()
+    process.env.NEXT_PUBLIC_ASSET_CDN_URL = 'https://cdn.example.com'
+    const { BitCatalog } = await import('@/lib/bitCatalog')
+    const helmet = BitCatalog['damaged-helmet']
+    expect(helmet.modelPath).toBe('https://cdn.example.com/models/bits/DamagedHelmet.glb')
+    delete process.env.NEXT_PUBLIC_ASSET_CDN_URL
+  })
+
+  it('falls back to a local path when no CDN is configured', async () => {
+    vi.resetModules()
+    delete process.env.NEXT_PUBLIC_ASSET_CDN_URL
+    const { BitCatalog } = await import('@/lib/bitCatalog')
+    expect(BitCatalog['damaged-helmet'].modelPath).toBe('/models/bits/DamagedHelmet.glb')
   })
 })
