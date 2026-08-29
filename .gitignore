@@ -82,3 +82,7 @@ playwright-report/
 *.tsbuildinfo
 __pycache__/
 *.pyc
+
+# Playwright saved auth state (contains session tokens)
+tests/.auth/
+**/tests/.auth/
