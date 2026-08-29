@@ -398,6 +398,14 @@ describe('hydrateStoreAsync', () => {
 // 6. /api/bits/catalog — no auth, only is_starter bits
 // ---------------------------------------------------------------------------
 
+// Redis mock factory — returns a controllable spy object.
+function makeRedisMock(cachedValue: unknown = null) {
+  const get = vi.fn().mockResolvedValue(cachedValue)
+  const setex = vi.fn().mockResolvedValue('OK')
+  const del = vi.fn().mockResolvedValue(1)
+  return { get, setex, del }
+}
+
 describe('GET /api/bits/catalog', () => {
   beforeEach(() => {
     vi.resetModules()
@@ -476,6 +484,155 @@ describe('GET /api/bits/catalog', () => {
     const { GET } = await import('@/app/api/bits/catalog/route')
     const res = await GET(new Request('http://localhost/api/bits/catalog') as any)
     expect(res.status).toBe(500)
+  })
+
+  // ── Cache-Control header tests ─────────────────────────────────────────────
+
+  it('includes Cache-Control header on a successful response', async () => {
+    vi.doMock('@/lib/supabase', () => ({ getSupabaseAdmin: () => makeSupabaseMock([makeBitRow()]) }))
+    vi.doMock('@upstash/redis', () => ({ Redis: { fromEnv: () => makeRedisMock(null) } }))
+
+    process.env.UPSTASH_REDIS_REST_URL = 'https://fake.upstash.io'
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'fake-token'
+
+    const { GET } = await import('@/app/api/bits/catalog/route')
+    const res = await GET(new Request('http://localhost/api/bits/catalog') as any)
+    expect(res.headers.get('Cache-Control')).toBe('public, s-maxage=3600, stale-while-revalidate=86400')
+
+    delete process.env.UPSTASH_REDIS_REST_URL
+    delete process.env.UPSTASH_REDIS_REST_TOKEN
+  })
+
+  it('includes Cache-Control header even when the bit list is empty', async () => {
+    vi.doMock('@/lib/supabase', () => ({ getSupabaseAdmin: () => makeSupabaseMock([]) }))
+    vi.doMock('@upstash/redis', () => ({ Redis: { fromEnv: () => makeRedisMock(null) } }))
+
+    const { GET } = await import('@/app/api/bits/catalog/route')
+    const res = await GET(new Request('http://localhost/api/bits/catalog') as any)
+    expect(res.headers.get('Cache-Control')).toBe('public, s-maxage=3600, stale-while-revalidate=86400')
+  })
+
+  // ── Redis cache tests ──────────────────────────────────────────────────────
+
+  it('returns cached data from Redis without hitting the DB', async () => {
+    const cachedBit = makeBitRow({ id: 'cached-bit', name: 'From Cache' })
+    const redisMock = makeRedisMock({ bits: [cachedBit] })
+    vi.doMock('@upstash/redis', () => ({ Redis: { fromEnv: () => redisMock } }))
+    const getSupabaseAdmin = vi.fn()
+    vi.doMock('@/lib/supabase', () => ({ getSupabaseAdmin }))
+
+    process.env.UPSTASH_REDIS_REST_URL = 'https://fake.upstash.io'
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'fake-token'
+
+    const { GET } = await import('@/app/api/bits/catalog/route')
+    const res = await GET(new Request('http://localhost/api/bits/catalog') as any)
+    const body = await res.json()
+
+    expect(body.bits[0].id).toBe('cached-bit')
+    expect(getSupabaseAdmin).not.toHaveBeenCalled()
+    expect(res.headers.get('Cache-Control')).toBe('public, s-maxage=3600, stale-while-revalidate=86400')
+
+    delete process.env.UPSTASH_REDIS_REST_URL
+    delete process.env.UPSTASH_REDIS_REST_TOKEN
+  })
+
+  it('stores result in Redis on cache miss', async () => {
+    const redisMock = makeRedisMock(null)
+    vi.doMock('@upstash/redis', () => ({ Redis: { fromEnv: () => redisMock } }))
+    vi.doMock('@/lib/supabase', () => ({ getSupabaseAdmin: () => makeSupabaseMock([makeBitRow({ id: 'new-bit' })]) }))
+
+    process.env.UPSTASH_REDIS_REST_URL = 'https://fake.upstash.io'
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'fake-token'
+
+    const { GET } = await import('@/app/api/bits/catalog/route')
+    await GET(new Request('http://localhost/api/bits/catalog') as any)
+
+    expect(redisMock.setex).toHaveBeenCalledWith(
+      'bits:catalog:v1',
+      3600,
+      expect.objectContaining({ bits: expect.arrayContaining([expect.objectContaining({ id: 'new-bit' })]) })
+    )
+
+    delete process.env.UPSTASH_REDIS_REST_URL
+    delete process.env.UPSTASH_REDIS_REST_TOKEN
+  })
+
+  it('skips Redis cache for filtered requests (category param)', async () => {
+    const redisMock = makeRedisMock({ bits: [makeBitRow({ id: 'should-not-be-returned' })] })
+    vi.doMock('@upstash/redis', () => ({ Redis: { fromEnv: () => redisMock } }))
+    vi.doMock('@/lib/supabase', () => ({ getSupabaseAdmin: () => makeSupabaseMock([makeBitRow({ id: 'from-db' })]) }))
+
+    process.env.UPSTASH_REDIS_REST_URL = 'https://fake.upstash.io'
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'fake-token'
+
+    const { GET } = await import('@/app/api/bits/catalog/route')
+    const res = await GET(new Request('http://localhost/api/bits/catalog?category=Head') as any)
+    const body = await res.json()
+
+    // Filtered requests bypass the cache and go to DB
+    expect(redisMock.get).not.toHaveBeenCalled()
+    expect(body.bits[0].id).toBe('from-db')
+
+    delete process.env.UPSTASH_REDIS_REST_URL
+    delete process.env.UPSTASH_REDIS_REST_TOKEN
+  })
+
+  it('skips Redis cache for filtered requests (tags param)', async () => {
+    const redisMock = makeRedisMock({ bits: [makeBitRow({ id: 'stale-cache' })] })
+    vi.doMock('@upstash/redis', () => ({ Redis: { fromEnv: () => redisMock } }))
+    vi.doMock('@/lib/supabase', () => ({ getSupabaseAdmin: () => makeSupabaseMock([makeBitRow({ id: 'from-db-tags' })]) }))
+
+    process.env.UPSTASH_REDIS_REST_URL = 'https://fake.upstash.io'
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'fake-token'
+
+    const { GET } = await import('@/app/api/bits/catalog/route')
+    const res = await GET(new Request('http://localhost/api/bits/catalog?tags=sci-fi') as any)
+    const body = await res.json()
+
+    expect(redisMock.get).not.toHaveBeenCalled()
+    expect(body.bits[0].id).toBe('from-db-tags')
+
+    delete process.env.UPSTASH_REDIS_REST_URL
+    delete process.env.UPSTASH_REDIS_REST_TOKEN
+  })
+
+  it('falls back to DB when Redis is unavailable (missing env vars)', async () => {
+    // Ensure env vars are absent
+    delete process.env.UPSTASH_REDIS_REST_URL
+    delete process.env.UPSTASH_REDIS_REST_TOKEN
+
+    const redisMock = makeRedisMock(null)
+    vi.doMock('@upstash/redis', () => ({ Redis: { fromEnv: () => redisMock } }))
+    vi.doMock('@/lib/supabase', () => ({ getSupabaseAdmin: () => makeSupabaseMock([makeBitRow({ id: 'db-fallback' })]) }))
+
+    const { GET } = await import('@/app/api/bits/catalog/route')
+    const res = await GET(new Request('http://localhost/api/bits/catalog') as any)
+    const body = await res.json()
+
+    expect(redisMock.get).not.toHaveBeenCalled()
+    expect(body.bits[0].id).toBe('db-fallback')
+  })
+
+  it('falls back to DB when Redis.get throws', async () => {
+    const redisMock = {
+      get: vi.fn().mockRejectedValue(new Error('Redis connection error')),
+      setex: vi.fn().mockResolvedValue('OK'),
+      del: vi.fn().mockResolvedValue(1),
+    }
+    vi.doMock('@upstash/redis', () => ({ Redis: { fromEnv: () => redisMock } }))
+    vi.doMock('@/lib/supabase', () => ({ getSupabaseAdmin: () => makeSupabaseMock([makeBitRow({ id: 'fallback-on-error' })]) }))
+
+    process.env.UPSTASH_REDIS_REST_URL = 'https://fake.upstash.io'
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'fake-token'
+
+    const { GET } = await import('@/app/api/bits/catalog/route')
+    const res = await GET(new Request('http://localhost/api/bits/catalog') as any)
+    const body = await res.json()
+
+    expect(body.bits[0].id).toBe('fallback-on-error')
+
+    delete process.env.UPSTASH_REDIS_REST_URL
+    delete process.env.UPSTASH_REDIS_REST_TOKEN
   })
 
   // ── CDN path (local /public file) tests ────────────────────────────────────
@@ -757,5 +914,119 @@ describe('GET /api/avatars', () => {
     const res = await callAvatars('user_new')
     expect(res.status).toBe(200)
     expect((await res.json()).avatars).toEqual([])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 9. PATCH /api/admin/starter-bits/[id] — cache invalidation
+// ---------------------------------------------------------------------------
+
+describe('PATCH /api/admin/starter-bits/[id] cache invalidation', () => {
+  beforeEach(() => {
+    vi.resetModules()
+  })
+
+  function makeAdminSupabaseMock(returnData: unknown) {
+    const builder: Record<string, unknown> = {}
+    const chain = () => builder
+    builder.update = vi.fn(chain)
+    builder.eq = vi.fn(chain)
+    builder.select = vi.fn(chain)
+    builder.single = vi.fn().mockResolvedValue({ data: returnData, error: null })
+    return { from: vi.fn(() => builder) }
+  }
+
+  it('calls Redis.del with the catalog cache key after a successful PATCH', async () => {
+    const redisMock = makeRedisMock(null)
+    vi.doMock('@upstash/redis', () => ({ Redis: { fromEnv: () => redisMock } }))
+    vi.doMock('@/lib/adminAuth', () => ({
+      requireAdminAuth: vi.fn().mockResolvedValue({ userId: 'admin_user' }),
+    }))
+    vi.doMock('@/lib/supabase', () => ({
+      getSupabaseAdmin: () => makeAdminSupabaseMock({
+        id: 'bit-1', name: 'Updated Bit', description: null,
+        category: 'details', tags: [], is_public: true, is_starter: true, display_order: 0,
+      }),
+    }))
+
+    process.env.UPSTASH_REDIS_REST_URL = 'https://fake.upstash.io'
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'fake-token'
+
+    const { PATCH } = await import('@/app/api/admin/starter-bits/[id]/route')
+    const req = new Request('http://localhost/api/admin/starter-bits/bit-1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Updated Bit' }),
+    })
+    const res = await PATCH(req as any, { params: Promise.resolve({ id: 'bit-1' }) })
+
+    expect(res.status).toBe(200)
+    expect(redisMock.del).toHaveBeenCalledWith('bits:catalog:v1')
+
+    delete process.env.UPSTASH_REDIS_REST_URL
+    delete process.env.UPSTASH_REDIS_REST_TOKEN
+  })
+
+  it('skips cache invalidation gracefully when Redis env vars are absent', async () => {
+    delete process.env.UPSTASH_REDIS_REST_URL
+    delete process.env.UPSTASH_REDIS_REST_TOKEN
+
+    const redisMock = makeRedisMock(null)
+    vi.doMock('@upstash/redis', () => ({ Redis: { fromEnv: () => redisMock } }))
+    vi.doMock('@/lib/adminAuth', () => ({
+      requireAdminAuth: vi.fn().mockResolvedValue({ userId: 'admin_user' }),
+    }))
+    vi.doMock('@/lib/supabase', () => ({
+      getSupabaseAdmin: () => makeAdminSupabaseMock({
+        id: 'bit-2', name: 'Some Bit', description: null,
+        category: 'details', tags: [], is_public: true, is_starter: false, display_order: 1,
+      }),
+    }))
+
+    const { PATCH } = await import('@/app/api/admin/starter-bits/[id]/route')
+    const req = new Request('http://localhost/api/admin/starter-bits/bit-2', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Some Bit' }),
+    })
+    const res = await PATCH(req as any, { params: Promise.resolve({ id: 'bit-2' }) })
+
+    expect(res.status).toBe(200)
+    // Redis.del should NOT have been called — no env vars
+    expect(redisMock.del).not.toHaveBeenCalled()
+  })
+
+  it('still returns 200 even if Redis.del throws', async () => {
+    const redisMock = {
+      get: vi.fn().mockResolvedValue(null),
+      setex: vi.fn().mockResolvedValue('OK'),
+      del: vi.fn().mockRejectedValue(new Error('Redis down')),
+    }
+    vi.doMock('@upstash/redis', () => ({ Redis: { fromEnv: () => redisMock } }))
+    vi.doMock('@/lib/adminAuth', () => ({
+      requireAdminAuth: vi.fn().mockResolvedValue({ userId: 'admin_user' }),
+    }))
+    vi.doMock('@/lib/supabase', () => ({
+      getSupabaseAdmin: () => makeAdminSupabaseMock({
+        id: 'bit-3', name: 'Robust Bit', description: null,
+        category: 'details', tags: [], is_public: true, is_starter: true, display_order: 0,
+      }),
+    }))
+
+    process.env.UPSTASH_REDIS_REST_URL = 'https://fake.upstash.io'
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'fake-token'
+
+    const { PATCH } = await import('@/app/api/admin/starter-bits/[id]/route')
+    const req = new Request('http://localhost/api/admin/starter-bits/bit-3', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Robust Bit' }),
+    })
+    const res = await PATCH(req as any, { params: Promise.resolve({ id: 'bit-3' }) })
+
+    expect(res.status).toBe(200)
+
+    delete process.env.UPSTASH_REDIS_REST_URL
+    delete process.env.UPSTASH_REDIS_REST_TOKEN
   })
 })
