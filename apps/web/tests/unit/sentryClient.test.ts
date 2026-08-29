@@ -53,7 +53,7 @@ describe('fetchSentryIssues', () => {
     const before = Date.now()
     await fetchSentryIssues('7d', 'test-token', 'myorg', 'my-project')
     const after = Date.now()
-    const [[url]] = vi.mocked(fetch).mock.calls as [[string, unknown]][]
+    const url = String(vi.mocked(fetch).mock.calls[0][0])
     const params = new URL(url).searchParams
     const start = new Date(params.get('start')!).getTime()
     const end = new Date(params.get('end')!).getTime()

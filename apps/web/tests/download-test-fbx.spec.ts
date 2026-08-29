@@ -81,7 +81,7 @@ test('export FBX and save to test-results/', async ({ page }) => {
   }
 
   // ---- 5. Trigger the FBX download and capture the file ----
-  const [download]: [Download] = await Promise.all([
+  const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 30_000 }),
     // Click the Download button inside the modal
     page.locator('button:has-text("Download"), button:has-text("Export FBX"), button[data-testid="download-btn"]')

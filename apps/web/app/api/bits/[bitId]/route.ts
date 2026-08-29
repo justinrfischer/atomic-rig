@@ -18,13 +18,20 @@ export async function GET(
   const supabaseAdmin = getSupabaseAdmin()
   const { data: bit, error } = await supabaseAdmin
     .from('bits')
-    .select('id, name, description, labels, thumbnail_path, model_path, preferred_joint_types, user_id')
+    .select('id, name, description, labels, thumbnail_path, model_path, preferred_joint_types, user_id, is_public')
     .eq('id', bitId)
     .single()
 
   if (error || !bit) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const bitAny = bit as any
+
+  // Bits default to is_public=false on upload/generation (see upload-bit,
+  // generate-3d/save-bit). Only the owner or a bit an admin has published
+  // (is_public=true — starter/catalog/marketplace-approved) may be viewed.
+  if (bitAny.user_id !== userId && bitAny.is_public !== true) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
 
   // Sign a 1-hour URL so the Bit Editor canvas can load the model directly,
   // regardless of whether the storage bucket is public or private.

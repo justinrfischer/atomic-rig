@@ -1,9 +1,11 @@
 /**
- * GET  /api/share/[id]  — public, returns share metadata
- * PATCH /api/share/[id] — authenticated, increment view_count or update record
+ * GET   /api/share/[id] — public, returns share metadata
+ * PATCH /api/share/[id] — public, atomically increments view_count only
+ *   (intentionally unauthenticated: the share page fires this for logged-out
+ *   viewers too; it can only bump a non-sensitive counter via RPC, never
+ *   read or mutate anything else, so no auth check is required)
  */
 
-import { auth } from '@clerk/nextjs/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase'
 

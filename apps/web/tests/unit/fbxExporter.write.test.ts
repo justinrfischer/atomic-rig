@@ -5,7 +5,7 @@
  * Output: /tmp/atomic_rig_test.fbx
  */
 
-import { describe, it, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
 import * as THREE from 'three'
 import * as fs from 'fs'
 import * as path from 'path'

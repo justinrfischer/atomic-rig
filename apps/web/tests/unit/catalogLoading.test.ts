@@ -278,7 +278,7 @@ describe('hydrateStore', () => {
 
     const hydrateStore = await makeHydrateStore()
     const result = hydrateStore({
-      id: 'test-avatar',
+      avatarId: 'test-avatar',
       name: 'Test',
       version: '1.0',
       skeletonType: 'bipedal_v1',
@@ -288,10 +288,10 @@ describe('hydrateStore', () => {
         jointId: 'Hips',
         transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
         material: { albedo: { color: [1,1,1] }, roughness: { value: 0.5 }, metalness: { value: 0 }, normal: { scale: 1 }, ao: { intensity: 1 }, emission: { color: [1,1,1], intensity: 0 }, clearcoat: { value: 0, roughness: 0 }, presetId: null },
-        isDirty: false,
       }],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdDate: new Date().toISOString(),
+      lastModified: new Date().toISOString(),
+      metadata: { tags: [], description: '', thumbnail: null, isPublic: false, remixedFrom: null },
     })
     expect(result.missingBits).toContain('nonexistent-bit')
     expect(result.warnings.some(w => w.includes('nonexistent-bit'))).toBe(true)
@@ -303,7 +303,7 @@ describe('hydrateStore', () => {
 
     const hydrateStore = await makeHydrateStore()
     const result = hydrateStore({
-      id: 'test-avatar-2',
+      avatarId: 'test-avatar-2',
       name: 'Test',
       version: '1.0',
       skeletonType: 'bipedal_v1',
@@ -313,10 +313,10 @@ describe('hydrateStore', () => {
         jointId: 'Head',
         transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
         material: { albedo: { color: [1,1,1] }, roughness: { value: 0.5 }, metalness: { value: 0 }, normal: { scale: 1 }, ao: { intensity: 1 }, emission: { color: [1,1,1], intensity: 0 }, clearcoat: { value: 0, roughness: 0 }, presetId: null },
-        isDirty: false,
       }],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdDate: new Date().toISOString(),
+      lastModified: new Date().toISOString(),
+      metadata: { tags: [], description: '', thumbnail: null, isPublic: false, remixedFrom: null },
     })
     expect(result.missingBits).toHaveLength(0)
     expect(result.success).toBe(true)
@@ -325,7 +325,7 @@ describe('hydrateStore', () => {
   it('does not throw when all bits are missing — returns success:true with warnings', async () => {
     const hydrateStore = await makeHydrateStore()
     const result = hydrateStore({
-      id: 'empty-avatar',
+      avatarId: 'empty-avatar',
       name: 'Empty',
       version: '1.0',
       skeletonType: 'bipedal_v1',
@@ -334,17 +334,16 @@ describe('hydrateStore', () => {
           instanceId: 'i1', bitId: 'gone-1', jointId: 'Hips',
           transform: { position: [0,0,0], rotation: [0,0,0], scale: [1,1,1] },
           material: { albedo: { color: [1,1,1] }, roughness: { value: 0.5 }, metalness: { value: 0 }, normal: { scale: 1 }, ao: { intensity: 1 }, emission: { color: [1,1,1], intensity: 0 }, clearcoat: { value: 0, roughness: 0 }, presetId: null },
-          isDirty: false,
-        },
+          },
         {
           instanceId: 'i2', bitId: 'gone-2', jointId: 'Spine',
           transform: { position: [0,0,0], rotation: [0,0,0], scale: [1,1,1] },
           material: { albedo: { color: [1,1,1] }, roughness: { value: 0.5 }, metalness: { value: 0 }, normal: { scale: 1 }, ao: { intensity: 1 }, emission: { color: [1,1,1], intensity: 0 }, clearcoat: { value: 0, roughness: 0 }, presetId: null },
-          isDirty: false,
-        },
+          },
       ],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdDate: new Date().toISOString(),
+      lastModified: new Date().toISOString(),
+      metadata: { tags: [], description: '', thumbnail: null, isPublic: false, remixedFrom: null },
     })
     expect(result.success).toBe(true)
     expect(result.missingBits).toHaveLength(2)
@@ -385,8 +384,9 @@ describe('hydrateStoreAsync', () => {
 
     const { hydrateStoreAsync } = await import('@/lib/avatarSerializer')
     await hydrateStoreAsync({
-      id: 'a', name: 'A', version: '1.0', skeletonType: 'bipedal_v1', bits: [],
-      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      avatarId: 'a', name: 'A', version: '1.0', skeletonType: 'bipedal_v1', bits: [],
+      createdDate: new Date().toISOString(), lastModified: new Date().toISOString(),
+      metadata: { tags: [], description: '', thumbnail: null, isPublic: false, remixedFrom: null },
     })
 
     expect(loadStarterBitsClient).toHaveBeenCalledOnce()

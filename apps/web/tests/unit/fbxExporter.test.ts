@@ -42,7 +42,7 @@ interface FBXNode {
 /** Tiny DataView-based reader that tracks a read cursor. */
 class Reader {
   pos = 0
-  private dv: DataView
+  dv: DataView
 
   constructor(readonly buf: Uint8Array) {
     this.dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
