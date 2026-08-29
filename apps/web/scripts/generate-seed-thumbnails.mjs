@@ -19,7 +19,7 @@ import os from 'os'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { createClient } from '@supabase/supabase-js'
-import { chromium } from 'playwright'
+import { chromium } from '@playwright/test'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
