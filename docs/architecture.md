@@ -155,10 +155,10 @@ Live Three.js scene
 ```
 
 **Critical conventions** — must be read before modifying `lib/fbxExporter.ts`:
-- **Matrix layout:** FBX uses row-vector convention with translation in the last row. Write `m.elements` in storage order (no transpose). See [`docs/fbx-exporter-conventions.md`](RoboMill-app/docs/fbx-exporter-conventions.md#1-matrix-layout--mat4fbx).
-- **Euler order:** FBX `eEulerXYZ` maps to Three.js `'ZYX'`, not `'XYZ'`. Wrong order silently breaks multi-axis bones (shoulders). See [`docs/fbx-exporter-conventions.md`](RoboMill-app/docs/fbx-exporter-conventions.md#2-euler-order-for-lcl-rotation--eulerdegxyz).
-- **Unit scale:** Bone positions are in metres. Do NOT multiply `Lcl Translation` by 100 despite `UnitScaleFactor=100`. See [`docs/fbx-exporter-conventions.md`](RoboMill-app/docs/fbx-exporter-conventions.md#3-unit-scale--unitscalefactor).
-- **BindPose vs Lcl hierarchy:** Blender ignores `PoseNode::Matrix`; it rebuilds rest pose from `Lcl Translation`/`Lcl Rotation`. See [`docs/fbx-exporter-conventions.md`](RoboMill-app/docs/fbx-exporter-conventions.md#4-bindpose-matrices-are-ignored-by-blender).
+- **Matrix layout:** FBX uses row-vector convention with translation in the last row. Write `m.elements` in storage order (no transpose). See [`docs/fbx-exporter-conventions.md`](docs/fbx-exporter-conventions.md#1-matrix-layout--mat4fbx).
+- **Euler order:** FBX `eEulerXYZ` maps to Three.js `'ZYX'`, not `'XYZ'`. Wrong order silently breaks multi-axis bones (shoulders). See [`docs/fbx-exporter-conventions.md`](docs/fbx-exporter-conventions.md#2-euler-order-for-lcl-rotation--eulerdegxyz).
+- **Unit scale:** Bone positions are in metres. Do NOT multiply `Lcl Translation` by 100 despite `UnitScaleFactor=100`. See [`docs/fbx-exporter-conventions.md`](docs/fbx-exporter-conventions.md#3-unit-scale--unitscalefactor).
+- **BindPose vs Lcl hierarchy:** Blender ignores `PoseNode::Matrix`; it rebuilds rest pose from `Lcl Translation`/`Lcl Rotation`. See [`docs/fbx-exporter-conventions.md`](docs/fbx-exporter-conventions.md#4-bindpose-matrices-are-ignored-by-blender).
 
 ### Marketplace
 

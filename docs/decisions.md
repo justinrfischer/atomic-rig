@@ -1,6 +1,6 @@
 # Architectural Decision Records
 
-Key decisions made during RoboMill development and *why* — so these don't need to be re-explained in future sessions.
+Key decisions made during Atomic Rig development and *why* — so these don't need to be re-explained in future sessions.
 
 ---
 

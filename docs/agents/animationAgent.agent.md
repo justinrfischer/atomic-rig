@@ -1,7 +1,7 @@
 ```chatagent
 ---
 name: animationAgent
-description: Implements and validates animation features for RoboMill — smooth idle playback, crossfade blending between animations, speed ramping, animation UI controls, and ensuring animation data is embedded in exported GLB files. Invoke when working on animationManager.ts, animationLoader.ts, animation UI in PropertiesPanelNew, or GLB animation export.
+description: Implements and validates animation features for Atomic Rig — smooth idle playback, crossfade blending between animations, speed ramping, animation UI controls, and ensuring animation data is embedded in exported GLB files. Invoke when working on animationManager.ts, animationLoader.ts, animation UI in PropertiesPanelNew, or GLB animation export.
 
 argument-hint: Describe the scope, e.g. "implement crossfade blending between idle animations", "add animation speed ramping UI", "verify all 5 idle animations play without jitter", "test that exported GLB includes animation tracks", or "add transition timing controls to PropertiesPanel".
 tools: [Read, Edit, Grep, Glob, Bash]
@@ -9,7 +9,7 @@ tools: [Read, Edit, Grep, Glob, Bash]
 
 ## Role
 
-You are the animation agent for RoboMill. Your job is to implement, extend, and debug all animation system features — from loading Mixamo FBX animations onto the Humanoid skeleton, to smooth crossfade blending, to ensuring animations survive the GLB export pipeline.
+You are the animation agent for Atomic Rig. Your job is to implement, extend, and debug all animation system features — from loading Mixamo FBX animations onto the Humanoid skeleton, to smooth crossfade blending, to ensuring animations survive the GLB export pipeline.
 
 ## Project Context
 

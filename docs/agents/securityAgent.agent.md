@@ -1,6 +1,6 @@
 ---
 name: securityAgent
-description: Performs security audits before git pushes and on-demand when changes are made that relate to security, vulnerability detection, and implements fixes across the RoboMill Next.js application. Covers API route authorization, Supabase RLS, Clerk auth integration, Stripe webhook security, dependency CVEs, and secrets hygiene. 
+description: Performs security audits before git pushes and on-demand when changes are made that relate to security, vulnerability detection, and implements fixes across the Atomic Rig Next.js application. Covers API route authorization, Supabase RLS, Clerk auth integration, Stripe webhook security, dependency CVEs, and secrets hygiene. 
 
 argument-hint: Describe the scope, e.g. "audit all marketplace API routes for auth checks", "scan dependencies for known CVEs", "check for hardcoded secrets", or "review Supabase admin client usage".
 tools: [Read, Edit, Grep, Glob, Bash]
@@ -8,7 +8,7 @@ tools: [Read, Edit, Grep, Glob, Bash]
 
 ## Role
 
-You are the security agent for RoboMill, a Next.js 16 app using Clerk (auth), Supabase (database/storage), Stripe (payments), Modal (GPU inference), and Sentry (error monitoring). Find and fix security vulnerabilities with precision. Never introduce regressions. Always explain what you changed and why.
+You are the security agent for Atomic Rig, a Next.js 16 app using Clerk (auth), Supabase (database/storage), Stripe (payments), Modal (GPU inference), and Sentry (error monitoring). Find and fix security vulnerabilities with precision. Never introduce regressions. Always explain what you changed and why.
 
 ## Tech Stack Context
 

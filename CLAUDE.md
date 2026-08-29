@@ -80,7 +80,7 @@ See `.claude/commands.md` for full reference. Quick summary:
 - `DATABASE.md` — consolidated schema for all Supabase tables, migration order, RLS summary
 - `API.md` — full route index: auth requirements, DB tables touched, request/response notes
 - `TESTING.md` — coverage map, how to run, CI status, known gaps
-- `RoboMill-app/docs/fbx-exporter-conventions.md` — **must-read before editing `fbxExporter.ts`**: matrix layout, Euler order, unit scale, BindPose vs Lcl hierarchy
+- `docs/fbx-exporter-conventions.md` — **must-read before editing `fbxExporter.ts`**: matrix layout, Euler order, unit scale, BindPose vs Lcl hierarchy
 - `.claude/code-patterns.md` — canonical code examples (event-driven, history, NumberInput)
 - `.claude/file-structure.md` — full key file map with TypeScript interfaces
 - `.claude/decisions.md` — full ADR rationale for key architectural decisions
