@@ -91,3 +91,4 @@ tests/.auth/
 # Committed .ply files are removed in the Plan B history rewrite.
 *.full.ply
 *.decimated.ply
+RoboMill-app/public/models/environment/robo_room_scene.ply
