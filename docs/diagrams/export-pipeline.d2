@@ -16,6 +16,7 @@ bake: Armature bake {
 fmt: Per-platform formatter {
   pc: VRChat PC
   quest: VRChat Quest
+  quest_parented: VRChat Quest (parented, test target)
   generic: Generic glTF
 }
 
@@ -25,8 +26,9 @@ writers: Writers {
 }
 
 validate: Validation {
-  bones: Bone hierarchy
+  bones: Bone count
   poly: Polygon budget
+  skinned: Skinned-mesh count
   mat: Material slots
 }
 

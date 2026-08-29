@@ -23,16 +23,21 @@ supabase: Supabase {
 clerk: Clerk\n(auth)
 stripe: Stripe\n(payments)
 modal: Modal.com\n(GPU inference)
-redis: Upstash Redis\n(catalog cache)
+anthropic: Anthropic API\n(avatar assistant)
+resend: Resend\n(transactional email)
+redis: Upstash Redis\n(rate limiting, catalog cache)
 sentry: Sentry
 cdn: Asset CDN\n(GLB / FBX / PLY)
 
 browser -> vercel: HTTPS
 browser -> cdn: fetch models
 vercel.mw -> clerk: verify session
+vercel.mw -> redis: rate limit (8 sliding windows)
 vercel.api -> supabase.db: service_role
 vercel.api -> supabase.storage: signed URLs
 vercel.api -> stripe: checkout, webhooks
 vercel.api -> modal: image-to-3D jobs
+vercel.api -> anthropic: avatar assistant chat
+vercel.api -> resend: transactional email
 vercel.api -> redis: bit catalog cache
 vercel -> sentry: errors

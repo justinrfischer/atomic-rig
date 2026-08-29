@@ -14,19 +14,30 @@ avatars: "avatars (RLS: read own + public, write own)" {
   updated_at: timestamptz
 }
 
-bit_library: "bit_library (RLS: read active, write admin only)" {
+bits: "bits (RLS: read active, write admin/owner only)" {
   shape: sql_table
-  id: text {constraint: primary_key}
+  id: uuid {constraint: primary_key}
+  user_id: text
   name: text
-  category: text
   description: text
+  category: text
   tags: "text[]"
-  model_url: text
-  thumbnail_url: text
-  attachment_points: "text[]"
-  is_active: boolean
+  labels: jsonb
+  preferred_joint_types: "text[]"
+  bounding_box: jsonb
+  vertex_count: integer
+  model_path: text
+  thumbnail_path: text
+  default_material: text
+  source: text
+  generation_job_id: uuid {constraint: foreign_key}
+  search_vector: tsvector
+  is_starter: boolean
+  display_order: integer
+  is_public: boolean
+  is_approved: boolean
+  upload_date: timestamptz
   created_at: timestamptz
-  updated_at: timestamptz
 }
 
 bit_collections: "bit_collections (RLS: read/write own)" {
@@ -75,10 +86,99 @@ marketplace_items: "marketplace_items (RLS: read active, creator read/write own)
 marketplace_purchases: "marketplace_purchases (RLS: buyers read own)" {
   shape: sql_table
   id: uuid {constraint: primary_key}
-  listing_id: uuid {constraint: foreign_key}
+  item_id: uuid {constraint: foreign_key}
   buyer_id: text
-  amount_paid_usd: decimal
-  stripe_payment_intent_id: text
+  creator_id: text
+  price_paid: decimal
+  platform_fee: decimal
+  creator_payout: decimal
+  stripe_payment_intent_id: text {constraint: unique}
+  payment_status: text
+  download_url: text
+  download_count: integer
+  purchased_at: timestamptz
+}
+
+creator_accounts: "creator_accounts (RLS: creator read/write own, admin via service role)" {
+  shape: sql_table
+  user_id: text {constraint: primary_key}
+  display_name: text
+  bio: text
+  avatar_url: text
+  is_verified: boolean
+  creator_tier: text
+  stripe_account_id: text {constraint: unique}
+  stripe_onboarding_complete: boolean
+  stripe_charges_enabled: boolean
+  stripe_payouts_enabled: boolean
+  payout_enabled: boolean
+  total_sales: integer
+  total_revenue: decimal
+  pending_payout: decimal
+  lifetime_payout: decimal
+  commission_rate: decimal
+  auto_approve: boolean
+  created_at: timestamptz
+  updated_at: timestamptz
+}
+
+bit_fingerprints: "bit_fingerprints (anti-duplicate detection; RLS: not documented)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  bit_id: uuid
+  creator_id: text
+  vertex_hash: text {constraint: unique}
+  poly_count: integer {constraint: unique}
+  bounding_box_hash: text
+  created_at: timestamptz
+}
+
+purchase_access: "purchase_access (denormalized access checks; RLS: not documented)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  user_id: text
+  item_type: text
+  item_id: uuid
+  purchase_id: uuid {constraint: foreign_key}
+  purchased_from_item_id: uuid {constraint: foreign_key}
+  granted_at: timestamptz
+}
+
+listing_reviews: "listing_reviews (RLS: not documented)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  listing_id: uuid {constraint: foreign_key}
+  purchase_id: uuid {constraint: foreign_key, unique}
+  reviewer_id: text
+  rating: integer
+  review_text: text
+  is_verified_purchase: boolean
+  moderation_status: text
+  moderation_reason: text
+  created_at: timestamptz
+  updated_at: timestamptz
+}
+
+one_time_downloads: "one_time_downloads (RLS: read own)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  user_id: text
+  avatar_id: uuid {constraint: foreign_key}
+  stripe_session_id: text {constraint: unique}
+  status: text
+  purchased_at: timestamptz
+  consumed_at: timestamptz
+}
+
+bit_label_registry: "bit_label_registry (one row per category/value pair; RLS: not documented)" {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  category: text {constraint: unique}
+  value: text {constraint: unique}
+  is_predefined: boolean
+  is_approved: boolean
+  use_count: integer
+  created_by: text
   created_at: timestamptz
 }
 
@@ -166,9 +266,24 @@ feedback: "feedback (user_id nullable — unauthenticated allowed, RLS: not docu
 
 starter_bits: |md **`starter_bits` is not a real table.**\ndocs/database.md lists it as one of 13 tables but only points\nto `supabase_starter_bits_migration.sql`, which instead adds\nthree columns to an existing `bits` table:\n- `is_starter boolean default false`\n- `display_order int default 0`\n- (`is_approved` set implicitly by the admin API)\nNo separate id/user_id/PK is documented for a `starter_bits` table. |
 
-marketplace_purchases.listing_id -> marketplace_items.id
+marketplace_purchases.item_id -> marketplace_items.id: ON DELETE RESTRICT
 marketplace_reports.listing_id -> marketplace_items.id: ON DELETE CASCADE
 avatar_shares.avatar_id -> avatars.id: ON DELETE SET NULL
+bits.generation_job_id -> image_to_3d_jobs.id
+
+creator_accounts.stripe_account_id -> marketplace_purchases.creator_id: {
+  style.stroke-dash: 4
+  label: "same Clerk user_id (not a FK)"
+}
+bit_fingerprints.bit_id -> bits.id: {
+  style.stroke-dash: 4
+  label: "references bits.id or marketplace_items.bit_id (not a FK)"
+}
+purchase_access.purchase_id -> marketplace_purchases.id: ON DELETE CASCADE
+purchase_access.purchased_from_item_id -> marketplace_items.id: ON DELETE RESTRICT
+listing_reviews.listing_id -> marketplace_items.id: ON DELETE CASCADE
+listing_reviews.purchase_id -> marketplace_purchases.id: ON DELETE CASCADE
+one_time_downloads.avatar_id -> avatars.id: ON DELETE SET NULL
 
 credit_purchases -> image_to_3d_jobs: {
   style.stroke-dash: 4
