@@ -56,33 +56,29 @@ All transforms and parenting must be correct in the live Three.js scene graph �
 - Never reference Modal API keys or Stripe secret keys in client components
 - All `NEXT_PUBLIC_` env vars must be non-sensitive
 
-## Open Tasks (Feb 2026)
+## Work In Progress
 
-| Task | File | Status |
-|------|------|--------|
-| Animation blending & crossfade | `.claude/tasks/01-animation-system.md` | In Progress |
-| Marketplace UI (API done, UI pending) | `.claude/tasks/02-marketplace-features.md` | In Progress |
-| Bit Collections full-stack | `.claude/tasks/07-bit-collections.md` | In Progress |
-| GLB Export (VRChat PC + Quest) | `.claude/tasks/glb-export-plan.md` | Planning |
-| Image-to-3D generation pipeline | `.claude/tasks/06-image-to-3d-generation.md` | Planning |
-| Performance optimization | `.claude/tasks/03-performance-optimization.md` | Planning |
-| MCP Integration (API keys + MCP server) | `.claude/tasks/10-mcp-integration.md` | Planning |
+Active and planned work spans: animation blending and crossfade, marketplace UI
+(API is done, UI is pending), a full-stack bit collections feature, GLB export
+for VRChat (PC + Quest), an image-to-3D generation pipeline, general performance
+optimization, and MCP integration (API keys + MCP server).
 
 ## Dev Commands
-See `.claude/commands.md` for full reference. Quick summary:
+See `docs/commands.md` for full reference. Quick summary:
 - `npm run dev` — start local dev server (port 3000)
 - `npm run build` — production build
 - `npx vitest run` — unit tests
 - `npx playwright test` — E2E tests
 
 ## Deeper Context
-- `ARCHITECTURE.md` — living system map: subsystems, data flows, FBX export pipeline, marketplace deep-dive, decisions summary
-- `DATABASE.md` — consolidated schema for all Supabase tables, migration order, RLS summary
-- `API.md` — full route index: auth requirements, DB tables touched, request/response notes
-- `TESTING.md` — coverage map, how to run, CI status, known gaps
+- `docs/architecture.md` — living system map: subsystems, data flows, FBX export pipeline, marketplace deep-dive, decisions summary
+- `docs/database.md` — consolidated schema for all Supabase tables, migration order, RLS summary
+- `docs/api.md` — full route index: auth requirements, DB tables touched, request/response notes
+- `docs/testing.md` — coverage map, how to run, CI status, known gaps
 - `docs/fbx-exporter-conventions.md` — **must-read before editing `fbxExporter.ts`**: matrix layout, Euler order, unit scale, BindPose vs Lcl hierarchy
-- `.claude/code-patterns.md` — canonical code examples (event-driven, history, NumberInput)
-- `.claude/file-structure.md` — full key file map with TypeScript interfaces
-- `.claude/decisions.md` — full ADR rationale for key architectural decisions
-- `.claude/known-issues.md` — resolved bugs and active limitations
-- `.claude/tasks/` — detailed task specs for each feature area
+- `docs/code-patterns.md` — canonical code examples (event-driven, history, NumberInput)
+- `docs/file-structure.md` — full key file map with TypeScript interfaces
+- `docs/decisions.md` — full ADR rationale for key architectural decisions
+- `docs/known-issues.md` — resolved bugs and active limitations
+- `docs/commands.md` — full dev command reference
+- `docs/agents/` — domain subagent definitions (animation, export, marketplace, security)

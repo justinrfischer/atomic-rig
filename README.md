@@ -47,9 +47,9 @@ cp .env.example .env.local   # fill in your own keys
 npm run dev
 ```
 
-3D assets are **not** committed — some are non-redistributable and together they
-exceed 200 MB. Set `NEXT_PUBLIC_ASSET_CDN_URL` to your own asset bucket, or leave
-it unset to resolve from a locally-populated `public/models`. See
+3D assets resolve through `NEXT_PUBLIC_ASSET_CDN_URL` when it is set, and fall back to a
+local `public/models` directory when it is not. The Mixamo skeleton and animations are
+**not redistributable** — supply your own Mixamo export to run the project locally. See
 [docs/asset-credits.md](docs/asset-credits.md).
 
 ## Tests
