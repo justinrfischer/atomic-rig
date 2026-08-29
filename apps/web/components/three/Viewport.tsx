@@ -18,6 +18,9 @@ import { captureChoreoState, applyCameraChoreography } from '@/lib/cameraChoreog
 import { SelectionRegistryProvider } from './selectionRegistry'
 import { SelectionOutline } from './SelectionOutline'
 import { StudioEnvironment } from './StudioEnvironment'
+import SplatMesh from './SplatMesh'
+import { clearSplatCache } from '@/lib/splatLoader'
+import { assetUrl, hasAssetCdn } from '@/lib/assetUrl'
 
 // Sets the WebGL clear color to match the light page background
 function SceneClearColor({ color }: { color: string }) {
@@ -443,6 +446,10 @@ export default function Viewport() {
     showJointHandles,
     showGrid,
     studioBaseColor,
+    splatPosition,
+    splatRotation,
+    splatScale,
+    splatVisible,
   } = useAvatarStore()
   
   const [isLoading, setIsLoading] = useState(false)
@@ -453,8 +460,14 @@ export default function Viewport() {
   const canvasRef = useRef<HTMLDivElement>(null)
   const isInitializedRef = useRef(false)
   const canvasKeyRef = useRef('stable-canvas-key')
-  
+
   // Clear splat cache on unmount to prevent rendering issues when navigating
+  useEffect(() => {
+    return () => {
+      clearSplatCache()
+    }
+  }, [])
+
   // Focus on selected object - triggers event for FocusHelper inside Canvas
   const focusOnSelected = useCallback(() => {
     window.dispatchEvent(new Event('triggerFocus'))
@@ -697,7 +710,23 @@ export default function Viewport() {
         {showEnvironment && <Environment preset="city" background={false} />}
 
         {/* Visual infinity cove backdrop */}
-        {showEnvironment && <StudioEnvironment baseColor={studioBaseColor} />}
+        {/* Gaussian splat environment when an asset CDN is configured;
+            the procedural studio is the fallback so a fresh clone still renders. */}
+        {showEnvironment && (
+          hasAssetCdn() && splatVisible ? (
+            <Suspense fallback={<StudioEnvironment baseColor={studioBaseColor} />}>
+              <SplatMesh
+                url={assetUrl('/models/environment/robo_room_scene.ply')}
+                position={splatPosition}
+                rotation={splatRotation}
+                scale={splatScale}
+                visible={splatVisible}
+              />
+            </Suspense>
+          ) : (
+            <StudioEnvironment baseColor={studioBaseColor} />
+          )
+        )}
 
         {/* 3D Content */}
         <Skeleton
