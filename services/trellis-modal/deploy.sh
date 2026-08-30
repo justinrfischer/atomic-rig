@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the SAM 3D Modal.com service
+# Deploy the TRELLIS.2 Modal.com service
 #
 # Prerequisites:
 #   1. Install Modal: pip install modal
@@ -19,10 +19,10 @@ cd "$(dirname "$0")"
 
 if [[ "${1:-}" == "--test" ]]; then
     echo "🧪 Running local test..."
-    modal run sam3d_app.py
+    modal run trellis_app.py
 else
-    echo "🚀 Deploying SAM 3D service to Modal.com..."
-    modal deploy sam3d_app.py
+    echo "🚀 Deploying TRELLIS.2 service to Modal.com..."
+    modal deploy trellis_app.py
     echo ""
     echo "✅ Deployed! The webhook endpoint URL will be shown above."
     echo "   Set MODAL_WEBHOOK_URL in your .env.local to that URL."

@@ -14,10 +14,10 @@
 # GPU requirement: A100-40GB or L40S (24GB minimum — A10G is borderline).
 #
 # Deployment:
-#   modal deploy modal_service/sam3d_app.py
+#   modal deploy services/trellis-modal/trellis_app.py
 #
 # Local testing:
-#   modal run modal_service/sam3d_app.py::generate_test
+#   modal run services/trellis-modal/trellis_app.py::generate_test
 
 import modal
 import os
@@ -873,7 +873,7 @@ def generate_test():
     """Test the TRELLIS.2 generation pipeline."""
     print("🧪 TRELLIS.2 generation test")
     print("Requires a real Supabase instance and a test job record.")
-    print("Use `modal run modal_service/sam3d_app.py` to test.")
+    print("Use `modal run services/trellis-modal/trellis_app.py` to test.")
     print()
     print("To test the image build only (no Supabase):")
-    print("  modal run --detach modal_service/sam3d_app.py")
+    print("  modal run --detach services/trellis-modal/trellis_app.py")

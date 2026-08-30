@@ -1,4 +1,4 @@
-# Modal.com SAM 3D Service - Requirements
+# Modal.com TRELLIS.2 Service - Requirements
 # These are installed in the Modal container image, not locally.
 # Listed here for documentation purposes.
 

@@ -45,7 +45,7 @@ This is an npm workspaces monorepo:
 ```
 apps/web/               Next.js app (the editor, API routes, tests)
 packages/mcp-server/    MCP server package
-services/sam3d-modal/   Modal.com GPU inference service (Python)
+services/trellis-modal/ TRELLIS.2 image-to-3D inference on Modal.com (Python)
 tools/system-explorer/  Standalone codebase visualizer
 ```
 
