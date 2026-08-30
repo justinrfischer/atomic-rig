@@ -71,7 +71,7 @@ npm run test:e2e   # end-to-end (playwright, via apps/web)
 
 ## Documentation
 
-[Architecture](docs/architecture.md) · [API](docs/api.md) ·
+[Architecture](docs/architecture.md) · [Avatar data model](docs/avatar-data-model.md) · [API](docs/api.md) ·
 [Database](docs/database.md) · [Testing](docs/testing.md) ·
 [Decisions](docs/decisions.md) · [Code patterns](docs/code-patterns.md)
 

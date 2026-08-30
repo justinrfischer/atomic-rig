@@ -70,6 +70,7 @@ See `docs/commands.md` for full reference. Quick summary (run from repo root):
 
 ## Deeper Context
 - `docs/architecture.md` — living system map: subsystems, data flows, FBX export pipeline, marketplace deep-dive, decisions summary
+- `docs/avatar-data-model.md` — how bits, bit instances, collections and avatars layer together; runtime vs persisted shapes
 - `docs/database.md` — consolidated schema for all Supabase tables, migration order, RLS summary
 - `docs/api.md` — full route index: auth requirements, DB tables touched, request/response notes
 - `docs/testing.md` — coverage map, how to run, CI status, known gaps
