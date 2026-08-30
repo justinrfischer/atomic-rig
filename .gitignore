@@ -72,7 +72,6 @@ coverage/
 .claude/settings.local.json
 .env*.local
 !.env.example
-!.env.local.example
 
 # Accidental vendored SDK / tool exports — see docs spec 2026-08-28
 stitch/
