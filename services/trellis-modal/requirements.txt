@@ -5,8 +5,10 @@
 # of truth; keep this list in sync with it when it changes.
 #
 # Note: torch/torchvision are installed into the `trellis2` conda env with a
-# CUDA 12.4 build, plus flash-attn and spconv compiled at image-build time —
-# see the .run_commands() chain in trellis_app.py.
+# CUDA 12.4 build. flash-attn is installed during the build and then removed —
+# its pre-built wheel has a CXX ABI mismatch with torch 2.6 — so xformers
+# provides all attention operations. See the .run_commands() chain in
+# trellis_app.py.
 
 torch==2.6.0+cu124
 torchvision==0.21.0
@@ -21,3 +23,7 @@ pygltflib
 scipy
 scikit-image
 fastapi[standard]
+opencv-python-headless
+pyrender
+PyOpenGL
+xformers==0.0.29.post3
