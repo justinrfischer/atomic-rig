@@ -163,7 +163,7 @@ Purchase records. Created by Stripe webhook after payment confirmation.
 
 **Unique index:** `(buyer_id, item_id)` where `payment_status = 'completed'` — can't buy the same item twice.
 **RLS:** Buyers read own purchases.
-**API routes:** `GET /api/marketplace/purchases`, `GET /api/marketplace/purchases/[id]`
+**API routes:** `GET /api/marketplace/purchases`, `GET /api/marketplace/purchases/[purchaseId]`
 **Source:** `supabase_marketplace_migration.sql:91-95` (see also `lib/ownershipChecker.ts:59`, `app/api/webhooks/stripe/route.ts:115-118`).
 
 ---
@@ -306,7 +306,7 @@ Buyer-reported listings for admin review.
 | `updated_at` | TIMESTAMPTZ | |
 
 **Unique constraint:** `(reporter_id, listing_id)` — one report per user per listing.
-**API routes:** `POST /api/marketplace/listings/[id]/report`, `POST /api/admin/marketplace/reports/[id]/dismiss`
+**API routes:** `POST /api/marketplace/reports`, `PATCH /api/admin/marketplace/reports/[id]/dismiss`
 
 ---
 
@@ -324,7 +324,7 @@ Credit balance for image-to-3D generation. One row per user.
 
 **Credit costs:** `fast` = 1, `balanced` = 2, `high` = 3
 **Atomic deduction:** Supabase RPC `deduct_credit(user_id, amount)` — prevents race conditions
-**API routes:** `POST /api/user-credits`, `POST /api/user-credits/free-trial`, `POST /api/purchase-credits`
+**API routes:** `GET /api/user-credits`, `POST /api/user-credits/free-trial`, `POST /api/purchase-credits`
 
 ---
 

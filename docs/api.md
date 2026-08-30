@@ -80,7 +80,7 @@
 | PATCH | `/api/marketplace/listings/[id]` | ✅ | `marketplace_items` | Update own listing (name, price, images) |
 | POST | `/api/marketplace/listings/[id]/purchase` | ✅ | `marketplace_items`, Stripe | Creates Stripe PaymentIntent; returns `client_secret` |
 | POST | `/api/marketplace/listings/[id]/download` | ✅ | `marketplace_purchases`, Storage | Returns signed download URL; verifies purchase |
-| POST | `/api/marketplace/listings/[id]/report` | ✅ | `marketplace_reports` | Report listing |
+| POST | `/api/marketplace/reports` | ✅ | `marketplace_reports` | Report a listing; body: `{ listingId, reason, details? }` |
 
 ---
 
@@ -114,7 +114,7 @@ All admin routes check `lib/adminAuth.ts` (hardcoded admin user ID list) and use
 |--------|-------|------|-----------|-------|
 | GET | `/api/admin/marketplace/listings` | 🔐 admin | `marketplace_items` | All listings (any status) |
 | PATCH | `/api/admin/marketplace/listings/[id]` | 🔐 admin | `marketplace_items` | Approve / reject; body: `{ status, rejection_reason? }` |
-| POST | `/api/admin/marketplace/reports/[id]/dismiss` | 🔐 admin | `marketplace_reports` | Dismiss a report |
+| PATCH | `/api/admin/marketplace/reports/[id]/dismiss` | 🔐 admin | `marketplace_reports` | Dismiss a report |
 
 ---
 
@@ -161,7 +161,7 @@ All admin routes check `lib/adminAuth.ts` (hardcoded admin user ID list) and use
 | POST | `/api/admin/beta-signups/resend-email` | 🔐 admin | `beta_signups` | Resend invite email |
 | GET | `/api/admin/feedback` | 🔐 admin | `feedback` | List feedback submissions |
 | POST | `/api/admin/upload-thumbnail` | 🔐 admin | `bit_library`, Storage | Upload bit thumbnail |
-| POST | `/api/admin/update-catalog-thumbnails` | 🔐 admin | `bit_library` | Bulk update thumbnail URLs |
+| POST | `/api/update-catalog-thumbnails` | 🔐 admin | `bit_library`, Storage | Upload a thumbnail for a built-in catalog bit; body: multipart form with `bitId`, `thumbnail` |
 | GET/POST | `/api/admin/starter-bits` | 🔐 admin | `starter_bits` | Manage default bits for new users |
 
 ---
@@ -185,8 +185,6 @@ These routes skip auth middleware — they verify via signature instead.
 | POST | `/api/beta-signups` | 🔓 public | Add email to waitlist |
 | POST | `/api/feedback` | 🔓 public | Submit feedback (auth optional) |
 | GET | `/api/storage-usage` | ✅ | Returns user's Storage usage vs. limit |
-| GET | `/api/sentry-test` | 🔓 public | Triggers test Sentry error |
-| GET | `/api/test-db` | 🔓 public | Supabase connection health check |
 
 ---
 
