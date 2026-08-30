@@ -2,7 +2,7 @@
  * Utility: Print T-pose world positions for all bones found in mixamo_skel.glb.
  * Bone list is discovered dynamically from the Armature node — no hardcoded array.
  *
- * Run from RoboMill-app/:
+ * Run from apps/web/:
  *   node scripts/bone-positions.mjs            — print JSON of all bone positions
  *   npm run generate:bones                     — regenerate lib/mixamoBones.ts
  */

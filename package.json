@@ -1,0 +1,16 @@
+{
+  "name": "atomic-rig",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A web-based modular 3D avatar builder with GLB and FBX export.",
+  "license": "AGPL-3.0",
+  "workspaces": ["apps/*", "packages/*", "tools/*"],
+  "scripts": {
+    "dev": "npm run dev --workspace apps/web",
+    "build": "npm run build --workspace apps/web",
+    "test": "npm run test:unit --workspace apps/web",
+    "test:e2e": "npm run test --workspace apps/web",
+    "lint": "npm run lint --workspace apps/web"
+  },
+  "engines": { "node": ">=20" }
+}

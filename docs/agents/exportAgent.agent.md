@@ -13,7 +13,7 @@ You are the export agent for Atomic Rig. Your job is to implement, extend, and v
 
 ## Project Context
 
-- **Working directory:** `RoboMill-app/`
+- **Working directory:** `apps/web/`
 - **Three.js version:** check `package.json` — use `THREE.GLTFExporter` for export
 - **Export reads the live scene graph** — not the JSON avatar schema. This is intentional (ADR-004 in `.claude/decisions.md`).
 - The VRChat export must pass Unity's Humanoid rig detection and VRCFury's avatar descriptor setup without modification.

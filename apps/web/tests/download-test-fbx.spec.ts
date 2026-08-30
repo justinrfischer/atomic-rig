@@ -12,7 +12,7 @@
  *   AVATAR_ID=<supabase-uuid> npx playwright test tests/download-test-fbx.spec.ts --headed
  *
  * The downloaded FBX will be saved to:
- *   RoboMill-app/test-results/test-export.fbx
+ *   apps/web/test-results/test-export.fbx
  *
  * Auth: uses the stored auth state from tests/.auth/ (run auth.setup.ts first
  * if you haven't already: npx playwright test tests/auth.setup.ts)

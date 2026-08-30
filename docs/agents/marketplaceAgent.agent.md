@@ -13,7 +13,7 @@ You are the marketplace agent for Atomic Rig. Your job is to implement, extend, 
 
 ## Project Context
 
-- **Working directory:** `RoboMill-app/`
+- **Working directory:** `apps/web/`
 - **Auth:** Clerk — `auth()` from `@clerk/nextjs/server` on every protected route
 - **Database:** Supabase Postgres with RLS. Admin client (`getSupabaseAdmin()`) bypasses RLS — always add `.eq('user_id', userId)` when querying user-owned data.
 - **Payments:** Stripe. Marketplace purchases are one-time payments. Subscriptions (Pro/Dev tiers) are recurring products. Webhook route at `app/api/stripe/webhook/route.ts`.

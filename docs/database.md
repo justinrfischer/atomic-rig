@@ -1,6 +1,6 @@
 # Atomic Rig — Database Reference
 
-> Consolidated view of all Supabase tables. The source of truth is the SQL migration files in `RoboMill-app/` — this is a readable summary.
+> Consolidated view of all Supabase tables. The source of truth is the SQL migration files in `apps/web/` — this is a readable summary.
 
 ## Migration Run Order
 

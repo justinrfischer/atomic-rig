@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, extname } from 'node:path'
 
-const ROOT = new URL('../RoboMill-app', import.meta.url).pathname
+const ROOT = new URL('../../apps/web', import.meta.url).pathname
 
 // Service detection patterns: [serviceId, regex]
 const SERVICE_PATTERNS = [

@@ -1,6 +1,6 @@
 # Internal planning docs -- not for public repo (contains sensitive history notes)
 docs/superpowers/
-RoboMill-app/docs/superpowers/
+apps/web/docs/superpowers/
 
 # Node.js
 node_modules/
@@ -90,8 +90,8 @@ tests/.auth/
 **/tests/.auth/
 
 # Local-only large 3D assets. Served from R2 in production; see
-# NEXT_PUBLIC_ASSET_CDN_URL in RoboMill-app/.env.example.
+# NEXT_PUBLIC_ASSET_CDN_URL in apps/web/.env.example.
 # Committed .ply files are removed in the Plan B history rewrite.
 *.full.ply
 *.decimated.ply
-RoboMill-app/public/models/environment/robo_room_scene.ply
+apps/web/public/models/environment/robo_room_scene.ply

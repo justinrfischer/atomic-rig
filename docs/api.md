@@ -1,6 +1,6 @@
 # Atomic Rig — API Reference
 
-> All routes are in `RoboMill-app/app/api/`. Auth = Clerk (`auth()` from `@clerk/nextjs/server`).
+> All routes are in `apps/web/app/api/`. Auth = Clerk (`auth()` from `@clerk/nextjs/server`).
 > All mutating routes (`POST`, `PUT`, `PATCH`, `DELETE`) require authentication and return 401 if `userId` is null.
 
 ## Quick Index

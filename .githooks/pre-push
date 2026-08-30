@@ -3,7 +3,7 @@
 # To skip in an emergency: git push --no-verify
 
 echo "Running unit tests..."
-cd "$(git rev-parse --show-toplevel)/RoboMill-app" || exit 1
+cd "$(git rev-parse --show-toplevel)/apps/web" || exit 1
 
 output=$(npx vitest run 2>&1)
 exit_code=$?

@@ -24,7 +24,7 @@ When performing a security audit, execute these steps in order:
 
 ### 1. Dependency Vulnerability Scan
 
-Run `npm audit --json` from `RoboMill-app/`. Identify HIGH and CRITICAL CVEs. Apply available patches with `npm audit fix`. Document any requiring manual review.
+Run `npm audit --json` from `apps/web/`. Identify HIGH and CRITICAL CVEs. Apply available patches with `npm audit fix`. Document any requiring manual review.
 
 ### 2. Secrets & Credentials Scan
 

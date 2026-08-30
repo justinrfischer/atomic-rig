@@ -1,6 +1,6 @@
 # Dev Commands Reference
 
-> All commands run from `RoboMill-app/` unless noted.
+> All commands run from `apps/web/` unless noted.
 
 ## Development
 
@@ -32,7 +32,7 @@ npx playwright codegen http://localhost:3000  # Interactive test recorder
 
 ```bash
 # Migrations are plain SQL files — run them in Supabase SQL editor or via CLI
-# Key migration files in RoboMill-app/:
+# Key migration files in apps/web/:
 #   supabase_schema.sql                 — base schema
 #   supabase_marketplace_migration.sql  — marketplace tables (NOT YET run against prod)
 #   supabase_bit_collections_migration.sql

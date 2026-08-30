@@ -21,7 +21,7 @@ git push --no-verify
 ## How to Run
 
 ```bash
-cd RoboMill-app
+cd apps/web
 
 # Unit tests (fast, ~10s, no server needed)
 npm run test:unit          # run once

@@ -6,10 +6,10 @@
 - **Target:** Deployed on Vercel
 
 ## Key Directories
-- `/RoboMill-app/` - Main Next.js application
-- `/RoboMill-app/components/` - React components (three/, editor/)
-- `/RoboMill-app/lib/` - Business logic and utilities
-- `/RoboMill-app/app/` - Next.js app directory
+- `/apps/web/` - Main Next.js application
+- `/apps/web/components/` - React components (three/, editor/)
+- `/apps/web/lib/` - Business logic and utilities
+- `/apps/web/app/` - Next.js app directory
 - `/github/` - Documentation and planning
 
 ## Critical Context

@@ -9,8 +9,8 @@ import { buildGraph } from './analyzer.mjs'
 import { fetchHealth } from './health.mjs'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
-const ENV_PATH  = join(__dirname, '../RoboMill-app/.env.local')
-const APP_DIR   = join(__dirname, '../RoboMill-app')
+const ENV_PATH  = join(__dirname, '../../apps/web/.env.local')
+const APP_DIR   = join(__dirname, '../../apps/web')
 
 /** Parse a .env file into a plain object (no package needed). */
 function parseEnvFile(path) {

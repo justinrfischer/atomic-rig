@@ -6,7 +6,7 @@ GLB and FBX files for VRChat, Unity, and Unreal.
 
 [live site](https://atomicrig.com)
 
-![The Atomic Rig editor](RoboMill-app/public/editor-screenshot.webp)
+![The Atomic Rig editor](apps/web/public/editor-screenshot.webp)
 
 ## What makes it interesting
 
@@ -38,12 +38,22 @@ Next.js 16 · React 19 · TypeScript · Three.js + React Three Fiber · Zustand 
 Supabase (Postgres + Storage) · Clerk · Stripe · Modal.com (GPU inference) ·
 Upstash Redis · Sentry · Vercel
 
+## Project layout
+
+This is an npm workspaces monorepo:
+
+```
+apps/web/               Next.js app (the editor, API routes, tests)
+packages/mcp-server/    MCP server package
+services/sam3d-modal/   Modal.com GPU inference service (Python)
+tools/system-explorer/  Standalone codebase visualizer
+```
+
 ## Getting started
 
 ```bash
-cd RoboMill-app
 npm install
-cp .env.example .env.local   # fill in your own keys
+cp apps/web/.env.example apps/web/.env.local   # fill in your own keys
 npm run dev
 ```
 
@@ -55,8 +65,8 @@ local `public/models` directory when it is not. The Mixamo skeleton and animatio
 ## Tests
 
 ```bash
-npx vitest run        # unit
-npx playwright test   # end-to-end
+npm test        # unit (vitest, via apps/web)
+npm run test:e2e   # end-to-end (playwright, via apps/web)
 ```
 
 ## Documentation

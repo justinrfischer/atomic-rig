@@ -13,7 +13,7 @@ You are the animation agent for Atomic Rig. Your job is to implement, extend, an
 
 ## Project Context
 
-- **Working directory:** `RoboMill-app/`
+- **Working directory:** `apps/web/`
 - **Animation framework:** Three.js `AnimationMixer` + `AnimationAction` + `AnimationClip`
 - **Source animations:** 5 Mixamo FBX files in `public/models/animations/`
 - **Skeleton:** Mixamo-compatible Humanoid rig — bone names follow Mixamo conventions (`mixamorig:Hips`, etc.)

@@ -322,11 +322,11 @@ Status stored in `marketplace_items.status`. Only `active` listings appear in br
 
 ## System Explorer (Local Dev Tool)
 
-A standalone visual debugger at `system-explorer/` (repo root, sibling to `RoboMill-app/`). Renders a live layered graph of the codebase with real-time Vercel + Supabase health overlays.
+A standalone visual debugger at `tools/system-explorer/` (repo root). Renders a live layered graph of the codebase with real-time Vercel + Supabase health overlays.
 
 **Start it:**
 ```bash
-cd system-explorer && npm start
+cd tools/system-explorer && npm start
 # → http://localhost:4242
 ```
 
@@ -338,7 +338,7 @@ cd system-explorer && npm start
 - Clerk, Stripe, Modal, Upstash: grey (no live API — check their status pages)
 - Search bar to filter nodes; auto-reloads when source files change
 
-**Required env vars** (add to `RoboMill-app/.env.local` — already has Supabase keys):
+**Required env vars** (add to `apps/web/.env.local` — already has Supabase keys):
 ```
 VERCEL_TOKEN=<vercel.com → Account Settings → Tokens>
 VERCEL_PROJECT_ID=<vercel.com → Project Settings → General>

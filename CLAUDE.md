@@ -7,7 +7,7 @@
 
 **Stack:** Next.js 16 · React 19.2.3 · TypeScript · Three.js + React Three Fiber + Drei · Zustand · Supabase (Postgres + Storage) · Clerk (auth) · Stripe (payments) · Modal.com (GPU inference) · Upstash Redis (rate limiting) · Sentry · Vercel
 
-**Working directory for all commands:** `RoboMill-app/`
+**Working directory for all commands:** `apps/web/`
 
 ## Architecture Principles — Read This First
 
