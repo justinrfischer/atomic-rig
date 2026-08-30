@@ -12,19 +12,27 @@ See [`docs/database.md`](../../../docs/database.md) for the consolidated schema 
 [`docs/diagrams/data-model.svg`](../../../docs/diagrams/data-model.svg) for the table
 relationships.
 
-## Known gap: `bits` has no migration
+## Known gap: `bits` was never captured as a migration
 
 The `bits` table — the primary table for uploaded and generated 3D assets, used in 29
-places across the app — **was created directly in the Supabase dashboard and never
-captured as a migration.** Four migrations below `ALTER` it, so applying this directory
-top-to-bottom against an empty project will fail on the first of those.
+places across the app — **was created directly in the Supabase dashboard.** Every other
+migration here that touches it only `ALTER`s it, so this directory never contained the
+DDL that brings it into existence.
 
-`supabase_schema.sql` creates `bit_library`, an earlier design that `bits` superseded.
-It is retained because it documents the original schema, but no application code queries
-it any more.
+`supabase_bits_base_migration.sql` reconstructs it. **That file is reverse-engineered and
+carries a warning block saying so.** Its column *names* are trustworthy — they come from
+the tracked `ALTER` statements, the insert payload in `app/api/upload-bit/route.ts`, and
+the select list in `app/api/bits/catalog/route.ts`. Its *types, defaults, indexes and RLS
+policies* are inferred and have not been diffed against production. The file includes the
+`information_schema` and `pg_policies` queries to do that diff.
 
-Reproducing the database from scratch therefore requires creating `bits` first. Writing
-that migration is the obvious next piece of work here.
+Until someone runs that comparison, treat it as a documented reconstruction rather than
+as the schema. It is committed anyway because a marked-as-unverified starting point is
+more useful than a table that exists only in a dashboard nobody else can see.
+
+`supabase_schema.sql` creates `bit_library`, an earlier design that `bits` superseded. It
+is retained because it records the original schema, but no application code queries it —
+`.from('bit_library')` appears nowhere.
 
 ## Order
 
@@ -35,6 +43,7 @@ Within a group, files are independent of each other. Groups depend on those abov
 | File | What it does |
 |---|---|
 | `supabase_schema.sql` | Core schema: `avatars`, `collections`, `bit_library`. Creates the base tables everything else builds on. |
+| `supabase_bits_base_migration.sql` | `bits` — the primary asset table. **Reverse-engineered; see the gap note above and the warning block in the file.** |
 | `supabase_storage_setup.sql` | Storage buckets and their access policies. Not idempotent — check existing buckets before re-running. |
 
 ### 2. Core features
