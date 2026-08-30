@@ -1,5 +1,5 @@
 -- =====================================================
--- RoboMill Marketplace — Additional Columns Migration
+-- Atomic Rig Marketplace — Additional Columns Migration
 -- =====================================================
 -- Purpose: Extend marketplace tables with platform stats, source tracking,
 --          commercial use flags, subscription tier snapshots, and fingerprinting.

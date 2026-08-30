@@ -82,7 +82,7 @@ async function deleteStep(label, fn) {
 // Main cleanup
 // ---------------------------------------------------------------------------
 async function main() {
-  console.log('🧹  RoboMill Marketplace Seed Cleanup')
+  console.log('🧹  Atomic Rig Marketplace Seed Cleanup')
   console.log('======================================')
 
   // 1. Find all seeded marketplace_items IDs (needed for FK-constrained child rows)

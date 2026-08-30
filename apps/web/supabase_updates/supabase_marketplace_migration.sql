@@ -1,5 +1,5 @@
 -- =====================================================
--- RoboMill Marketplace Migration
+-- Atomic Rig Marketplace Migration
 -- =====================================================
 -- Purpose: Create marketplace tables for selling bits, collections, and avatars
 -- Run this in: Supabase Dashboard → Database → SQL Editor

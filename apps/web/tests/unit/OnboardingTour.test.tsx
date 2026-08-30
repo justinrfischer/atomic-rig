@@ -48,28 +48,28 @@ describe('OnboardingTour', () => {
     expect(screen.getByText('Custom Step 1')).toBeInTheDocument()
   })
 
-  it('saves to robomill_tour_complete for intro tourId', async () => {
+  it('saves to atomicrig_tour_complete for intro tourId', async () => {
     const user = userEvent.setup()
     const { start } = renderTour({ tourId: 'intro' })
     await start()
     await user.click(screen.getByText('Skip tour'))
-    expect(localStorage.getItem('robomill_tour_complete')).toBe('1')
+    expect(localStorage.getItem('atomicrig_tour_complete')).toBe('1')
   })
 
-  it('saves to robomill_tour_complete_bits for bits tourId', async () => {
+  it('saves to atomicrig_tour_complete_bits for bits tourId', async () => {
     const user = userEvent.setup()
     const { start } = renderTour({ tourId: 'bits', steps: BITS_TOUR_STEPS })
     await start()
     await user.click(screen.getByText('Skip tour'))
-    expect(localStorage.getItem('robomill_tour_complete_bits')).toBe('1')
+    expect(localStorage.getItem('atomicrig_tour_complete_bits')).toBe('1')
   })
 
-  it('saves to robomill_tour_complete_collections for collections tourId', async () => {
+  it('saves to atomicrig_tour_complete_collections for collections tourId', async () => {
     const user = userEvent.setup()
     const { start } = renderTour({ tourId: 'collections', steps: COLLECTIONS_TOUR_STEPS })
     await start()
     await user.click(screen.getByText('Skip tour'))
-    expect(localStorage.getItem('robomill_tour_complete_collections')).toBe('1')
+    expect(localStorage.getItem('atomicrig_tour_complete_collections')).toBe('1')
   })
 
   it('BITS_TOUR_STEPS has 8 steps', () => {

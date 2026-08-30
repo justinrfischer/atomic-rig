@@ -1,4 +1,4 @@
--- RoboMill Database Schema
+-- Atomic Rig Database Schema
 -- Run this in Supabase SQL Editor: https://lnxxybtbqvpiugcamoqp.supabase.co/project/_/sql
 
 -- ============================================================================

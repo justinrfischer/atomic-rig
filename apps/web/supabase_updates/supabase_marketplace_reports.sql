@@ -1,5 +1,5 @@
 -- =====================================================
--- RoboMill Marketplace — Reports Migration
+-- Atomic Rig Marketplace — Reports Migration
 -- =====================================================
 -- Purpose: Add marketplace_reports table for buyer-reported listings.
 -- Run AFTER: supabase_marketplace_extras.sql

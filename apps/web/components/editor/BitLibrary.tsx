@@ -155,7 +155,7 @@ export default function BitLibrary({ externalSearchQuery, onOpenUpload, onStoreT
 
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'robomill_purchase_broadcast' && isSignedIn) {
+      if (e.key === 'atomicrig_purchase_broadcast' && isSignedIn) {
         loadPurchasedBitsClient().then(bits => setPurchasedBits(bits))
         refreshPurchasedCollections()
       }

@@ -391,7 +391,7 @@ async function insertBits(urlMap) {
   const bitRows = GLB_DEFS.map((def) => ({
     user_id: def.owner,
     name: def.name,
-    description: `Seed bit: ${def.name}. Category: ${def.category}. Part of the RoboMill marketplace seed dataset.`,
+    description: `Seed bit: ${def.name}. Category: ${def.category}. Part of the Atomic Rig marketplace seed dataset.`,
     model_path: urlMap[def.file] ?? `seed-placeholder://${def.file}`,
     thumbnail_path: null,
     category: def.category,
@@ -911,7 +911,7 @@ async function insertReviews(purchaseRows, listingMap) {
 // Main
 // ---------------------------------------------------------------------------
 async function main() {
-  console.log('🌱  RoboMill Marketplace Seed Script')
+  console.log('🌱  Atomic Rig Marketplace Seed Script')
   console.log('=====================================')
   console.log(`   Supabase: ${SUPABASE_URL}`)
   console.log(`   Assets:   ${ASSETS_DIR}`)

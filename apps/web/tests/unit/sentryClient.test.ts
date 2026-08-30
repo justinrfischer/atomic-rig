@@ -11,7 +11,7 @@ const MOCK_RAW = [
     userCount: 5,
     firstSeen: '2026-04-18T00:00:00.000Z',
     lastSeen: '2026-04-18T23:00:00.000Z',
-    permalink: 'https://robomill.sentry.io/issues/1/',
+    permalink: 'https://atomicrig.sentry.io/issues/1/',
   },
   {
     id: '2',
@@ -22,7 +22,7 @@ const MOCK_RAW = [
     userCount: 2,
     firstSeen: '2026-04-18T10:00:00.000Z',
     lastSeen: '2026-04-18T20:00:00.000Z',
-    permalink: 'https://robomill.sentry.io/issues/2/',
+    permalink: 'https://atomicrig.sentry.io/issues/2/',
   },
 ]
 

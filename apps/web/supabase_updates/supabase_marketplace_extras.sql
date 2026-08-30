@@ -1,5 +1,5 @@
 -- =====================================================
--- RoboMill Marketplace — Extras Migration
+-- Atomic Rig Marketplace — Extras Migration
 -- =====================================================
 -- Purpose: Add listing_reviews table and terms_accepted flag to creator_accounts.
 --          Also adds collections reference column to marketplace_items.
