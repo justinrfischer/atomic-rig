@@ -1,13 +1,11 @@
 # Atomic Rig — Claude Project Context
 
-> **Naming note:** The product and app URL are **Atomic Rig**. The repository/directory is still named `RoboMill` for historical reasons — ignore that name everywhere else. Never refer to the product as "RoboMill" in UI copy, API responses, or user-facing content.
-
 ## Project Overview
 **Atomic Rig** is a web-based modular 3D avatar builder. Users assemble avatars from "bits" on a Mixamo-compatible humanoid skeleton and export ready-to-use GLBs.
 
 **Stack:** Next.js 16 · React 19.2.3 · TypeScript · Three.js + React Three Fiber + Drei · Zustand · Supabase (Postgres + Storage) · Clerk (auth) · Stripe (payments) · Modal.com (GPU inference) · Upstash Redis (rate limiting) · Sentry · Vercel
 
-**Working directory for all commands:** `apps/web/`
+**Working directory:** this is an npm workspaces monorepo — run `npm` scripts from the repo root (they delegate to `apps/web`). Paths in the tables below (e.g. `lib/avatarStore.ts`) are relative to `apps/web/`.
 
 ## Architecture Principles — Read This First
 
@@ -64,11 +62,11 @@ for VRChat (PC + Quest), an image-to-3D generation pipeline, general performance
 optimization, and MCP integration (API keys + MCP server).
 
 ## Dev Commands
-See `docs/commands.md` for full reference. Quick summary:
+See `docs/commands.md` for full reference. Quick summary (run from repo root):
 - `npm run dev` — start local dev server (port 3000)
 - `npm run build` — production build
-- `npx vitest run` — unit tests
-- `npx playwright test` — E2E tests
+- `npm test` — unit tests (vitest)
+- `npm run test:e2e` — E2E tests (playwright)
 
 ## Deeper Context
 - `docs/architecture.md` — living system map: subsystems, data flows, FBX export pipeline, marketplace deep-dive, decisions summary

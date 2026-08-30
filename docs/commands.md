@@ -86,7 +86,7 @@ Required env vars (set in `.env.local` for local dev, Vercel dashboard for prod)
 | `UPSTASH_REDIS_REST_URL` | Rate limiting (public OK) |
 | `UPSTASH_REDIS_REST_TOKEN` | Rate limiting — server-side ONLY |
 | `SENTRY_DSN` | Error monitoring |
-| `NEXT_PUBLIC_APP_URL` | Base URL (e.g. https://robomillapp.com) |
+| `NEXT_PUBLIC_APP_URL` | Base URL (e.g. https://atomicrig.com) |
 
 > **Rule:** Variables prefixed `NEXT_PUBLIC_` are exposed to the browser. Never put secrets there.
 
