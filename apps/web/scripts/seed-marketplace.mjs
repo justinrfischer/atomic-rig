@@ -1,8 +1,8 @@
 /**
  * Marketplace Seed Script
  *
- * Uploads real GLB assets from /Users/greg/Projects/RoboMillAssets into
- * Supabase Storage, then creates realistic seed rows across:
+ * Uploads real GLB assets from the directory named by the MARKETPLACE_ASSETS_DIR
+ * environment variable into Supabase Storage, then creates realistic seed rows across:
  *   - creator_accounts  (3 fictional creators)
  *   - bits              (one row per GLB)
  *   - marketplace_items (10 active, 3 pending, 2 rejected)
@@ -68,7 +68,11 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-const ASSETS_DIR = '/Users/greg/Projects/RoboMillAssets'
+const ASSETS_DIR = process.env.MARKETPLACE_ASSETS_DIR
+if (!ASSETS_DIR) {
+  console.error('MARKETPLACE_ASSETS_DIR is not set — point it at a directory of GLB assets to seed.')
+  process.exit(1)
+}
 const SEED_TAG = '__seed__'
 const STORAGE_BUCKET = 'user-uploads'
 

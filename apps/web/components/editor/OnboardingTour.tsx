@@ -200,7 +200,10 @@ interface OnboardingTourProps {
 
 export default function OnboardingTour({ onRegisterStart, steps, tourId = 'intro' }: OnboardingTourProps) {
   const activeSteps = steps ?? TOUR_STEPS
-  const storageKey = tourId === 'intro' ? 'atomicrig_tour_complete' : `atomicrig_tour_complete_${tourId}`
+  // NOTE: these localStorage keys intentionally keep the historical `robomill_`
+  // prefix. Renaming them would silently reset onboarding state for every
+  // existing user, since their browsers hold the old keys.
+  const storageKey = tourId === 'intro' ? 'robomill_tour_complete' : `robomill_tour_complete_${tourId}`
 
   const [step, setStep] = useState<number | null>(null)
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null)
@@ -215,21 +218,21 @@ export default function OnboardingTour({ onRegisterStart, steps, tourId = 'intro
   // Auto-start if pending flag is set (e.g. after VIP welcome claim) — intro only
   useEffect(() => {
     if (tourId !== 'intro') return
-    if (typeof window !== 'undefined' && localStorage.getItem('atomicrig_tour_pending') === '1') {
-      localStorage.removeItem('atomicrig_tour_pending')
+    if (typeof window !== 'undefined' && localStorage.getItem('robomill_tour_pending') === '1') {
+      localStorage.removeItem('robomill_tour_pending')
       setStep(0)
     }
   }, [tourId])
 
   // Auto-start for brand-new users who arrive at the editor via the sign-up flow
   // (bypassing /welcome). Triggers within 24 hours of account creation if the
-  // tour hasn't been completed or explicitly queued via atomicrig_tour_pending.
+  // tour hasn't been completed or explicitly queued via robomill_tour_pending.
   useEffect(() => {
     if (tourId !== 'intro') return
     if (!isLoaded || !user) return
     if (typeof window === 'undefined') return
-    if (localStorage.getItem('atomicrig_tour_complete')) return
-    if (localStorage.getItem('atomicrig_tour_pending')) return
+    if (localStorage.getItem('robomill_tour_complete')) return
+    if (localStorage.getItem('robomill_tour_pending')) return
 
     const createdAt = user.createdAt
     const NEW_USER_WINDOW_MS = 24 * 60 * 60 * 1000 // 24 hours

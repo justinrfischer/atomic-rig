@@ -12,7 +12,7 @@ export default function PurchaseBroadcast({ listingId }: { listingId: string }) 
   useEffect(() => {
     try {
       localStorage.setItem(
-        'atomicrig_purchase_broadcast',
+        'robomill_purchase_broadcast',
         JSON.stringify({ ts: Date.now(), listingId })
       )
     } catch {

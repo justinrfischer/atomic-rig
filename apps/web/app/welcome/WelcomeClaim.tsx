@@ -52,7 +52,7 @@ export default function WelcomeClaim({ initialAlreadyClaimed }: WelcomeClaimProp
       }
 
       // Set tour pending flag — OnboardingTour picks this up on editor load
-      localStorage.setItem('atomicrig_tour_pending', '1')
+      localStorage.setItem('robomill_tour_pending', '1')
       setClaimState('success')
 
       // Brief celebration moment, then redirect to the editor
