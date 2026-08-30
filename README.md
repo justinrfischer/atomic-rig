@@ -6,6 +6,15 @@ GLB and FBX files for VRChat, Unity, and Unreal.
 
 [live site](https://atomicrig.com)
 
+> **This is a point-in-time snapshot, tagged `v1.0` (August 2026).**
+> Atomic Rig is a live product that continues to be developed privately; this
+> repository is a published cut of it rather than its working tree, and it is not
+> tracked against ongoing development. Everything here is internally consistent as
+> of the tag — the docs describe this code, and the tests pass against it — but it
+> will drift from the live site over time. See [Getting started](#getting-started)
+> for what a clone can and cannot do.
+
+
 ![The Atomic Rig editor](apps/web/public/editor-screenshot.webp)
 
 ## What makes it interesting
@@ -57,10 +66,24 @@ cp apps/web/.env.example apps/web/.env.local   # fill in your own keys
 npm run dev
 ```
 
-3D assets resolve through `NEXT_PUBLIC_ASSET_CDN_URL` when it is set, and fall back to a
-local `public/models` directory when it is not. The Mixamo skeleton and animations are
-**not redistributable** — supply your own Mixamo export to run the project locally. See
-[docs/asset-credits.md](docs/asset-credits.md).
+### What a clone can and cannot do
+
+The app builds and its 577 unit tests pass from a clean clone. Running it end to end
+needs infrastructure this repository cannot carry:
+
+- **3D assets are not included.** They resolve through `NEXT_PUBLIC_ASSET_CDN_URL` when
+  set, and fall back to a local `public/models` directory when it is not. Neither exists
+  in a fresh clone, so the viewport renders its procedural studio environment rather than
+  the Gaussian-splat capture.
+- **The Mixamo skeleton and animations are not redistributable.** Supply your own Mixamo
+  export to run the project locally — see [docs/asset-credits.md](docs/asset-credits.md).
+- **Backing services are yours to supply.** Supabase, Clerk, Stripe, Modal and Upstash all
+  need your own projects and keys; see `apps/web/.env.example`.
+- **The `bits` table has no verified migration** — see
+  [`apps/web/supabase_updates/README.md`](apps/web/supabase_updates/README.md).
+
+The code is here to be read and understood. Standing up a running instance is possible,
+but it is not what this repository is for.
 
 ## Tests
 
