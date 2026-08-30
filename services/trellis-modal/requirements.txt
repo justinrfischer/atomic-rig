@@ -1,9 +1,15 @@
-# Modal.com TRELLIS.2 Service - Requirements
-# These are installed in the Modal container image, not locally.
-# Listed here for documentation purposes.
+# Modal.com TRELLIS.2 Service — Requirements
+#
+# DOCUMENTATION ONLY. These packages are installed into the Modal container
+# image by trellis_app.py, not from this file. The image build is the source
+# of truth; keep this list in sync with it when it changes.
+#
+# Note: torch/torchvision are installed into the `trellis2` conda env with a
+# CUDA 12.4 build, plus flash-attn and spconv compiled at image-build time —
+# see the .run_commands() chain in trellis_app.py.
 
-torch==2.1.0
-torchvision==0.16.0
+torch==2.6.0+cu124
+torchvision==0.21.0
 numpy<2
 trimesh
 Pillow
@@ -14,4 +20,4 @@ onnxruntime
 pygltflib
 scipy
 scikit-image
-segment-anything @ git+https://github.com/facebookresearch/segment-anything.git
+fastapi[standard]
